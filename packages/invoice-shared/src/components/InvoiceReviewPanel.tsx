@@ -1,7 +1,5 @@
 import {
-  getCompanyVendors,
   getMe,
-  getProjects,
   getPurchaseOrders,
   type InvoiceDetail,
   type InvoiceExtractionResult,
@@ -21,6 +19,7 @@ import {
   LineItemEditor,
   notificationService,
   ScrollTable,
+  useDebounce,
   useIsPhone,
   type LineItemField,
 } from '@forethread/ui-components';
@@ -62,9 +61,10 @@ interface ReviewLineForm {
 interface ReviewFormState {
   /** What the form was seeded from, so a late-arriving extraction can re-seed. */
   seededFrom: 'saved' | 'extraction' | 'blank';
-  vendorId: string;
-  projectId: string;
-  /** The PO the invoice bills against (FOR-293). */
+  /**
+   * The PO the invoice bills against (FOR-293). Vendor and project are not
+   * form fields: the PO determines both, and the server sets them from it.
+   */
   relatedPoId: string;
   invoiceNumber: string;
   issuedDate: string;
@@ -90,10 +90,6 @@ function parseNum(raw: string): number | null {
   if (cleaned === '') return null;
   const n = Number(cleaned);
   return Number.isFinite(n) ? n : null;
-}
-
-function normalizeName(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/gu, '');
 }
 
 export interface InvoiceReviewPanelProps {
@@ -147,19 +143,20 @@ export function InvoiceReviewPanel({
   const [showNominate, setShowNominate] = useState(false);
 
   const me = useQuery({ queryKey: ['me'], queryFn: () => getMe() });
-  const companyId = me.data?.companyId;
-  const vendors = useQuery({
-    queryKey: ['company-vendors', companyId],
-    queryFn: () => getCompanyVendors(companyId ?? ''),
-    enabled: !!companyId,
-  });
-  const projects = useQuery({
-    queryKey: ['projects-list'],
-    queryFn: () => getProjects({ limit: 100 }),
-  });
+  // The Related PO picker lists only Billable POs (sent to the vendor, not
+  // dead) — the server refuses any other. One page is loaded; typing in the
+  // picker re-queries, so a PO beyond the first page can still be found.
+  const [poSearch, setPoSearch] = useState('');
+  const debouncedPoSearch = useDebounce(poSearch.trim(), 300);
   const pos = useQuery({
-    queryKey: ['invoice-review-pos'],
-    queryFn: () => getPurchaseOrders({ limit: 100 }),
+    queryKey: ['invoice-review-pos', debouncedPoSearch],
+    queryFn: () =>
+      getPurchaseOrders({
+        limit: 100,
+        billable: true,
+        ...(debouncedPoSearch ? { search: debouncedPoSearch } : {}),
+      }),
+    placeholderData: (previous) => previous,
   });
 
   const extraction = invoice.extraction;
@@ -214,8 +211,6 @@ export function InvoiceReviewPanel({
   useEffect(() => {
     const buildFromSaved = (): ReviewFormState => ({
       seededFrom: 'saved',
-      vendorId: '', // resolved below — the detail payload carries names, not ids
-      projectId: invoice.projectId ?? '',
       relatedPoId: invoice.relatedPo ?? initialPoId ?? '',
       invoiceNumber: invoice.invoiceNumber ?? '',
       issuedDate: toDateInput(invoice.issuedDate),
@@ -236,8 +231,6 @@ export function InvoiceReviewPanel({
 
     const buildFromExtraction = (result: InvoiceExtractionResult): ReviewFormState => ({
       seededFrom: 'extraction',
-      vendorId: '',
-      projectId: '',
       relatedPoId: initialPoId ?? '',
       invoiceNumber: result.invoiceNumber ?? '',
       issuedDate: toDateInput(result.issuedDate),
@@ -270,8 +263,6 @@ export function InvoiceReviewPanel({
     if (form === null && !extractionRunning) {
       setForm({
         seededFrom: 'blank',
-        vendorId: '',
-        projectId: '',
         relatedPoId: initialPoId ?? '',
         invoiceNumber: '',
         issuedDate: '',
@@ -283,18 +274,13 @@ export function InvoiceReviewPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seed-once semantics; re-runs only on new data
   }, [invoice, extracted, extractionRunning]);
 
-  const vendorOptions = useMemo(
-    () => (vendors.data ?? []).map((v) => ({ value: v.id, label: v.legalName })),
-    [vendors.data],
-  );
-  const projectOptions = useMemo(
-    () => (projects.data?.items ?? []).map((p) => ({ value: p.id, label: p.name })),
-    [projects.data],
-  );
-  // Company POs, guaranteed to include the auto-matched/candidate/linked PO
-  // even when it falls outside the first page of the list.
+  // Billable POs, guaranteed to include the auto-matched/candidate/linked PO
+  // even when it falls outside the loaded page. Every PO the picker has shown
+  // is remembered, so one found by searching keeps its label after the search
+  // clears and the list falls back to the first page.
+  const seenPos = useRef(new Map<string, string>());
   const poOptions = useMemo(() => {
-    const byId = new Map<string, string>();
+    const byId = seenPos.current;
     (pos.data?.items ?? []).forEach((po) => byId.set(po.id, po.poNumber ?? po.id));
     matchResult?.poCandidates.forEach((po) => byId.set(po.id, po.poNumber));
     if (matchResult?.po) byId.set(matchResult.po.id, matchResult.po.poNumber);
@@ -303,28 +289,9 @@ export function InvoiceReviewPanel({
     return [...byId.entries()].map(([value, label]) => ({ value, label }));
   }, [pos.data, matchResult, invoice.relatedPo, invoice.relatedPoNumber]);
 
-  // Pre-select the vendor whose name matches the saved vendor (re-opened
-  // review) or the extracted vendor name, as long as the user hasn't chosen.
-  useEffect(() => {
-    if (!form || dirty || form.vendorId || vendorOptions.length === 0) return;
-    const wanted = invoice.vendorName ?? extracted?.vendorName;
-    if (!wanted) return;
-    const target = normalizeName(wanted);
-    const match = vendorOptions.find((option) => {
-      const name = normalizeName(option.label);
-      return name === target || name.includes(target) || target.includes(name);
-    });
-    // Functional update: the prefill may land between other state writes and
-    // must never clobber them.
-    if (match) {
-      setForm((prev) => (prev && !prev.vendorId ? { ...prev, vendorId: match.value } : prev));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot prefill when options arrive
-  }, [vendorOptions, form?.seededFrom]);
-
   // Pre-select the PO the reconciler resolved from the document's PO reference
-  // (FOR-293), as long as the user hasn't chosen one. Keyed on seededFrom like
-  // the vendor prefill above: a match that resolves before the form seeds
+  // (FOR-293), as long as the user hasn't chosen one. Keyed on seededFrom: a
+  // match that resolves before the form seeds
   // (cached query + slow extraction) must re-apply once the form exists.
   useEffect(() => {
     if (dirty) return;
@@ -395,11 +362,14 @@ export function InvoiceReviewPanel({
     setDirty(true);
   };
 
-  // Approval is refused server-side until vendor, project and amount are all
-  // persisted (FOR-290/291); the banner and save toast below must not read as
-  // "done" while any of them is still missing.
+  // Approval is refused server-side until vendor, project, related PO and
+  // amount are all persisted (FOR-290/291); the banner and save toast below
+  // must not read as "done" while any of them is still missing.
   const reviewComplete =
-    invoice.vendorName !== null && invoice.projectId !== null && invoice.totalAmount !== null;
+    invoice.vendorName !== null &&
+    invoice.projectId !== null &&
+    invoice.relatedPo !== null &&
+    invoice.totalAmount !== null;
 
   /**
    * FOR-309: will saving this review hand the invoice to the Approver Pool?
@@ -420,11 +390,11 @@ export function InvoiceReviewPanel({
    * because there is no approval to route.
    */
   const onSave = (nomineeIds?: string[]) => {
-    if (!form) return;
+    // Every invoice bills against a PO — the server refuses a review without
+    // one, and the Save button is disabled until it is picked.
+    if (!form || !form.relatedPoId) return;
     const payload: ReviewInvoicePayload = {
-      vendorId: form.vendorId || null,
-      projectId: form.projectId || null,
-      relatedPoId: form.relatedPoId || null,
+      relatedPoId: form.relatedPoId,
       invoiceNumber: form.invoiceNumber.trim() || null,
       issuedDate: form.issuedDate || null,
       dueDate: form.dueDate || null,
@@ -448,13 +418,14 @@ export function InvoiceReviewPanel({
         onSuccess: () => {
           setDirty(false);
           setShowNominate(false);
-          // A save missing any approve-critical field is a draft, not a done
-          // review — say so instead of a bare success.
-          if (!payload.vendorId || !payload.projectId || payload.totalAmount === null) {
+          // The PO supplies vendor and project, so the total is the only
+          // approve-critical field a save can still be missing. Without it the
+          // save is a draft, not a done review — say so.
+          if (payload.totalAmount === null) {
             notificationService.info(
               t('review.savedIncompleteToast', {
                 defaultValue:
-                  'Details saved. Set the vendor, project, and total amount before this invoice can be approved.',
+                  'Details saved. Set the total amount before this invoice can be approved.',
               }),
             );
           } else {
@@ -490,7 +461,7 @@ export function InvoiceReviewPanel({
       <Alert variant="warning" icon={<InfoTriangleIcon className="size-4" />}>
         {t('review.reviewedIncomplete', {
           defaultValue:
-            'Reviewed on {{date}}, but the vendor, project, and total amount must all be set and saved before this invoice can be approved.',
+            'Reviewed on {{date}}, but the vendor, project, related PO, and total amount must all be set and saved before this invoice can be approved.',
           date: new Date(invoice.reviewedAt).toLocaleDateString('en-AU'),
         })}
       </Alert>
@@ -534,12 +505,19 @@ export function InvoiceReviewPanel({
 
   const showLineFlags = !!matchResult?.po && matchResult.lines.length > 0;
 
-  // The server flags the mismatch against the *saved* vendor; once the reviewer
-  // has picked one in the form that choice is the truthful comparison, so the
-  // warning clears as soon as they correct it rather than after the next save.
-  const vendorMismatch = form.vendorId
-    ? !!matchResult?.po?.vendorId && matchResult.po.vendorId !== form.vendorId
-    : !!matchResult?.vendorMismatch;
+  // Vendor and project are read off the Related PO, never picked: the preview
+  // report carries the PO being looked at; before it loads, the saved link's
+  // own names stand in.
+  const pickedPo =
+    form.relatedPoId && matchResult?.po?.id === form.relatedPoId ? matchResult.po : null;
+  const showingSavedPo = !!form.relatedPoId && form.relatedPoId === invoice.relatedPo;
+  const poVendorName = pickedPo ? pickedPo.vendorName : showingSavedPo ? invoice.vendorName : null;
+  const poProjectName = pickedPo
+    ? pickedPo.projectName
+    : showingSavedPo
+      ? invoice.projectName
+      : null;
+  const fromPoPlaceholder = t('review.fromPo', { defaultValue: 'Set by the purchase order' });
 
   const matchBanner = (() => {
     if (!matchResult) return null;
@@ -647,16 +625,6 @@ export function InvoiceReviewPanel({
                 'This purchase order is not linked to the invoice yet — saving the review links it.',
             })}
           </p>
-        )}
-        {vendorMismatch && (
-          <div data-testid="invoice-review-match-vendor">
-            <Alert variant="warning" icon={warnIcon}>
-              {t('review.match.vendorMismatch', {
-                defaultValue: 'The selected vendor differs from the vendor on {{poNumber}}.',
-                poNumber,
-              })}
-            </Alert>
-          </div>
         )}
         {matchResult.unbilledPoLines.length > 0 && (
           <p className="text-xs text-muted-foreground">
@@ -786,35 +754,11 @@ export function InvoiceReviewPanel({
       {/* ── Header fields ────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div>
-          <label className={fieldLabel}>{t('review.vendor', { defaultValue: 'Vendor' })}</label>
-          <div className="mt-1" data-testid="invoice-review-vendor">
-            <CustomDropdown
-              options={vendorOptions}
-              value={form.vendorId || undefined}
-              onChange={(value) => update({ vendorId: value })}
-              placeholder={t('review.selectVendor', { defaultValue: 'Select vendor' })}
-              searchable
-            />
-          </div>
-          {!form.vendorId && extractedHint(extracted?.vendorName ?? invoice.senderEmail)}
-        </div>
-
-        <div>
-          <label className={fieldLabel}>{t('review.project', { defaultValue: 'Project' })}</label>
-          <div className="mt-1">
-            <CustomDropdown
-              options={projectOptions}
-              value={form.projectId || undefined}
-              onChange={(value) => update({ projectId: value })}
-              placeholder={t('review.selectProject', { defaultValue: 'Select project' })}
-              searchable
-            />
-          </div>
-        </div>
-
-        <div>
           <label className={fieldLabel}>
             {t('review.relatedPo', { defaultValue: 'Related PO' })}
+            <span className="text-destructive" aria-hidden="true">
+              {' *'}
+            </span>
           </label>
           <div className="mt-1" data-testid="invoice-review-po">
             <CustomDropdown
@@ -823,6 +767,7 @@ export function InvoiceReviewPanel({
               onChange={(value) => update({ relatedPoId: value })}
               placeholder={t('review.selectPo', { defaultValue: 'Select purchase order' })}
               searchable
+              onSearchChange={setPoSearch}
             />
           </div>
           {!form.relatedPoId &&
@@ -831,6 +776,47 @@ export function InvoiceReviewPanel({
                 ? matchResult.poReferences.join(', ')
                 : null,
             )}
+          {!form.relatedPoId && (
+            <p className="mt-1 text-xs text-destructive" data-testid="invoice-review-po-required">
+              {t('review.poRequired', {
+                defaultValue:
+                  'Required. Every invoice must bill against a purchase order before it can be saved.',
+              })}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label className={fieldLabel} htmlFor="invoice-review-vendor">
+            {t('review.vendor', { defaultValue: 'Vendor' })}
+          </label>
+          <div className="mt-1">
+            <Input
+              id="invoice-review-vendor"
+              data-testid="invoice-review-vendor"
+              value={poVendorName ?? ''}
+              placeholder={fromPoPlaceholder}
+              readOnly
+              disabled
+            />
+          </div>
+          {extractedHint(extracted?.vendorName ?? invoice.senderEmail)}
+        </div>
+
+        <div>
+          <label className={fieldLabel} htmlFor="invoice-review-project">
+            {t('review.project', { defaultValue: 'Project' })}
+          </label>
+          <div className="mt-1">
+            <Input
+              id="invoice-review-project"
+              data-testid="invoice-review-project"
+              value={poProjectName ?? ''}
+              placeholder={fromPoPlaceholder}
+              readOnly
+              disabled
+            />
+          </div>
         </div>
 
         <div>
@@ -996,7 +982,7 @@ export function InvoiceReviewPanel({
           // Explicit handler, never a bare `onClick={onSave}`: the click event
           // would arrive as the `nomineeIds` argument.
           onClick={() => (routesForApproval ? setShowNominate(true) : onSave())}
-          disabled={reviewMutation.isPending}
+          disabled={reviewMutation.isPending || !form.relatedPoId}
           isLoading={reviewMutation.isPending && !showNominate}
           data-testid="invoice-review-save"
         >

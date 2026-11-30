@@ -211,12 +211,17 @@ export class PreviewInvoicePoMatchDto {
  * invoice's line items wholesale.
  */
 export class ReviewInvoiceDto {
-  @ApiPropertyOptional({ description: 'The vendor (company id) the invoice is from' })
+  /**
+   * Ignored: the invoice's vendor and project come from the Related PO. Still
+   * accepted so a browser running the previous web build, which sends them,
+   * is not refused by `forbidNonWhitelisted` during a deploy.
+   */
+  @ApiPropertyOptional({ deprecated: true, description: 'Ignored. Taken from the related PO.' })
   @IsOptional()
   @IsUUID()
   vendorId?: string | null;
 
-  @ApiPropertyOptional({ description: 'The project the invoice bills against' })
+  @ApiPropertyOptional({ deprecated: true, description: 'Ignored. Taken from the related PO.' })
   @IsOptional()
   @IsUUID()
   projectId?: string | null;
@@ -224,9 +229,11 @@ export class ReviewInvoiceDto {
   /**
    * The purchase order the invoice bills against (FOR-293). Prefilled by the
    * invoice↔PO reconciler's suggestion; saving persists the reviewer's
-   * confirmed link.
+   * confirmed link. The invoice's vendor and project are taken from this PO,
+   * not sent separately. Required to save a review — the service refuses a missing
+   * value with a readable message, so the validator here stays lenient.
    */
-  @ApiPropertyOptional({ description: 'The purchase order (id) the invoice bills against' })
+  @ApiProperty({ description: 'The purchase order (id) the invoice bills against' })
   @IsOptional()
   @IsUUID()
   relatedPoId?: string | null;

@@ -37,6 +37,12 @@ export interface CustomDropdownProps {
   actionItem?: DropdownActionItem;
   searchable?: boolean;
   searchPlaceholder?: string;
+  /**
+   * Called with the search text as it changes ('' when the panel closes), for
+   * callers whose `options` are a server page that the typed text should
+   * re-query. The built-in label filter still applies to whatever is loaded.
+   */
+  onSearchChange?: (query: string) => void;
   grouped?: boolean;
   borderless?: boolean;
 }
@@ -54,6 +60,7 @@ export function CustomDropdown({
   actionItem,
   searchable,
   searchPlaceholder = 'Search…',
+  onSearchChange,
   grouped,
   borderless,
 }: CustomDropdownProps) {
@@ -100,6 +107,13 @@ export function CustomDropdown({
     setIsOpen(false);
     setSearchQuery('');
   }, []);
+
+  // Ref, so an inline `onSearchChange` never re-fires the effect by identity.
+  const onSearchChangeRef = useRef(onSearchChange);
+  onSearchChangeRef.current = onSearchChange;
+  useEffect(() => {
+    onSearchChangeRef.current?.(searchQuery);
+  }, [searchQuery]);
 
   // Close on click outside
   useEffect(() => {

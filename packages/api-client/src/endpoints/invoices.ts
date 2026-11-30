@@ -248,10 +248,11 @@ export interface InvoicePoInfoResult {
 
 /** The reviewer's confirmed/corrected fields (FOR-291). Replace semantics. */
 export interface ReviewInvoicePayload {
-  vendorId?: string | null;
-  projectId?: string | null;
-  /** The PO the invoice bills against (FOR-293). */
-  relatedPoId?: string | null;
+  /**
+   * The PO the invoice bills against (FOR-293). Required: a review without one
+   * is refused. The server takes the invoice's vendor and project from it.
+   */
+  relatedPoId: string;
   invoiceNumber?: string | null;
   issuedDate?: string | null;
   dueDate?: string | null;

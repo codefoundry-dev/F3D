@@ -144,6 +144,19 @@ describe('PurchaseOrdersService', () => {
       expect(where.status).toBe('DRAFT');
     });
 
+    it('narrows to billable POs without replacing an explicit status filter', async () => {
+      await service.listPurchaseOrders(
+        q({ status: 'SENT' as never, billable: true }),
+        companyAdmin,
+      );
+      const where = mockPrisma.purchaseOrder.findMany.mock.calls[0][0].where;
+      expect(where.status).toBe('SENT');
+      expect(where.AND).toHaveLength(1);
+      expect(where.AND[0].status.in).toContain('SENT');
+      expect(where.AND[0].status.in).not.toContain('DRAFT');
+      expect(where.AND[0].status.in).not.toContain('CANCELLED');
+    });
+
     it('filters by projectId', async () => {
       await service.listPurchaseOrders(q({ projectId: 'proj-1' }), companyAdmin);
       const where = mockPrisma.purchaseOrder.findMany.mock.calls[0][0].where;

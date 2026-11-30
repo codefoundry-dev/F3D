@@ -175,9 +175,14 @@ describe('InvoiceMatchingService', () => {
 
       expect(result.resolution).toBe('NOT_FOUND');
       expect(result.poReferences).toEqual(['PO 999']);
-      // Only the company's POs are candidates.
+      // Only the company's Billable POs are candidates: a draft or cancelled
+      // PO is never suggested, because the review save would refuse it.
       const whereArg = mockPrisma.purchaseOrder.findMany.mock.calls[0][0].where;
-      expect(whereArg).toEqual({ companyId: 'comp-1' });
+      expect(whereArg.companyId).toBe('comp-1');
+      expect(whereArg.status.in).toEqual(expect.arrayContaining(['SENT', 'INVOICED', 'CLOSED']));
+      for (const dead of ['DRAFT', 'APPROVED', 'CANCELLED', 'DECLINED', 'SPLIT']) {
+        expect(whereArg.status.in).not.toContain(dead);
+      }
     });
 
     it('auto-matches a loosely-cited reference to the company PO', async () => {

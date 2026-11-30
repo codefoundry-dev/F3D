@@ -2,29 +2,19 @@ import type { InvoiceDetail, InvoicePoMatchResult } from '@forethread/api-client
 import { InvoiceReviewPanel } from '@forethread/invoice-shared';
 import { notificationService } from '@forethread/ui-components';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
-const {
-  mockGetMe,
-  mockGetCompanyVendors,
-  mockGetProjects,
-  mockGetPurchaseOrders,
-  mockPreviewInvoicePoMatch,
-  mockReviewInvoice,
-} = vi.hoisted(() => ({
-  mockGetMe: vi.fn(),
-  mockGetCompanyVendors: vi.fn(),
-  mockGetProjects: vi.fn(),
-  mockGetPurchaseOrders: vi.fn(),
-  mockPreviewInvoicePoMatch: vi.fn(),
-  mockReviewInvoice: vi.fn(),
-}));
+const { mockGetMe, mockGetPurchaseOrders, mockPreviewInvoicePoMatch, mockReviewInvoice } =
+  vi.hoisted(() => ({
+    mockGetMe: vi.fn(),
+    mockGetPurchaseOrders: vi.fn(),
+    mockPreviewInvoicePoMatch: vi.fn(),
+    mockReviewInvoice: vi.fn(),
+  }));
 
 vi.mock('@forethread/api-client', () => ({
   getMe: (...args: unknown[]) => mockGetMe(...args),
-  getCompanyVendors: (...args: unknown[]) => mockGetCompanyVendors(...args),
-  getProjects: (...args: unknown[]) => mockGetProjects(...args),
   getPurchaseOrders: (...args: unknown[]) => mockGetPurchaseOrders(...args),
   // The panel reconciles against the form's current (unsaved) state.
   previewInvoicePoMatch: (...args: unknown[]) => mockPreviewInvoicePoMatch(...args),
@@ -200,15 +190,17 @@ function makeMatch(overrides: Partial<InvoicePoMatchResult> = {}): InvoicePoMatc
   };
 }
 
+/**
+ * Wait until the auto-matched PO is the form's selection. Save stays disabled
+ * until a Related PO is picked, and the pre-selection lands an effect after the
+ * match report arrives — clicking Save before this would do nothing.
+ */
+const poPrefilled = () => within(screen.getByTestId('invoice-review-po')).findByText('PO-00042');
+
 describe('InvoiceReviewPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetMe.mockResolvedValue({ id: 'u-1', companyId: 'comp-1' });
-    mockGetCompanyVendors.mockResolvedValue([{ id: 'v-1', legalName: 'DAMOS Pty Ltd' }]);
-    mockGetProjects.mockResolvedValue({
-      items: [{ id: 'p-1', name: 'Plant Upgrade' }],
-      meta: { page: 1, limit: 100, total: 1, totalPages: 1 },
-    });
     mockGetPurchaseOrders.mockResolvedValue({
       items: [{ id: 'po-1', poNumber: 'PO-00042' }],
       meta: { page: 1, limit: 100, total: 1, totalPages: 1 },
@@ -220,18 +212,20 @@ describe('InvoiceReviewPanel', () => {
   // ── FOR-309: review completion is the invoice's submit-for-approval moment ─
   describe('approver nomination at review completion', () => {
     /**
-     * Render and wait until the profile query has landed.
+     * Render and wait until the profile query has landed and the PO is picked.
      *
      * The routing decision reads `invoiceApprovalThreshold` off `me`, and the
      * panel renders before that query resolves — clicking Save too early would
-     * see an undefined (= unlimited) cap and skip the modal. Waiting for the
-     * vendor dropdown proves `me` resolved, since the vendor fetch is keyed on
-     * its companyId.
+     * see an undefined (= unlimited) cap and skip the modal.
      */
     const renderSettled = async (invoice = makeInvoice()) => {
       render(<InvoiceReviewPanel invoice={invoice} />, { wrapper });
       await screen.findByTestId('invoice-review-panel');
-      await within(screen.getByTestId('invoice-review-vendor')).findByText('DAMOS Pty Ltd');
+      await poPrefilled();
+      await waitFor(() => expect(mockGetMe).toHaveBeenCalled());
+      await act(async () => {
+        await mockGetMe.mock.results[0].value;
+      });
     };
 
     /** A reviewer whose own invoice.approve cap is below the reviewed total. */
@@ -369,16 +363,18 @@ describe('InvoiceReviewPanel', () => {
     expect(screen.getByTestId('invoice-review-no-lines')).toBeInTheDocument();
   });
 
-  it('saves the corrected fields, auto-matching the extracted vendor name', async () => {
+  it('saves the corrected fields; vendor and project are read off the picked PO', async () => {
     render(<InvoiceReviewPanel invoice={makeInvoice()} />, { wrapper });
     await screen.findByTestId('invoice-review-panel');
 
-    // The vendor list resolves async and the prefill lands an effect later.
-    // Waiting on the call alone only proves the request STARTED: on a loaded
-    // runner the edit below then marks the form dirty first, which makes the
-    // prefill effect bail for good and save posts vendorId: null. Wait for the
-    // visible selection instead (same fix as the PO pre-select race).
-    await within(screen.getByTestId('invoice-review-vendor')).findByText('DAMOS Pty Ltd');
+    // Vendor and project are not picked: they show what the PO says, read-only.
+    await poPrefilled();
+    await waitFor(() =>
+      expect(screen.getByTestId('invoice-review-vendor')).toHaveValue('DAMOS Pty Ltd'),
+    );
+    expect(screen.getByTestId('invoice-review-vendor')).toBeDisabled();
+    expect(screen.getByTestId('invoice-review-project')).toHaveValue('Plant Upgrade');
+    expect(screen.getByTestId('invoice-review-project')).toBeDisabled();
 
     fireEvent.change(screen.getByTestId('invoice-review-number'), {
       target: { value: 'I209927-A' },
@@ -388,8 +384,11 @@ describe('InvoiceReviewPanel', () => {
     await waitFor(() => expect(mockReviewInvoice).toHaveBeenCalledTimes(1));
     const [id, payload] = mockReviewInvoice.mock.calls[0] as [string, Record<string, unknown>];
     expect(id).toBe('inv-1');
+    // The server takes vendor and project from the PO — they are not sent.
+    expect(payload).not.toHaveProperty('vendorId');
+    expect(payload).not.toHaveProperty('projectId');
     expect(payload).toMatchObject({
-      vendorId: 'v-1',
+      relatedPoId: 'po-1',
       invoiceNumber: 'I209927-A',
       issuedDate: '2026-07-01',
       dueDate: '2026-07-31',
@@ -415,6 +414,7 @@ describe('InvoiceReviewPanel', () => {
   it('saves reviewer-entered cost code and GL account per line', async () => {
     render(<InvoiceReviewPanel invoice={makeInvoice()} />, { wrapper });
     await screen.findByTestId('invoice-review-panel');
+    await poPrefilled();
 
     fireEvent.change(screen.getByLabelText('Cost code'), { target: { value: ' 03-100 ' } });
     fireEvent.change(screen.getByLabelText('GL account'), { target: { value: '5010' } });
@@ -476,6 +476,7 @@ describe('InvoiceReviewPanel', () => {
     try {
       render(<InvoiceReviewPanel invoice={makeInvoice()} />, { wrapper });
       await screen.findByTestId('invoice-review-panel');
+      await poPrefilled();
       expect(screen.queryByTestId('invoice-review-lines')).not.toBeInTheDocument();
 
       fireEvent.click(screen.getAllByTestId('line-item-card')[0]);
@@ -523,6 +524,33 @@ describe('InvoiceReviewPanel', () => {
     await screen.findByTestId('invoice-review-panel');
 
     expect(await screen.findByTestId('invoice-review-match-no-reference')).toBeInTheDocument();
+  });
+
+  it('offers only billable POs in the picker', async () => {
+    render(<InvoiceReviewPanel invoice={makeInvoice()} />, { wrapper });
+    await screen.findByTestId('invoice-review-panel');
+
+    await waitFor(() => expect(mockGetPurchaseOrders).toHaveBeenCalled());
+    expect(mockGetPurchaseOrders.mock.calls[0][0]).toMatchObject({ billable: true });
+  });
+
+  it('blocks saving until a related PO is picked', async () => {
+    mockPreviewInvoicePoMatch.mockResolvedValue(
+      makeMatch({ resolution: 'NO_REFERENCE', po: null, poReferences: [] }),
+    );
+
+    render(<InvoiceReviewPanel invoice={makeInvoice()} />, { wrapper });
+    await screen.findByTestId('invoice-review-panel');
+    await screen.findByTestId('invoice-review-match-no-reference');
+
+    expect(screen.getByTestId('invoice-review-po-required')).toBeInTheDocument();
+    expect(screen.getByTestId('invoice-review-save')).toBeDisabled();
+    // With no PO there is nothing to read vendor and project from.
+    expect(screen.getByTestId('invoice-review-vendor')).toHaveValue('');
+    expect(screen.getByTestId('invoice-review-project')).toHaveValue('');
+
+    fireEvent.click(screen.getByTestId('invoice-review-save'));
+    expect(mockReviewInvoice).not.toHaveBeenCalled();
   });
 
   it('warns when the cited reference matches no purchase order', async () => {
@@ -920,7 +948,9 @@ describe('InvoiceReviewPanel', () => {
         invoice={makeInvoice({
           reviewedAt: '2026-07-28T10:00:00.000Z',
           vendorName: 'DAMOS Pty Ltd',
-          projectId: null, // saved without ever choosing a project
+          projectId: 'p-1',
+          projectName: 'Plant Upgrade',
+          relatedPo: null, // reviewed before a related PO became mandatory
           totalAmount: 110,
         })}
       />,
@@ -929,11 +959,11 @@ describe('InvoiceReviewPanel', () => {
     await screen.findByTestId('invoice-review-panel');
 
     const banner = screen.getByTestId('invoice-review-incomplete');
-    expect(banner).toHaveTextContent('vendor, project, and total amount');
+    expect(banner).toHaveTextContent('vendor, project, related PO, and total amount');
     expect(screen.queryByTestId('invoice-review-reviewed')).not.toBeInTheDocument();
   });
 
-  it('keeps the green reviewed banner when vendor, project, and amount are all saved', async () => {
+  it('keeps the green reviewed banner when vendor, project, PO, and amount are all saved', async () => {
     render(
       <InvoiceReviewPanel
         invoice={makeInvoice({
@@ -941,6 +971,8 @@ describe('InvoiceReviewPanel', () => {
           vendorName: 'DAMOS Pty Ltd',
           projectId: 'p-1',
           projectName: 'Plant Upgrade',
+          relatedPo: 'po-1',
+          relatedPoNumber: 'PO-00042',
           totalAmount: 110,
         })}
       />,
@@ -956,10 +988,12 @@ describe('InvoiceReviewPanel', () => {
     const infoSpy = vi.spyOn(notificationService, 'info').mockImplementation(() => '');
     const successSpy = vi.spyOn(notificationService, 'success').mockImplementation(() => '');
 
-    // Default fixture: the extraction seeds the total and the vendor
-    // auto-matches, but no project is ever chosen.
+    // The PO supplies vendor and project, so the total is the one
+    // approve-critical field a save can still lack.
     render(<InvoiceReviewPanel invoice={makeInvoice()} />, { wrapper });
     await screen.findByTestId('invoice-review-panel');
+    await poPrefilled();
+    fireEvent.change(screen.getByTestId('invoice-review-total'), { target: { value: '' } });
     fireEvent.click(screen.getByTestId('invoice-review-save'));
 
     await waitFor(() => expect(mockReviewInvoice).toHaveBeenCalledTimes(1));

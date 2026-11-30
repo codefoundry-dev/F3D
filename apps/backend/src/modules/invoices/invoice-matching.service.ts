@@ -18,6 +18,7 @@ import { DocExtractionType, UserRole } from '@prisma/client';
 import { ERR } from '../../common/constants/error-messages.const';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../prisma/prisma.service';
+import { BILLABLE_PO_STATUSES } from '../purchase-orders/po-billable.util';
 import { PoExportService } from '../purchase-orders/po-export.service';
 
 import {
@@ -438,8 +439,10 @@ export class InvoiceMatchingService {
 
     // Company PO numbers are short sequential strings; matching is fuzzy, so
     // compare in memory over the company's PO numbers rather than in SQL.
+    // Only Billable POs are candidates: suggesting a draft or cancelled PO
+    // would pre-select something the review save then refuses.
     const companyPos = await this.prisma.purchaseOrder.findMany({
-      where: { companyId: invoice.companyId },
+      where: { companyId: invoice.companyId, status: { in: [...BILLABLE_PO_STATUSES] } },
       select: { id: true, poNumber: true },
     });
 

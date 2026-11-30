@@ -526,8 +526,7 @@ describe('InvoicesService', () => {
 
   describe('reviewInvoice', () => {
     const reviewDto = {
-      vendorId: 'vendor-comp-1',
-      projectId: 'proj-1',
+      relatedPoId: 'po-1',
       invoiceNumber: ' INV-42 ',
       issuedDate: '2026-07-01',
       dueDate: '2026-07-31',
@@ -573,8 +572,13 @@ describe('InvoicesService', () => {
       mockPrisma.invoice.findUnique
         .mockResolvedValueOnce(pendingInvoice)
         .mockResolvedValue(detailRow);
-      mockPrisma.company.findFirst.mockResolvedValue({ id: 'vendor-comp-1' });
-      mockPrisma.project.findFirst.mockResolvedValue({ id: 'proj-1' });
+      // The Related PO supplies the invoice's vendor and project.
+      mockPrisma.purchaseOrder.findFirst.mockResolvedValue({
+        id: 'po-1',
+        status: 'SENT',
+        vendorId: 'vendor-comp-1',
+        projectId: 'proj-1',
+      });
     });
 
     it('persists the reviewed fields, replaces the lines, and stamps the reviewer', async () => {
@@ -646,20 +650,15 @@ describe('InvoicesService', () => {
     });
 
     it('clears fields the reviewer left empty', async () => {
-      await service.reviewInvoice('inv-1', { lines: [] }, companyAdmin);
+      await service.reviewInvoice('inv-1', { relatedPoId: 'po-1', lines: [] }, companyAdmin);
 
       const updateArg = mockPrisma.invoice.update.mock.calls[0][0];
       expect(updateArg.data).toMatchObject({
-        vendorId: null,
-        projectId: null,
         invoiceNumber: null,
         issuedDate: null,
         dueDate: null,
         totalAmount: null,
       });
-      // No references given — nothing to validate.
-      expect(mockPrisma.company.findFirst).not.toHaveBeenCalled();
-      expect(mockPrisma.project.findFirst).not.toHaveBeenCalled();
     });
 
     it('throws NotFoundException for a missing invoice', async () => {
@@ -687,29 +686,73 @@ describe('InvoicesService', () => {
       );
     });
 
-    it('rejects an unknown or non-vendor vendorId', async () => {
-      mockPrisma.company.findFirst.mockResolvedValue(null);
-      await expect(service.reviewInvoice('inv-1', reviewDto, companyAdmin)).rejects.toThrow(
-        BadRequestException,
+    it('takes vendor and project from the related PO, ignoring what the client sent', async () => {
+      await service.reviewInvoice(
+        'inv-1',
+        { ...reviewDto, vendorId: 'some-other-vendor', projectId: 'some-other-project' },
+        companyAdmin,
       );
-      // The vendor lookup is restricted to VENDOR companies.
-      const findArg = mockPrisma.company.findFirst.mock.calls[0][0];
-      expect(findArg.where).toEqual({ id: 'vendor-comp-1', type: 'VENDOR' });
+
+      const updateArg = mockPrisma.invoice.update.mock.calls[0][0];
+      expect(updateArg.data).toMatchObject({
+        vendorId: 'vendor-comp-1',
+        projectId: 'proj-1',
+        relatedPoId: 'po-1',
+      });
     });
 
-    it("rejects a project outside the invoice's company", async () => {
-      mockPrisma.project.findFirst.mockResolvedValue(null);
+    it.each([
+      'DRAFT',
+      'PENDING_APPROVAL',
+      'APPROVED',
+      'DECLINED',
+      'CANCELLED',
+      'CANCELLED_BY_VENDOR',
+    ])('refuses a %s PO: it never reached the vendor, or the order is dead', async (status) => {
+      mockPrisma.purchaseOrder.findFirst.mockResolvedValue({
+        id: 'po-1',
+        status,
+        vendorId: 'vendor-comp-1',
+        projectId: 'proj-1',
+      });
+
       await expect(service.reviewInvoice('inv-1', reviewDto, companyAdmin)).rejects.toThrow(
         BadRequestException,
       );
-      const findArg = mockPrisma.project.findFirst.mock.calls[0][0];
-      expect(findArg.where).toEqual({ id: 'proj-1', companyId: 'comp-1' });
+      expect(mockPrisma.invoice.update).not.toHaveBeenCalled();
+    });
+
+    it.each(['INVOICED', 'CLOSED', 'DELIVERED', 'DISPUTE'])(
+      'accepts a %s PO, so a later or corrected invoice can still land on it',
+      async (status) => {
+        mockPrisma.purchaseOrder.findFirst.mockResolvedValue({
+          id: 'po-1',
+          status,
+          vendorId: 'vendor-comp-1',
+          projectId: 'proj-1',
+        });
+
+        await service.reviewInvoice('inv-1', reviewDto, companyAdmin);
+        expect(mockPrisma.invoice.update).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('refuses a PO with no vendor (the parent of a multi-vendor award)', async () => {
+      mockPrisma.purchaseOrder.findFirst.mockResolvedValue({
+        id: 'po-split',
+        status: 'SPLIT',
+        vendorId: null,
+        projectId: 'proj-1',
+      });
+
+      await expect(
+        service.reviewInvoice('inv-1', { ...reviewDto, relatedPoId: 'po-split' }, companyAdmin),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.invoice.update).not.toHaveBeenCalled();
     });
 
     it('persists the reviewer-confirmed PO link (FOR-293)', async () => {
-      mockPrisma.purchaseOrder.findFirst.mockResolvedValue({ id: 'po-1' });
-
-      await service.reviewInvoice('inv-1', { ...reviewDto, relatedPoId: 'po-1' }, companyAdmin);
+      await service.reviewInvoice('inv-1', reviewDto, companyAdmin);
 
       // The PO must be one of the buying company's own.
       const findArg = mockPrisma.purchaseOrder.findFirst.mock.calls[0][0];
@@ -718,12 +761,17 @@ describe('InvoicesService', () => {
       expect(updateArg.data.relatedPoId).toBe('po-1');
     });
 
-    it('clears the PO link when the reviewer removes it', async () => {
-      await service.reviewInvoice('inv-1', reviewDto, companyAdmin);
-      const updateArg = mockPrisma.invoice.update.mock.calls[0][0];
-      expect(updateArg.data.relatedPoId).toBeNull();
-      expect(mockPrisma.purchaseOrder.findFirst).not.toHaveBeenCalled();
-    });
+    it.each([undefined, null])(
+      'refuses to save a review with no related PO (%s)',
+      async (relatedPoId) => {
+        await expect(
+          service.reviewInvoice('inv-1', { ...reviewDto, relatedPoId }, companyAdmin),
+        ).rejects.toThrow(BadRequestException);
+        // Nothing is written and nobody is routed for an Unlinked Invoice.
+        expect(mockPrisma.invoice.update).not.toHaveBeenCalled();
+        expect(mockApprovalAuth.resolveApproverPool).not.toHaveBeenCalled();
+      },
+    );
 
     it("rejects a PO outside the invoice's company", async () => {
       mockPrisma.purchaseOrder.findFirst.mockResolvedValue(null);
@@ -1155,6 +1203,24 @@ describe('InvoicesService', () => {
         BadRequestException,
       );
       expect(mockApprovalAuth.evaluate).not.toHaveBeenCalled();
+    });
+
+    it('refuses to approve a reviewed invoice that has no related PO', async () => {
+      mockPrisma.invoice.findUnique.mockResolvedValue({
+        id: 'inv-1',
+        status: 'PENDING',
+        companyId: 'comp-1',
+        projectId: 'proj-1',
+        vendorId: 'vendor-comp-1',
+        relatedPoId: null,
+        totalAmount: new Prisma.Decimal(100),
+      });
+
+      await expect(service.approveInvoice('inv-1', {}, companyAdmin)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(mockApprovalAuth.evaluate).not.toHaveBeenCalled();
+      expect(mockPrisma.invoice.update).not.toHaveBeenCalled();
     });
   });
 
@@ -1712,6 +1778,16 @@ describe('InvoicesService', () => {
           metadata: { from: 'PENDING', to: 'APPROVED' },
         }),
       );
+    });
+
+    it('only considers invoices that have a related PO', async () => {
+      mockPrisma.invoice.findMany.mockResolvedValue([]);
+      mockPrisma.invoice.updateMany.mockResolvedValue({ count: 0 });
+
+      await service.bulkApproveInvoices(['inv-1'], companyAdmin);
+
+      const where = mockPrisma.invoice.findMany.mock.calls[0][0].where;
+      expect(where.relatedPoId).toEqual({ not: null });
     });
 
     it('throws BadRequestException for empty array', async () => {
