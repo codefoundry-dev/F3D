@@ -165,6 +165,33 @@ describe('buildCreateInput', () => {
     expect(input.lineItems[1].materialId).toBeUndefined();
   });
 
+  it('sends the BOM row name along with the matched material for a BOM line', () => {
+    const input = buildCreateInput({
+      projectId: 'proj-1',
+      lines: [
+        makeLine({
+          source: 'BOM',
+          materialId: 'mat-9',
+          bomItemId: 'it-2',
+          materialName: 'Cover Peak 90D Int.Rsr',
+        }),
+        makeLine({
+          source: 'BOM',
+          materialId: undefined,
+          bomItemId: 'it-3',
+          materialName: 'Loose',
+        }),
+      ],
+    });
+    expect(input.lineItems[0]).toMatchObject({
+      materialId: 'mat-9',
+      materialName: 'Cover Peak 90D Int.Rsr',
+    });
+    expect(input.lineItems[0]).not.toHaveProperty('bomItemId');
+    expect(input.lineItems[1].materialId).toBeUndefined();
+    expect(input.lineItems[1].materialName).toBe('Loose');
+  });
+
   it('maps each line priority via the toggle', () => {
     const input = buildCreateInput({
       projectId: 'p',

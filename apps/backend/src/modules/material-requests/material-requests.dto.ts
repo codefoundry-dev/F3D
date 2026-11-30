@@ -23,8 +23,10 @@ import {
 
 /**
  * A single material requested on an MR. Mirrors the RFQ line-item shape: a line
- * carries either a catalogue `materialId` or a free-text `materialName` (the
- * service rejects a line that has neither). `unit` is the unit of measure.
+ * carries a catalogue `materialId`, a free-text `materialName`, or both (the
+ * service rejects a line that has neither). A line picked from a BOM sends both:
+ * the BOM row's name is shown for the line, the id links the matched material.
+ * `unit` is the unit of measure.
  */
 export class CreateMrLineItemDto {
   @ApiPropertyOptional({ description: 'Catalogue material id (omit for a free-text line)' })
@@ -32,7 +34,10 @@ export class CreateMrLineItemDto {
   @IsUUID()
   materialId?: string;
 
-  @ApiPropertyOptional({ description: 'Free-text material name (when no catalogue material)' })
+  @ApiPropertyOptional({
+    description:
+      'Material name shown for the line: required without a materialId; with one, it overrides the catalogue name (BOM lines)',
+  })
   @IsOptional()
   @IsString()
   @IsNotEmpty()

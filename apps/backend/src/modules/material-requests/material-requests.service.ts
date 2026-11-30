@@ -1199,7 +1199,10 @@ export class MaterialRequestsService {
       lineItems: mr.lineItems.map((li) => ({
         id: li.id,
         materialId: li.materialId,
-        materialName: li.material?.name ?? li.materialName,
+        // A name stored on the line wins over the catalogue name: a line picked
+        // from a BOM keeps the BOM row's name next to its matched material, and
+        // several BOM rows can share one match. Catalogue lines store no name.
+        materialName: li.materialName ?? li.material?.name ?? null,
         // The requester's own photo (FOR-404) wins over the catalogue image.
         imageUrl: photoUrls.get(li.id) ?? li.material?.imageUrl ?? null,
         photoFileId: li.photoFileId,
