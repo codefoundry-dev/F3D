@@ -15,6 +15,11 @@ import {
  * a 0–1 confidence. Lines at or above {@link BOM_MATCH_CONFIDENCE_THRESHOLD} are
  * auto-matched; the rest are surfaced for manual resolution in the review table.
  *
+ * This is the word-overlap matcher, and the one in use. An AI matcher exists
+ * behind BOM_AI_MATCH_ENABLED (off by default; see doc-intelligence.ai-match.ts):
+ * when on, Gemini judges each line's shortlisted candidates and this matcher
+ * only covers the lines the AI pass could not.
+ *
  * The scorer is the same token-based family already shipped for vendor-quote
  * matching (`matchExtractedQuote.descriptionSimilarity`), but aggregated with a
  * Sørensen–Dice coefficient instead of an overlap coefficient: Dice penalises
@@ -81,38 +86,70 @@ export function tokenSimilarity(a: string, b: string): number {
 }
 
 /**
- * Score one BOM description against the catalogue and decide the match outcome.
- * Returns the top {@link BOM_MATCH_MAX_CANDIDATES} candidates at or above
- * {@link BOM_MATCH_CANDIDATE_FLOOR}; auto-selects the best only when it clears
- * {@link BOM_MATCH_CONFIDENCE_THRESHOLD}.
+ * The catalogue with every name tokenised once. A catalogue can hold tens of
+ * thousands of materials and each BOM line is scored against all of them, so
+ * re-tokenising every name for every line would dominate the run.
  */
-export function matchLineToCatalogue(
+export interface CatalogueIndex {
+  entries: Array<{ material: CatalogueMaterial; tokens: Set<string> }>;
+}
+
+export function buildCatalogueIndex(catalogue: CatalogueMaterial[]): CatalogueIndex {
+  return {
+    entries: catalogue.map((material) => ({ material, tokens: new Set(tokenize(material.name)) })),
+  };
+}
+
+/** A scored candidate carrying the catalogue attributes the review UI renders. */
+export function toCandidate(
+  material: CatalogueMaterial,
+  confidence: number,
+): BomCatalogueCandidate {
+  const candidate: BomCatalogueCandidate = {
+    materialId: material.id,
+    name: material.name,
+    confidence,
+  };
+  // Carry the catalogue attributes the review row + match-picker render,
+  // but only when the caller supplied them (unit fixtures pass {id, name}).
+  if (material.uom !== undefined) candidate.uom = material.uom;
+  if (material.category !== undefined) candidate.category = material.category;
+  if (material.subCategory !== undefined) candidate.subCategory = material.subCategory;
+  if (material.description !== undefined) candidate.description = material.description;
+  if (material.imageUrl !== undefined) candidate.imageUrl = material.imageUrl;
+  return candidate;
+}
+
+/**
+ * The catalogue materials most similar to a description, best first: every
+ * material scoring at least `floor`, cut to `limit`. Ties break by name so
+ * the output is deterministic.
+ */
+export function rankCandidates(
   description: string,
-  catalogue: CatalogueMaterial[],
-): BomLineMatch {
-  if (!description || description.trim().length === 0) return { ...UNMATCHED };
+  index: CatalogueIndex,
+  limit: number,
+  floor: number,
+): BomCatalogueCandidate[] {
+  const tokens = new Set(tokenize(description));
+  if (tokens.size === 0) return [];
+  const scored: Array<{ material: CatalogueMaterial; confidence: number }> = [];
+  for (const entry of index.entries) {
+    if (entry.tokens.size === 0) continue;
+    let intersection = 0;
+    for (const token of tokens) if (entry.tokens.has(token)) intersection += 1;
+    if (intersection === 0) continue;
+    const confidence = round2((2 * intersection) / (tokens.size + entry.tokens.size));
+    if (confidence >= floor) scored.push({ material: entry.material, confidence });
+  }
+  return scored
+    .sort((x, y) => y.confidence - x.confidence || x.material.name.localeCompare(y.material.name))
+    .slice(0, limit)
+    .map(({ material, confidence }) => toCandidate(material, confidence));
+}
 
-  const candidates: BomCatalogueCandidate[] = catalogue
-    .map((material) => {
-      const candidate: BomCatalogueCandidate = {
-        materialId: material.id,
-        name: material.name,
-        confidence: round2(tokenSimilarity(description, material.name)),
-      };
-      // Carry the catalogue attributes the review row + match-picker render,
-      // but only when the caller supplied them (unit fixtures pass {id, name}).
-      if (material.uom !== undefined) candidate.uom = material.uom;
-      if (material.category !== undefined) candidate.category = material.category;
-      if (material.subCategory !== undefined) candidate.subCategory = material.subCategory;
-      if (material.description !== undefined) candidate.description = material.description;
-      if (material.imageUrl !== undefined) candidate.imageUrl = material.imageUrl;
-      return candidate;
-    })
-    .filter((candidate) => candidate.confidence >= BOM_MATCH_CANDIDATE_FLOOR)
-    // Best first; break ties by name so output is deterministic.
-    .sort((a, b) => b.confidence - a.confidence || a.name.localeCompare(b.name))
-    .slice(0, BOM_MATCH_MAX_CANDIDATES);
-
+/** Decide a line's match outcome from its ranked word-overlap candidates. */
+function matchFromCandidates(candidates: BomCatalogueCandidate[]): BomLineMatch {
   const best = candidates[0];
   if (best && best.confidence >= BOM_MATCH_CONFIDENCE_THRESHOLD) {
     return {
@@ -122,13 +159,33 @@ export function matchLineToCatalogue(
       matchCandidates: candidates,
     };
   }
-
   return {
     matchedMaterialId: null,
     matchedMaterialName: null,
     matchConfidence: null,
     matchCandidates: candidates,
   };
+}
+
+/** {@link matchLineToCatalogue} against a prebuilt index. */
+export function matchLineToIndex(description: string, index: CatalogueIndex): BomLineMatch {
+  if (!description || description.trim().length === 0) return { ...UNMATCHED };
+  return matchFromCandidates(
+    rankCandidates(description, index, BOM_MATCH_MAX_CANDIDATES, BOM_MATCH_CANDIDATE_FLOOR),
+  );
+}
+
+/**
+ * Score one BOM description against the catalogue and decide the match outcome.
+ * Returns the top {@link BOM_MATCH_MAX_CANDIDATES} candidates at or above
+ * {@link BOM_MATCH_CANDIDATE_FLOOR}; auto-selects the best only when it clears
+ * {@link BOM_MATCH_CONFIDENCE_THRESHOLD}.
+ */
+export function matchLineToCatalogue(
+  description: string,
+  catalogue: CatalogueMaterial[],
+): BomLineMatch {
+  return matchLineToIndex(description, buildCatalogueIndex(catalogue));
 }
 
 /**
@@ -146,12 +203,45 @@ export function annotateBomWithMatches(
   catalogue: CatalogueMaterial[],
 ): BomExtractionResult {
   if (!Array.isArray(bom.items) || bom.items.length === 0) return bom;
+  const index = buildCatalogueIndex(catalogue);
   return {
     ...bom,
     items: bom.items.map((item) => ({
       ...item,
-      ...matchLineToCatalogue(item.description, catalogue),
+      ...matchLineToIndex(item.description, index),
     })),
+  };
+}
+
+/**
+ * Keep catalogue matches unique within a BOM: a material may be matched to one
+ * line only. When several lines were matched to the same material, the line
+ * with the highest confidence keeps it (the earliest line on a tie) and the
+ * others go back to unmatched. Their candidates are kept — the review screen
+ * never offers a material another line holds, so they fall through to their
+ * next free candidate, or to "no match". Returns a new result.
+ */
+export function enforceUniqueMatches(bom: BomExtractionResult): BomExtractionResult {
+  if (!Array.isArray(bom.items) || bom.items.length === 0) return bom;
+  const winner = new Map<string, number>();
+  bom.items.forEach((item, index) => {
+    const materialId = item.matchedMaterialId;
+    if (!materialId) return;
+    const held = winner.get(materialId);
+    if (
+      held === undefined ||
+      (item.matchConfidence ?? 0) > (bom.items[held].matchConfidence ?? 0)
+    ) {
+      winner.set(materialId, index);
+    }
+  });
+  return {
+    ...bom,
+    items: bom.items.map((item, index) =>
+      item.matchedMaterialId && winner.get(item.matchedMaterialId) !== index
+        ? { ...item, matchedMaterialId: null, matchedMaterialName: null, matchConfidence: null }
+        : item,
+    ),
   };
 }
 

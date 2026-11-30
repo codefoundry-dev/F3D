@@ -30,6 +30,10 @@ export interface MrWizardLine {
   /** Catalogue material id — present for CATALOG/BOM lines matched to the
    * catalogue; absent for free-text MANUAL lines. */
   materialId?: string;
+  /** The BOM row a BOM line was picked from. It is the line's identity in the
+   * picker: several BOM rows can be matched to one catalogue material, so
+   * `materialId` cannot tell them apart. Never sent to the API. */
+  bomItemId?: string;
   materialName: string;
   description?: string;
   /** Display SKU (catalogue lines only) — never sent to the API. */
@@ -161,13 +165,13 @@ function toLineInput(line: MrWizardLine): CreateMrLineItemInput {
     unit: line.unit,
     priority: toggleToPriority(line.priority),
   };
-  // A line needs materialId OR materialName. Prefer the catalogue id; fall back
-  // to the free-text name for MANUAL lines.
-  if (line.materialId) {
-    input.materialId = line.materialId;
-  } else {
-    input.materialName = line.materialName;
-  }
+  // A line needs materialId OR materialName. Catalogue lines send only the id
+  // (the name is read from the catalogue); free-text lines send only the name.
+  // A BOM line sends its own name as well as the matched material: the BOM row
+  // is what the requester picked, and several rows can share one match, so
+  // without the name they would all read as the same catalogue item.
+  if (line.materialId) input.materialId = line.materialId;
+  if (!line.materialId || line.bomItemId) input.materialName = line.materialName;
   if (line.description?.trim()) input.description = line.description.trim();
   if (line.expectedDeliveryDate) input.expectedDeliveryDate = toIsoDate(line.expectedDeliveryDate);
   if (line.deliveryTime?.trim()) input.deliveryTime = line.deliveryTime.trim();

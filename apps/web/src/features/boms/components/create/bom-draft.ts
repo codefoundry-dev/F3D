@@ -104,23 +104,73 @@ function rowFromLineItem(item: BomLineItem): BomDraftRow {
 }
 
 /**
- * The suggestion waiting for the user's decision on this row: the top-ranked
+ * How many rows each catalogue material is matched to. A catalogue material may
+ * be matched to ONE row of a BOM only, so this is what tells a row which
+ * materials are already taken.
+ */
+export type MatchUsage = ReadonlyMap<string, number>;
+
+export function matchUsage(rows: BomDraftRow[]): Map<string, number> {
+  const usage = new Map<string, number>();
+  for (const row of rows) {
+    if (row.matchedMaterialId) {
+      usage.set(row.matchedMaterialId, (usage.get(row.matchedMaterialId) ?? 0) + 1);
+    }
+  }
+  return usage;
+}
+
+/** Another row is already matched to this material, so `row` may not take it. */
+export function isTakenByAnotherRow(
+  usage: MatchUsage,
+  row: BomDraftRow,
+  materialId: string,
+): boolean {
+  const own = row.matchedMaterialId === materialId ? 1 : 0;
+  return (usage.get(materialId) ?? 0) - own > 0;
+}
+
+/**
+ * The row shares its catalogue match with another row. Never produced by the
+ * review screen itself (it refuses a taken material); it shows up on BOMs saved
+ * before matches had to be unique, and must be resolved before saving.
+ */
+export function hasDuplicateMatch(row: BomDraftRow, usage: MatchUsage): boolean {
+  return !!row.matchedMaterialId && (usage.get(row.matchedMaterialId) ?? 0) > 1;
+}
+
+/** How many rows share their catalogue match with another row. */
+export function duplicateMatchCount(rows: BomDraftRow[]): number {
+  const usage = matchUsage(rows);
+  return rows.filter((row) => hasDuplicateMatch(row, usage)).length;
+}
+
+/**
+ * The suggestion waiting for the user's decision on this row: the best-ranked
  * candidate of a line that is not matched and whose suggestion has not been
  * ignored. Null when there is nothing to accept or ignore.
+ *
+ * With `usage`, candidates already matched to another row are skipped — a
+ * taken material is never offered.
  */
-export function pendingSuggestion(row: BomDraftRow): BomCatalogueCandidate | null {
+export function pendingSuggestion(
+  row: BomDraftRow,
+  usage?: MatchUsage,
+): BomCatalogueCandidate | null {
   if (isRowEmpty(row) || row.matchedMaterialId || row.suggestionDismissed) return null;
-  return row.candidates[0] ?? null;
+  if (!usage) return row.candidates[0] ?? null;
+  return row.candidates.find((candidate) => !usage.get(candidate.materialId)) ?? null;
 }
 
 /** How many rows have a suggestion waiting to be accepted or ignored. */
 export function pendingSuggestionCount(rows: BomDraftRow[]): number {
-  return rows.filter((row) => pendingSuggestion(row) !== null).length;
+  const usage = matchUsage(rows);
+  return rows.filter((row) => pendingSuggestion(row, usage) !== null).length;
 }
 
 /** Match the row to its pending suggestion (no-op without one). */
-export function acceptSuggestion(row: BomDraftRow): BomDraftRow {
-  const suggestion = pendingSuggestion(row);
+export function acceptSuggestion(row: BomDraftRow, usage?: MatchUsage): BomDraftRow {
+  const suggestion = pendingSuggestion(row, usage);
   if (!suggestion) return row;
   return {
     ...row,
@@ -137,11 +187,70 @@ export function acceptSuggestion(row: BomDraftRow): BomDraftRow {
 }
 
 /**
+ * Lowest score "Accept strong suggestions" will accept in bulk. Below it the
+ * top candidate is usually a different part with a similar name (a riser cover
+ * suggested for a bend cover), which happens whenever the real part is not in
+ * the catalogue. Those stay pending: the reviewer accepts them one by one,
+ * picks another material, or creates the missing one.
+ */
+export const BULK_ACCEPT_MIN_CONFIDENCE = 0.7;
+
+/** The row's pending suggestion is strong enough to accept in bulk. */
+export function hasStrongSuggestion(row: BomDraftRow, usage?: MatchUsage): boolean {
+  const suggestion = pendingSuggestion(row, usage);
+  return suggestion !== null && suggestion.confidence >= BULK_ACCEPT_MIN_CONFIDENCE;
+}
+
+/**
+ * Accept every strong pending suggestion, keeping matches unique: rows are
+ * taken strongest first, and once a material is matched the other rows that
+ * were offered it move on to their next free candidate (accepted only if that
+ * one is strong too).
+ */
+export function acceptStrongSuggestions(rows: BomDraftRow[]): BomDraftRow[] {
+  const next = [...rows];
+  const usage = matchUsage(next);
+  const score = (row: BomDraftRow) => pendingSuggestion(row, usage)?.confidence ?? 0;
+  const order = next
+    .map((_, index) => index)
+    .filter((index) => hasStrongSuggestion(next[index], usage))
+    .sort((a, b) => score(next[b]) - score(next[a]) || a - b);
+  for (const index of order) {
+    if (!hasStrongSuggestion(next[index], usage)) continue;
+    const accepted = acceptSuggestion(next[index], usage);
+    next[index] = accepted;
+    if (accepted.matchedMaterialId) {
+      usage.set(accepted.matchedMaterialId, (usage.get(accepted.matchedMaterialId) ?? 0) + 1);
+    }
+  }
+  return next;
+}
+
+/** How many rows "Accept strong suggestions" would match. */
+export function strongSuggestionCount(rows: BomDraftRow[]): number {
+  const before = rows.filter((row) => row.matchedMaterialId).length;
+  return acceptStrongSuggestions(rows).filter((row) => row.matchedMaterialId).length - before;
+}
+
+/** A copy of the row for "Duplicate row": same line, but unmatched — the
+ * original keeps the catalogue match, which only one row may hold. */
+export function duplicateOf(row: BomDraftRow): BomDraftRow {
+  return {
+    ...row,
+    matchedMaterialId: null,
+    matchedMaterialName: null,
+    matchedImageUrl: null,
+    matchConfidence: null,
+    manuallyResolved: false,
+  };
+}
+
+/**
  * Ignore the row's pending suggestion (no-op without one). The line stays
  * unmatched and can still be matched from the catalogue search.
  */
-export function dismissSuggestion(row: BomDraftRow): BomDraftRow {
-  return pendingSuggestion(row) ? { ...row, suggestionDismissed: true } : row;
+export function dismissSuggestion(row: BomDraftRow, usage?: MatchUsage): BomDraftRow {
+  return pendingSuggestion(row, usage) ? { ...row, suggestionDismissed: true } : row;
 }
 
 /** Map a completed BOM extraction result into editable review rows. */

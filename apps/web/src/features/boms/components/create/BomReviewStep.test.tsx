@@ -508,18 +508,47 @@ describe('BomReviewStep', () => {
       expect(latestRows[0].matchedMaterialId).not.toBeNull();
     });
 
-    it('accepts every pending suggestion and leaves other lines alone', () => {
-      renderHarness([suggested('Ladder', 'c1'), matched, picked, suggested('Cover', 'c2')]);
-      expect(screen.getByTestId('bom-accept-all')).toHaveTextContent('create.acceptAllSuggestions');
+    const strong = (name: string, materialId: string) =>
+      row({
+        materialName: name,
+        candidates: [{ materialId, name: `${name} (catalogue)`, confidence: 0.8 }],
+      });
+
+    it('accepts strong suggestions in bulk and leaves weak ones for the reviewer', () => {
+      renderHarness([strong('Tray', 'c1'), matched, picked, suggested('Cover', 'c2')]);
+      expect(screen.getByTestId('bom-accept-all')).toHaveTextContent(
+        'create.acceptStrongSuggestions',
+      );
+      expect(screen.getByTestId('bom-weak-suggestions-hint')).toBeInTheDocument();
       fireEvent.click(screen.getByTestId('bom-accept-all'));
 
       expect(latestRows.slice(0, 4).map((r) => r.matchedMaterialId)).toEqual([
         'c1',
         'm1',
         'm2',
-        'c2',
+        null,
       ]);
       expect(latestRows[2].manuallyResolved).toBe(true);
+      // The weak suggestion is still waiting for a line-by-line decision, so
+      // the bulk accept is gone but the hint and "ignore all" remain.
+      expect(screen.queryByTestId('bom-accept-all')).not.toBeInTheDocument();
+      expect(screen.getByTestId('bom-weak-suggestions-hint')).toBeInTheDocument();
+      expect(screen.getByTestId('bom-accept-suggestion-3')).toBeInTheDocument();
+      expect(screen.getByTestId('bom-ignore-all')).toBeInTheDocument();
+    });
+
+    it('offers no bulk accept when every suggestion is weak', () => {
+      renderHarness([suggested('Ladder', 'c1'), suggested('Cover', 'c2')]);
+      expect(screen.queryByTestId('bom-accept-all')).not.toBeInTheDocument();
+      expect(screen.getByTestId('bom-weak-suggestions-hint')).toBeInTheDocument();
+      expect(screen.getByTestId('bom-ignore-all')).toBeInTheDocument();
+    });
+
+    it('shows no weak-match hint when every suggestion is strong', () => {
+      renderHarness([strong('Tray', 'c1'), strong('Duct', 'c2')]);
+      expect(screen.queryByTestId('bom-weak-suggestions-hint')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('bom-accept-all'));
+      expect(latestRows.slice(0, 2).map((r) => r.matchedMaterialId)).toEqual(['c1', 'c2']);
       // Nothing left to decide, so the bulk buttons and the warning go away.
       expect(screen.queryByTestId('bom-suggestion-actions')).not.toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -545,6 +574,100 @@ describe('BomReviewStep', () => {
     it('hides the bulk buttons when no suggestion is pending', () => {
       renderHarness([matched, row({ materialName: 'Mystery' })]);
       expect(screen.queryByTestId('bom-suggestion-actions')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('unique catalogue matches', () => {
+    // The mocked search panel always picks material 'm1' ("Mat").
+    const holder = row({
+      materialName: 'Bend cover',
+      matchedMaterialId: 'm1',
+      matchedMaterialName: 'Mat',
+      matchConfidence: 0.95,
+    });
+
+    it('refuses a material another row is matched to and says why', () => {
+      renderHarness([holder, row({ materialName: 'Riser cover' })]);
+      fireEvent.click(screen.getByTestId('bom-match-cell-1'));
+      fireEvent.click(screen.getByTestId('panel-pick'));
+
+      expect(latestRows[1].matchedMaterialId).toBeNull();
+      expect(latestRows[0].matchedMaterialId).toBe('m1');
+      expect(screen.getByTestId('bom-taken-pick-alert')).toHaveTextContent(
+        'create.materialAlreadyMatched',
+      );
+      expect(screen.queryByTestId('material-search-panel')).not.toBeInTheDocument();
+    });
+
+    it('lets a row re-pick the material it already holds', () => {
+      renderHarness([holder]);
+      fireEvent.click(screen.getByTestId('bom-match-cell-0'));
+      fireEvent.click(screen.getByTestId('panel-pick'));
+      expect(latestRows[0].matchedMaterialId).toBe('m1');
+      expect(screen.queryByTestId('bom-taken-pick-alert')).not.toBeInTheDocument();
+    });
+
+    it('does not offer a taken material as a suggestion', () => {
+      renderHarness([
+        holder,
+        row({
+          materialName: 'Riser cover',
+          candidates: [
+            { materialId: 'm1', name: 'Mat', confidence: 0.9 },
+            { materialId: 'm-next', name: 'Next best', confidence: 0.75 },
+          ],
+        }),
+        row({
+          materialName: 'Tee cover',
+          candidates: [{ materialId: 'm1', name: 'Mat', confidence: 0.9 }],
+        }),
+      ]);
+      // Row 1 falls through to its next free candidate; row 2 has none left.
+      expect(screen.getByTestId('bom-match-cell-1')).toHaveTextContent('Next best');
+      expect(screen.getByTestId('bom-match-cell-2')).toHaveTextContent('create.select');
+      expect(screen.queryByTestId('bom-accept-suggestion-2')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('bom-accept-all'));
+      expect(latestRows.slice(0, 3).map((r) => r.matchedMaterialId)).toEqual([
+        'm1',
+        'm-next',
+        null,
+      ]);
+    });
+
+    it('flags rows that already share a match, in the edit variant too', () => {
+      const twin = row({
+        materialName: 'Riser cover',
+        matchedMaterialId: 'm1',
+        matchedMaterialName: 'Mat',
+        matchConfidence: 0.5,
+      });
+      for (const variant of ['create', 'edit'] as const) {
+        const { unmount } = render(
+          <BomReviewStep
+            rows={[holder, twin, emptyRow()]}
+            onRowsChange={() => {}}
+            variant={variant}
+          />,
+        );
+        expect(screen.getByTestId('bom-duplicate-match-alert')).toHaveTextContent(
+          'create.duplicateMatchAlert',
+        );
+        for (const index of [0, 1]) {
+          const tr = screen.getByTestId(`bom-review-row-${index}`);
+          expect(tr.className).toContain('FFC9CB');
+          expect(within(tr).getByText('create.duplicateMatch')).toBeInTheDocument();
+        }
+        unmount();
+      }
+    });
+
+    it('duplicating a matched row leaves the copy unmatched', () => {
+      renderHarness([holder]);
+      fireEvent.click(screen.getAllByLabelText('create.duplicateRow')[0]);
+      expect(latestRows[0].matchedMaterialId).toBe('m1');
+      expect(latestRows[1]).toMatchObject({ materialName: 'Bend cover', matchedMaterialId: null });
+      expect(screen.queryByTestId('bom-duplicate-match-alert')).not.toBeInTheDocument();
     });
   });
 

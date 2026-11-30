@@ -152,6 +152,88 @@ describe('StepSelectMaterials', () => {
     expect(screen.getByText('Rebar')).toBeInTheDocument();
   });
 
+  describe('BOM rows matched to the same catalogue material', () => {
+    const bomLine: MrWizardLine = {
+      key: 'k-bend',
+      source: 'BOM',
+      materialId: 'mat-9',
+      bomItemId: 'it-1',
+      materialName: 'Ladder 90D Bend',
+      unit: 'Each',
+      quantity: 0,
+      priority: 'STANDARD',
+    };
+
+    beforeEach(() => {
+      mockBoms.mockReturnValue({ data: [{ id: 'bom-1', status: 'ACTIVE' }] });
+      mockBomDetail.mockReturnValue({
+        data: {
+          items: [
+            { id: 'it-1', materialName: 'Ladder 90D Bend', matchedMaterialId: 'mat-9' },
+            { id: 'it-2', materialName: 'Cover Peak 90D Bend', matchedMaterialId: 'mat-9' },
+            { id: 'it-3', materialName: 'Cover Peak 90D Int.Rsr', matchedMaterialId: 'mat-9' },
+          ],
+        },
+      });
+    });
+
+    const rowButton = (name: string) => screen.getByText(name).closest('button') as HTMLElement;
+
+    it('ticks only the picked row', () => {
+      setup([bomLine]);
+      fireEvent.click(screen.getByText('requestMaterials.tabBom'));
+      expect(rowButton('Ladder 90D Bend')).toHaveAttribute('aria-pressed', 'true');
+      expect(rowButton('Cover Peak 90D Bend')).toHaveAttribute('aria-pressed', 'false');
+      expect(rowButton('Cover Peak 90D Int.Rsr')).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('adds a second row as its own line instead of removing the first', () => {
+      const { onToggleLine, onRemoveLine } = setup([bomLine]);
+      fireEvent.click(screen.getByText('requestMaterials.tabBom'));
+      fireEvent.click(screen.getByText('Cover Peak 90D Bend'));
+      expect(onRemoveLine).not.toHaveBeenCalled();
+      expect(onToggleLine).toHaveBeenCalledWith(
+        expect.objectContaining({
+          source: 'BOM',
+          bomItemId: 'it-2',
+          materialId: 'mat-9',
+          materialName: 'Cover Peak 90D Bend',
+        }),
+      );
+    });
+
+    it('removes only the clicked row when it is unticked', () => {
+      const { onRemoveLine, onToggleLine } = setup([
+        bomLine,
+        { ...bomLine, key: 'k-cover', bomItemId: 'it-2', materialName: 'Cover Peak 90D Bend' },
+      ]);
+      fireEvent.click(screen.getByText('requestMaterials.tabBom'));
+      fireEvent.click(screen.getByText('Cover Peak 90D Bend'));
+      expect(onRemoveLine).toHaveBeenCalledTimes(1);
+      expect(onRemoveLine).toHaveBeenCalledWith('k-cover');
+      expect(onToggleLine).not.toHaveBeenCalled();
+    });
+
+    it('shows the matched material as ticked on the Catalog tab, and unticking removes its BOM lines', () => {
+      mockSuggestions.mockReturnValue({
+        data: [
+          { id: 'mat-9', name: 'Catalogue Bend', uom: 'Each' },
+          { id: 'mat-2', name: 'Drywall Sheets 4x8', uom: 'Sheet' },
+        ],
+      });
+      const { onRemoveLine, onToggleLine } = setup([
+        bomLine,
+        { ...bomLine, key: 'k-cover', bomItemId: 'it-2', materialName: 'Cover Peak 90D Bend' },
+      ]);
+      expect(rowButton('Catalogue Bend')).toHaveAttribute('aria-pressed', 'true');
+      expect(rowButton('Drywall Sheets 4x8')).toHaveAttribute('aria-pressed', 'false');
+
+      fireEvent.click(screen.getByText('Catalogue Bend'));
+      expect(onToggleLine).not.toHaveBeenCalled();
+      expect(onRemoveLine.mock.calls.map((c) => c[0])).toEqual(['k-bend', 'k-cover']);
+    });
+  });
+
   it('opens the New Material modal from the Manual tab and forwards the draft', () => {
     const { onAddManual } = setup();
     fireEvent.click(screen.getByText('requestMaterials.tabManual'));

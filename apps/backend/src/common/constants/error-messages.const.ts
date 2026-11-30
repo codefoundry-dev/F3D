@@ -332,6 +332,7 @@ export const ERR = {
   // ── Bills of materials (US 5.01) ─────────────────────────
   boms: {
     notFound: errors.boms.notFound,
+    duplicateMatch: errors.boms.duplicateMatch,
   },
 
   docExtractions: {

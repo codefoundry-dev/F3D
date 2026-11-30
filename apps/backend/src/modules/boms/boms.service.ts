@@ -31,6 +31,18 @@ export type BomWithCounts = Prisma.BomGetPayload<{ include: typeof bomListInclud
   unmatchedCount?: number;
 };
 
+/**
+ * A catalogue material may be matched to one line of a BOM only. Two lines on
+ * the same material look like one item downstream (same image, codes, stock),
+ * so the payload is rejected rather than saved.
+ */
+function assertUniqueMatches(items: { matchedMaterialId?: string | null }[]): void {
+  const matched = items.flatMap((item) => (item.matchedMaterialId ? [item.matchedMaterialId] : []));
+  if (new Set(matched).size !== matched.length) {
+    throw new BadRequestException(ERR.boms.duplicateMatch);
+  }
+}
+
 /** Distinct catalogue materials the payload's lines are matched to. */
 function matchedMaterialIds(items: { matchedMaterialId?: string | null }[]): string[] {
   return [
@@ -60,6 +72,8 @@ export class BomsService {
       select: { id: true },
     });
     if (!project) throw new NotFoundException(ERR.projects.notFound);
+
+    assertUniqueMatches(dto.items);
 
     // A line may be saved unmatched, but a match that is given must point at a
     // real material (nicer error than a raw FK violation).
@@ -130,6 +144,8 @@ export class BomsService {
       select: { id: true },
     });
     if (!existing) throw new NotFoundException(ERR.boms.notFound);
+
+    assertUniqueMatches(dto.items);
 
     // Re-validate matches against the catalogue (same as create) for a nicer
     // error than a raw FK violation. Skipped when the edit clears all lines.

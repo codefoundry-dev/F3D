@@ -716,7 +716,7 @@ describe('MaterialRequestsService', () => {
             {
               id: 'li-a',
               materialId: 'mat-1',
-              materialName: 'fallback',
+              materialName: null,
               description: 'd',
               quantity: 5,
               unit: 'pcs',
@@ -741,10 +741,28 @@ describe('MaterialRequestsService', () => {
               material: null,
               deliveryLocation: { id: 'loc-2', label: null, address: '123 Main St' },
             },
+            {
+              // Picked from a BOM: its own name next to the matched material.
+              id: 'li-c',
+              materialId: 'mat-1',
+              materialName: 'Cover Peak 90D Int.Rsr',
+              description: null,
+              quantity: 1,
+              unit: 'Each',
+              priority: null,
+              expectedDeliveryDate: null,
+              deliveryLocationId: 'loc-1',
+              notes: null,
+              material: { id: 'mat-1', name: 'Catalogue Steel', uom: 'pcs' },
+              deliveryLocation: { id: 'loc-1', label: 'Bay 1', address: 'x' },
+            },
           ],
         }),
       );
       const detail = await service.get('mr-1', officer);
+      // line C: the BOM row's name wins over the matched material's name
+      expect(detail.lineItems[2].materialName).toBe('Cover Peak 90D Int.Rsr');
+      expect(detail.lineItems[2].materialId).toBe('mat-1');
       expect(detail.reviewedBy).toMatchObject({ name: 'Officer Ann' });
       expect(detail.deliveryLocation).toBe('HQ Yard');
       expect(detail.convertedToRfq).toMatchObject({ rfqNumber: 'RFQ-00001' });

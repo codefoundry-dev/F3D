@@ -171,6 +171,40 @@ describe('BomsService', () => {
       );
     });
 
+    it('rejects two items matched to the same catalogue material', async () => {
+      const { service, prisma } = makeService();
+      prisma.project.findFirst.mockResolvedValue({ id: 'project-1' });
+      prisma.material.count.mockResolvedValue(1);
+
+      await expect(
+        service.createBom(
+          makeDto({
+            items: [
+              { materialName: 'Bend cover', matchedMaterialId: 'mat-1', quantity: 1 },
+              { materialName: 'Riser cover', matchedMaterialId: 'mat-1', quantity: 1 },
+              { materialName: 'Loose line', quantity: 1 },
+              { materialName: 'Another loose line', quantity: 1 },
+            ] as CreateBomDto['items'],
+          }),
+          user,
+        ),
+      ).rejects.toThrow(/matched to one item in a BOM only/);
+      // Unmatched lines do not count as duplicates of each other.
+      prisma.material.count.mockResolvedValue(1);
+      await expect(
+        service.createBom(
+          makeDto({
+            items: [
+              { materialName: 'Bend cover', matchedMaterialId: 'mat-1', quantity: 1 },
+              { materialName: 'Loose line', quantity: 1 },
+              { materialName: 'Another loose line', quantity: 1 },
+            ] as CreateBomDto['items'],
+          }),
+          user,
+        ),
+      ).resolves.not.toThrow();
+    });
+
     it('rejects items referencing unknown materials', async () => {
       const { service, prisma } = makeService();
       prisma.project.findFirst.mockResolvedValue({ id: 'project-1' });
@@ -278,6 +312,28 @@ describe('BomsService', () => {
       expect(prisma.bom.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({ where: { id: 'bom-1', companyId: 'company-1' } }),
       );
+      expect(tx.bomItem.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects two items matched to the same catalogue material', async () => {
+      const { service, prisma, tx } = makeService();
+      prisma.bom.findFirst.mockResolvedValue({ id: 'bom-1' });
+      prisma.material.count.mockResolvedValue(1);
+
+      await expect(
+        service.updateBom(
+          'bom-1',
+          makeUpdateDto({
+            items: [
+              { materialName: 'Bend cover', matchedMaterialId: 'mat-1', quantity: 1 },
+              { materialName: 'Riser cover', matchedMaterialId: 'mat-1', quantity: 1 },
+              { materialName: 'Loose line', quantity: 1 },
+              { materialName: 'Another loose line', quantity: 1 },
+            ] as UpdateBomDto['items'],
+          }),
+          user,
+        ),
+      ).rejects.toThrow(/matched to one item in a BOM only/);
       expect(tx.bomItem.deleteMany).not.toHaveBeenCalled();
     });
 

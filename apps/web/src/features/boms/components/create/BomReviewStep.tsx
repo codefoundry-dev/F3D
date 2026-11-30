@@ -27,15 +27,24 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useMaterialSearchQuery } from '../../hooks/useMaterialSearchQuery';
 
 import {
+  BULK_ACCEPT_MIN_CONFIDENCE,
+  acceptStrongSuggestions,
   acceptSuggestion,
   dismissSuggestion,
+  duplicateMatchCount,
+  duplicateOf,
   emptyRow,
   firstNonEmpty,
+  hasDuplicateMatch,
   isRowEmpty,
+  isTakenByAnotherRow,
+  matchUsage,
   pendingSuggestion,
   pendingSuggestionCount,
+  strongSuggestionCount,
   unmatchedCount,
   type BomDraftRow,
+  type MatchUsage,
 } from './bom-draft';
 import { CreatePrivateMaterialModal } from './CreatePrivateMaterialModal';
 
@@ -52,19 +61,25 @@ const ROW_TINT = {
   blue: 'bg-[#C5E3FF]/60',
 } as const;
 
-function rowTint(row: BomDraftRow): string {
+function rowTint(row: BomDraftRow, usage: MatchUsage): string {
   if (isRowEmpty(row)) return '';
   if (row.manuallyResolved) return ROW_TINT.blue;
-  if (!row.matchedMaterialId) return pendingSuggestion(row) ? ROW_TINT.amber : ROW_TINT.red;
+  if (!row.matchedMaterialId) return pendingSuggestion(row, usage) ? ROW_TINT.amber : ROW_TINT.red;
   // Matched lines get no tint, whatever their score: the confidence badge
   // still shows it, and amber means only "waiting for a decision".
   return '';
 }
 
-function confidenceBadge(row: BomDraftRow, t: TFn): { label: string; pct: string | null } {
+function confidenceBadge(
+  row: BomDraftRow,
+  usage: MatchUsage,
+  t: TFn,
+): { label: string; pct: string | null } {
+  // A match shared with another row is not valid, whatever its score.
+  if (hasDuplicateMatch(row, usage)) return { label: t('create.duplicateMatch'), pct: null };
   const score = row.matchedMaterialId
     ? row.matchConfidence
-    : (pendingSuggestion(row)?.confidence ?? null);
+    : (pendingSuggestion(row, usage)?.confidence ?? null);
   if (row.matchedMaterialId && score === null) return { label: t('create.manual'), pct: null };
   if (score === null) return { label: t('create.noMatch'), pct: null };
   const pct = `${Math.round(score * 100)}%`;
@@ -74,17 +89,21 @@ function confidenceBadge(row: BomDraftRow, t: TFn): { label: string; pct: string
 }
 
 /** Match-cell display text: confirmed match, else pending suggestion, else "Select". */
-function matchCellText(row: BomDraftRow, t: TFn): { text: string; muted: boolean } {
+function matchCellText(
+  row: BomDraftRow,
+  usage: MatchUsage,
+  t: TFn,
+): { text: string; muted: boolean } {
   if (row.matchedMaterialName) return { text: row.matchedMaterialName, muted: false };
-  const suggestion = pendingSuggestion(row);
+  const suggestion = pendingSuggestion(row, usage);
   if (suggestion) return { text: suggestion.name, muted: true };
   return { text: t('create.select'), muted: true };
 }
 
 /** Catalogue image of whichever material `matchCellText` names, if it has one. */
-function matchCellImageUrl(row: BomDraftRow): string | null {
+function matchCellImageUrl(row: BomDraftRow, usage: MatchUsage): string | null {
   if (row.matchedMaterialName) return row.matchedImageUrl ?? null;
-  return pendingSuggestion(row)?.imageUrl ?? null;
+  return pendingSuggestion(row, usage)?.imageUrl ?? null;
 }
 
 /**
@@ -110,6 +129,8 @@ function MatchThumb({ url, name }: { url: string | null; name: string }) {
 interface MatchCellProps {
   index: number;
   row: BomDraftRow;
+  /** Which materials are matched in this BOM, and to how many rows. */
+  usage: MatchUsage;
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
@@ -124,6 +145,7 @@ interface MatchCellProps {
 function MatchCell({
   index,
   row,
+  usage,
   open,
   onOpen,
   onClose,
@@ -141,8 +163,8 @@ function MatchCell({
   }, [open]);
 
   if (!open) {
-    const { text, muted } = matchCellText(row, t);
-    const pending = pendingSuggestion(row) !== null;
+    const { text, muted } = matchCellText(row, usage, t);
+    const pending = pendingSuggestion(row, usage) !== null;
     const decide =
       'flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground';
     return (
@@ -154,7 +176,7 @@ function MatchCell({
           className="flex min-w-0 flex-1 items-center justify-between gap-1 h-9 px-2 text-sm text-left hover:bg-muted/40 rounded"
         >
           <span className="flex min-w-0 items-center gap-2">
-            <MatchThumb url={matchCellImageUrl(row)} name={text} />
+            <MatchThumb url={matchCellImageUrl(row, usage)} name={text} />
             <span className={cn('truncate', muted ? 'text-muted-foreground' : 'text-foreground')}>
               {text}
             </span>
@@ -247,6 +269,10 @@ export function BomReviewStep({ rows, onRowsChange, variant = 'create' }: BomRev
   const isPhone = useIsPhone();
   const [openMatchRow, setOpenMatchRow] = useState<number | null>(null);
   const [createMaterialRow, setCreateMaterialRow] = useState<number | null>(null);
+  // Name of a material the user tried to pick although another row holds it.
+  const [takenPick, setTakenPick] = useState<string | null>(null);
+  // A catalogue material may be matched to one row of the BOM only.
+  const usage = matchUsage(rows);
 
   // Keep one empty trailing row so users can add lines manually (the design's
   // "Enter" placeholder row).
@@ -262,7 +288,8 @@ export function BomReviewStep({ rows, onRowsChange, variant = 'create' }: BomRev
 
   const duplicateRow = (index: number) => {
     const next = [...rows];
-    next.splice(index + 1, 0, { ...rows[index] });
+    // The copy starts unmatched: the original keeps the catalogue match.
+    next.splice(index + 1, 0, duplicateOf(rows[index]));
     onRowsChange(next);
   };
 
@@ -271,6 +298,13 @@ export function BomReviewStep({ rows, onRowsChange, variant = 'create' }: BomRev
   };
 
   const pickMaterial = (index: number, material: MaterialItem) => {
+    if (isTakenByAnotherRow(usage, rows[index], material.id)) {
+      // Refused: say why, and leave the row as it was.
+      setTakenPick(material.name);
+      setOpenMatchRow(null);
+      return;
+    }
+    setTakenPick(null);
     const candidate = rows[index].candidates.find((c) => c.materialId === material.id);
     updateRow(index, {
       matchedMaterialId: material.id,
@@ -294,7 +328,12 @@ export function BomReviewStep({ rows, onRowsChange, variant = 'create' }: BomRev
   };
 
   const unmatched = unmatchedCount(rows);
+  const duplicates = duplicateMatchCount(rows);
   const pending = pendingSuggestionCount(rows);
+  // Only strong suggestions can be accepted in bulk; weak ones are decided one
+  // line at a time (see BULK_ACCEPT_MIN_CONFIDENCE).
+  const strong = strongSuggestionCount(rows);
+  const weak = pending - strong;
 
   const th =
     'px-3 py-3 text-left text-xs font-bold leading-4 tracking-[0.6px] whitespace-nowrap text-[hsl(var(--table-header-foreground))]';
@@ -327,12 +366,13 @@ export function BomReviewStep({ rows, onRowsChange, variant = 'create' }: BomRev
       key: 'match',
       label: t('create.columns.match'),
       required: true,
-      value: (row) => matchCellText(row, t).text,
+      value: (row) => matchCellText(row, usage, t).text,
       input: (row, index) => (
         <div className={isPhone ? 'rounded-xl border border-border bg-background' : undefined}>
           <MatchCell
             index={index}
             row={row}
+            usage={usage}
             open={openMatchRow === index}
             onOpen={() => setOpenMatchRow(index)}
             onClose={() => setOpenMatchRow(null)}
@@ -341,8 +381,8 @@ export function BomReviewStep({ rows, onRowsChange, variant = 'create' }: BomRev
               setOpenMatchRow(null);
               setCreateMaterialRow(index);
             }}
-            onAccept={() => updateRow(index, acceptSuggestion(row))}
-            onDismiss={() => updateRow(index, dismissSuggestion(row))}
+            onAccept={() => updateRow(index, acceptSuggestion(row, usage))}
+            onDismiss={() => updateRow(index, dismissSuggestion(row, usage))}
             t={t}
           />
         </div>
@@ -412,7 +452,7 @@ export function BomReviewStep({ rows, onRowsChange, variant = 'create' }: BomRev
       key: 'confidence',
       label: t('create.columns.confidence'),
       input: (row) => {
-        const badge = confidenceBadge(row, t);
+        const badge = confidenceBadge(row, usage, t);
         return (
           <span className="inline-flex items-center gap-2 whitespace-nowrap">
             <Badge className="bg-[#E8EAED] text-[#2D3139]">{badge.label}</Badge>
@@ -433,25 +473,55 @@ export function BomReviewStep({ rows, onRowsChange, variant = 'create' }: BomRev
         </Alert>
       )}
 
+      {/* Shown in both variants: duplicates block saving until resolved. */}
+      {duplicates > 0 && (
+        <div data-testid="bom-duplicate-match-alert">
+          <Alert variant="warning" icon={<InfoIcon className="w-[18px] h-[18px]" />}>
+            {t('create.duplicateMatchAlert', { count: duplicates })}
+          </Alert>
+        </div>
+      )}
+
+      {takenPick !== null && (
+        <div data-testid="bom-taken-pick-alert">
+          <Alert variant="warning" icon={<InfoIcon className="w-[18px] h-[18px]" />}>
+            {t('create.materialAlreadyMatched', { name: takenPick })}
+          </Alert>
+        </div>
+      )}
+
       {/* Bulk decision on the suggestions still waiting; gone once none are. */}
       {pending > 0 && (
         <div
           className="flex flex-wrap items-center justify-end gap-3"
           data-testid="bom-suggestion-actions"
         >
+          {weak > 0 && (
+            <p
+              className="mr-auto max-w-xl text-sm text-muted-foreground"
+              data-testid="bom-weak-suggestions-hint"
+            >
+              {t('create.weakSuggestionsHint', {
+                count: weak,
+                pct: Math.round(BULK_ACCEPT_MIN_CONFIDENCE * 100),
+              })}
+            </p>
+          )}
           <Button
             variant="outline"
-            onClick={() => onRowsChange(rows.map(dismissSuggestion))}
+            onClick={() => onRowsChange(rows.map((row) => dismissSuggestion(row, usage)))}
             data-testid="bom-ignore-all"
           >
             {t('create.ignoreAllSuggestions')}
           </Button>
-          <Button
-            onClick={() => onRowsChange(rows.map(acceptSuggestion))}
-            data-testid="bom-accept-all"
-          >
-            {t('create.acceptAllSuggestions', { count: pending })}
-          </Button>
+          {strong > 0 && (
+            <Button
+              onClick={() => onRowsChange(acceptStrongSuggestions(rows))}
+              data-testid="bom-accept-all"
+            >
+              {t('create.acceptStrongSuggestions', { count: strong })}
+            </Button>
+          )}
         </div>
       )}
 
@@ -464,8 +534,13 @@ export function BomReviewStep({ rows, onRowsChange, variant = 'create' }: BomRev
           getTitle={(row) =>
             firstNonEmpty(row.materialName, row.description) || t('create.enterPlaceholder')
           }
-          getSubtitle={(row) => (isRowEmpty(row) ? undefined : confidenceBadge(row, t).label)}
-          hasError={(row) => variant === 'create' && !isRowEmpty(row) && !row.matchedMaterialId}
+          getSubtitle={(row) =>
+            isRowEmpty(row) ? undefined : confidenceBadge(row, usage, t).label
+          }
+          hasError={(row) =>
+            hasDuplicateMatch(row, usage) ||
+            (variant === 'create' && !isRowEmpty(row) && !row.matchedMaterialId)
+          }
           onRemove={removeRow}
           removeLabel={t('create.removeRow')}
         />
@@ -496,7 +571,14 @@ export function BomReviewStep({ rows, onRowsChange, variant = 'create' }: BomRev
                   return (
                     <tr
                       key={index}
-                      className={variant === 'edit' ? undefined : rowTint(row)}
+                      className={
+                        // A duplicate match is flagged in both variants.
+                        hasDuplicateMatch(row, usage)
+                          ? ROW_TINT.red
+                          : variant === 'edit'
+                            ? undefined
+                            : rowTint(row, usage)
+                      }
                       data-testid={`bom-review-row-${index}`}
                     >
                       <td className={td}>{field('materialName', row, index)}</td>

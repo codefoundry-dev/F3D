@@ -144,11 +144,6 @@ export function StepSelectMaterials({
   }, [bomsQuery.data]);
   const bomDetailQuery = useMrBomDetail(tab === 'BOM' ? activeBomId : undefined);
 
-  const selectedMaterialIds = useMemo(
-    () => new Set(lines.map((l) => l.materialId).filter(Boolean) as string[]),
-    [lines],
-  );
-
   const catalogRows: PickRow[] = useMemo(
     () =>
       (suggestionsQuery.data ?? []).map((m) => ({
@@ -179,19 +174,34 @@ export function StepSelectMaterials({
       }));
   }, [bomDetailQuery.data, debouncedSearch]);
 
+  /**
+   * The selected line for a pick, if any. A BOM row is its own line, found by
+   * the BOM item id: several BOM rows are often matched to one catalogue
+   * material (or share a name), so matching them by material would tick them all
+   * when one is picked. A catalogue row stands for the material itself, so it
+   * is ticked by every line raised against that material — BOM lines included,
+   * which stops the same material being added again from the Catalog tab.
+   */
+  const findLines = (row: PickRow) =>
+    row.source === 'BOM'
+      ? lines.filter((l) => l.bomItemId === row.pickId)
+      : lines.filter((l) =>
+          row.materialId ? l.materialId === row.materialId : l.materialName === row.name,
+        );
+
   const handleToggle = (row: PickRow) => {
-    // Find an existing selected line for this pick (by materialId when present).
-    const existing = lines.find((l) =>
-      row.materialId ? l.materialId === row.materialId : l.materialName === row.name,
-    );
-    if (existing) {
-      onRemoveLine(existing.key);
+    const existing = findLines(row);
+    if (existing.length > 0) {
+      // Unticking a catalogue row removes every line it stands for, so the
+      // tick always clears.
+      existing.forEach((l) => onRemoveLine(l.key));
       return;
     }
     onToggleLine({
       key: nextLineKey(),
       source: row.source,
       materialId: row.materialId,
+      bomItemId: row.source === 'BOM' ? row.pickId : undefined,
       materialName: row.name,
       description: row.description,
       sku: row.sku,
@@ -202,10 +212,7 @@ export function StepSelectMaterials({
     });
   };
 
-  const isRowSelected = (row: PickRow) =>
-    row.materialId
-      ? selectedMaterialIds.has(row.materialId)
-      : lines.some((l) => l.materialName === row.name);
+  const isRowSelected = (row: PickRow) => findLines(row).length > 0;
 
   const manualLines = lines.filter((l) => l.source === 'MANUAL');
 
