@@ -614,6 +614,129 @@ describe('DocIntelligenceService', () => {
       });
     });
 
+    describe('BOM catalogue matching with AI', () => {
+      const CATALOGUE = [
+        { id: 'm-bend-cover', name: 'SCL 12B BEND COVER 90D 150W 300R' },
+        { id: 'm-ladder-4m', name: 'SCL 12B LADDER 150W HDG 4M' },
+        { id: 'm-ladder-6m', name: 'SCL 12B LADDER 150W HDG 6M' },
+      ];
+      const EXTRACTED = JSON.stringify({
+        items: [
+          { description: 'Cover Peak 30D 4/70 90D Int.Rsr 150W 300R' },
+          { description: 'Ladder 150W HDG 6 metre' },
+        ],
+      });
+
+      const original = process.env.BOM_AI_MATCH_ENABLED;
+      beforeEach(() => {
+        process.env.BOM_AI_MATCH_ENABLED = 'true';
+      });
+      afterEach(() => {
+        if (original === undefined) delete process.env.BOM_AI_MATCH_ENABLED;
+        else process.env.BOM_AI_MATCH_ENABLED = original;
+      });
+
+      async function run(matchReply: { text: string; model: string } | Error) {
+        const { service, prisma, gemini } = makeService();
+        prisma.docExtraction.findUnique.mockResolvedValue({
+          id: 'job-1',
+          type: DocExtractionType.BOM,
+          companyId: 'comp-1',
+        });
+        prisma.material.findMany.mockResolvedValue(CATALOGUE);
+        gemini.generate
+          .mockResolvedValueOnce({ text: EXTRACTED, model: 'gemini-2.5-flash' })
+          .mockImplementationOnce(() =>
+            matchReply instanceof Error ? Promise.reject(matchReply) : Promise.resolve(matchReply),
+          );
+
+        await service.runExtraction('job-1', Buffer.from('pdf'), 'application/pdf');
+
+        const completed = prisma.docExtraction.update.mock.calls
+          .map((c) => c[0])
+          .find((u) => u.data.status === DocExtractionStatus.COMPLETED);
+        const items = (completed?.data.editedResult as { items: Record<string, unknown>[] }).items;
+        return { gemini, items };
+      }
+
+      it('asks Gemini to judge the shortlist and applies its verdicts', async () => {
+        const { gemini, items } = await run({
+          // Line 1: none is the same item. Line 2: the 6M ladder, which word
+          // overlap ranks level with the 4M one.
+          text: JSON.stringify({
+            matches: [
+              { line: 1, candidate: 0, confidence: 0 },
+              { line: 2, candidate: 2, confidence: 0.94 },
+            ],
+          }),
+          model: 'gemini-2.5-flash',
+        });
+
+        expect(gemini.generate).toHaveBeenCalledTimes(2);
+        const matchCall = gemini.generate.mock.calls[1][0];
+        expect(matchCall.documents).toBeUndefined();
+        expect(matchCall.prompt).toContain('LINE 1: Cover Peak 30D 4/70 90D Int.Rsr 150W 300R');
+        expect(matchCall.prompt).toContain('SCL 12B BEND COVER 90D 150W 300R');
+        expect(matchCall.generationConfig).toMatchObject({
+          temperature: 0,
+          responseMimeType: 'application/json',
+        });
+        expect(matchCall.generationConfig.responseSchema).toBeDefined();
+
+        // The look-alike is not offered at all.
+        expect(items[0]).toMatchObject({ matchedMaterialId: null, matchCandidates: [] });
+        expect(items[1]).toMatchObject({
+          matchedMaterialId: 'm-ladder-6m',
+          matchedMaterialName: 'SCL 12B LADDER 150W HDG 6M',
+          matchConfidence: 0.94,
+        });
+      });
+
+      it('is off unless BOM_AI_MATCH_ENABLED is true: word overlap decides, no model call', async () => {
+        delete process.env.BOM_AI_MATCH_ENABLED;
+        const { gemini, items } = await run({ text: '{"matches":[]}', model: 'gemini-2.5-flash' });
+        // Only the extraction call.
+        expect(gemini.generate).toHaveBeenCalledTimes(1);
+        expect(items[0].matchedMaterialId).toBeNull();
+        expect((items[0].matchCandidates as unknown[]).length).toBeGreaterThan(0);
+      });
+
+      it('falls back to the word-overlap match when the Gemini match call fails', async () => {
+        const { items } = await run(new GeminiError('TIMEOUT', 'timed out'));
+        // Word overlap: both lines stay unmatched with their look-alikes as
+        // candidates, and the two ladders tie, so the 4M one leads by name.
+        expect(items[0].matchedMaterialId).toBeNull();
+        expect((items[0].matchCandidates as unknown[]).length).toBeGreaterThan(0);
+        expect(items[1].matchedMaterialId).toBeNull();
+        expect((items[1].matchCandidates as { materialId: string }[])[0].materialId).toBe(
+          'm-ladder-4m',
+        );
+      });
+
+      it('falls back for lines when Gemini returns an unreadable verdict', async () => {
+        const { items } = await run({ text: 'not json', model: 'gemini-2.5-flash' });
+        expect(items[1].matchedMaterialId).toBeNull();
+        expect((items[1].matchCandidates as { materialId: string }[])[0].materialId).toBe(
+          'm-ladder-4m',
+        );
+      });
+
+      it('skips the model for a BOM whose lines all match word for word', async () => {
+        const { service, prisma, gemini } = makeService();
+        prisma.docExtraction.findUnique.mockResolvedValue({
+          id: 'job-1',
+          type: DocExtractionType.BOM,
+        });
+        prisma.material.findMany.mockResolvedValue(CATALOGUE);
+        gemini.generate.mockResolvedValue({
+          text: '{"items":[{"description":"scl 12b ladder 150w hdg 6m"}]}',
+          model: 'gemini-2.5-flash',
+        });
+        await service.runExtraction('job-1', Buffer.from('pdf'), 'application/pdf');
+        expect(gemini.generate).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('parses .xlsx uploads to text and sends them to Gemini without an inline document', async () => {
       const { service, prisma, gemini } = makeService();
       prisma.docExtraction.findUnique.mockResolvedValue({

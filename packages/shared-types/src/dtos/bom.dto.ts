@@ -1,7 +1,9 @@
 /**
  * A candidate catalogue match for a BOM line, produced by the post-extraction
- * matcher. `confidence` is a 0–1 token-similarity score (1 = identical
- * descriptions). Candidates are ordered best-first.
+ * matcher. `confidence` is a 0–1 score, candidates ordered best-first. When
+ * the AI matcher judged the line, the first candidate is the model's pick and
+ * carries the model's confidence that it is the same item; otherwise the score
+ * is word-overlap similarity (1 = identical descriptions).
  */
 export interface BomCatalogueCandidate {
   materialId: string;

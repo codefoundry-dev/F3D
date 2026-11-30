@@ -31,6 +31,16 @@ import { OcrService } from '../ocr/ocr.service';
 import { OcrError } from '../ocr/ocr.types';
 import { StorageService } from '../storage/storage.service';
 
+import {
+  AI_MATCH_RESPONSE_SCHEMA,
+  applyAiMatch,
+  batchAiMatchLines,
+  buildAiMatchPrompt,
+  parseAiMatchResponse,
+  planAiMatch,
+  type AiMatchLine,
+  type AiMatchVerdict,
+} from './doc-intelligence.ai-match';
 import { normalizeBomResult } from './doc-intelligence.bom';
 import { normalizeCatalogueResult, spreadsheetToCatalogue } from './doc-intelligence.catalogue';
 import { normalizeInvoiceResult } from './doc-intelligence.invoice';
@@ -46,6 +56,16 @@ import { listSpreadsheetSheets, spreadsheetToText } from './doc-intelligence.spr
 import { normalizeVendorDocumentResult } from './doc-intelligence.vendor-document';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+/**
+ * AI catalogue matching for BOMs is OFF by default. Set BOM_AI_MATCH_ENABLED=true
+ * to turn it on. Read per call so it can be flipped without a rebuild.
+ */
+function isBomAiMatchEnabled(): boolean {
+  return process.env.BOM_AI_MATCH_ENABLED === 'true';
+}
+
+// Gemini calls in flight at once while AI-matching a BOM's lines to the catalogue.
+const BOM_AI_MATCH_CONCURRENCY = 3;
 // Catalogue spreadsheets are large (a real Rexel export is ~11.7 MB / 62k rows);
 // they are parsed directly (no Gemini), so a higher cap is safe.
 const CATALOGUE_MAX_FILE_SIZE = 30 * 1024 * 1024; // 30 MB
@@ -648,7 +668,10 @@ ${fileBuffer.toString('utf-8')}`;
    * Annotate a normalized BOM with catalogue matches + confidence scores
    * against the PUBLIC material catalogue PLUS the extraction's own company's
    * private rows (US 4.02), so a company's contributed materials are matchable
-   * in its BOMs. Best-effort: any failure (DB hiccup, empty catalogue) leaves
+   * in its BOMs. The word-overlap matcher decides; when BOM_AI_MATCH_ENABLED
+   * is on, Gemini judges each line's shortlisted candidates instead (see
+   * doc-intelligence.ai-match.ts) with word overlap as the fallback.
+   * Best-effort: any failure (DB hiccup, empty catalogue) leaves
    * the BOM unmatched rather than failing the whole extraction — the user can
    * still match lines manually in the review table.
    */
@@ -691,12 +714,63 @@ ${fileBuffer.toString('utf-8')}`;
         imageUrl: m.imageUrl,
         category: m.category?.name,
       }));
-      return annotateBomWithMatches(bom, catalogue) as unknown as Record<string, unknown>;
+      // AI matching is switched off unless BOM_AI_MATCH_ENABLED=true; without it
+      // (or without Gemini) the word-overlap matcher decides alone.
+      if (!isBomAiMatchEnabled() || !this.gemini.isConfigured()) {
+        return annotateBomWithMatches(bom, catalogue) as unknown as Record<string, unknown>;
+      }
+
+      // AI matching: word overlap shortlists a few candidates per line, Gemini
+      // judges which (if any) is the same item. Lines whose batch failed come
+      // back without a verdict and take the word-overlap match instead.
+      const plan = planAiMatch(bom, catalogue);
+      const verdicts = await this.judgeBomMatches(plan.pending);
+      return applyAiMatch(bom, plan, verdicts) as unknown as Record<string, unknown>;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'unknown error';
       this.logger.warn(`BOM catalogue matching skipped: ${message}`);
       return normalized;
     }
+  }
+
+  /**
+   * Ask Gemini to judge each pending line's shortlist, a few batches at a
+   * time. Never throws: a batch that fails or returns something unreadable
+   * contributes no verdicts, and its lines fall back to the word-overlap match.
+   */
+  private async judgeBomMatches(pending: AiMatchLine[]): Promise<AiMatchVerdict[]> {
+    const batches = batchAiMatchLines(pending);
+    const verdicts: AiMatchVerdict[] = [];
+    let failed = 0;
+    for (let i = 0; i < batches.length; i += BOM_AI_MATCH_CONCURRENCY) {
+      const results = await Promise.all(
+        batches.slice(i, i + BOM_AI_MATCH_CONCURRENCY).map(async (batch) => {
+          try {
+            const result = await this.gemini.generate({
+              prompt: buildAiMatchPrompt(batch),
+              generationConfig: {
+                temperature: 0,
+                responseMimeType: 'application/json',
+                responseSchema: AI_MATCH_RESPONSE_SCHEMA,
+              },
+            });
+            return parseAiMatchResponse(this.parseJson(result.text), batch);
+          } catch (err) {
+            failed += 1;
+            const message = err instanceof Error ? err.message : 'unknown error';
+            this.logger.warn(`BOM AI match batch failed, using word-overlap match: ${message}`);
+            return [];
+          }
+        }),
+      );
+      for (const batchVerdicts of results) verdicts.push(...batchVerdicts);
+    }
+    if (pending.length > 0) {
+      this.logger.log(
+        `BOM AI match: ${verdicts.length}/${pending.length} lines judged in ${batches.length} batch(es), ${failed} failed`,
+      );
+    }
+    return verdicts;
   }
 
   private parseJson(raw: string): Record<string, unknown> {
