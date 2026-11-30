@@ -2,9 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import {
   BULK_ACCEPT_MIN_CONFIDENCE,
-  acceptStrongSuggestion,
+  acceptStrongSuggestions,
   acceptSuggestion,
+  duplicateMatchCount,
+  duplicateOf,
+  hasDuplicateMatch,
   hasStrongSuggestion,
+  isTakenByAnotherRow,
+  matchUsage,
   strongSuggestionCount,
   dismissSuggestion,
   emptyRow,
@@ -209,11 +214,98 @@ describe('bom-draft', () => {
     expect(hasStrongSuggestion(strong)).toBe(true);
     expect(strongSuggestionCount([weak, strong, emptyRow()])).toBe(1);
     // A weak suggestion survives the bulk accept untouched, still pending.
-    expect(acceptStrongSuggestion(weak)).toBe(weak);
+    const [afterWeak] = acceptStrongSuggestions([weak]);
+    expect(afterWeak).toBe(weak);
     expect(pendingSuggestion(weak)?.materialId).toBe('mat-x');
-    expect(acceptStrongSuggestion(strong).matchedMaterialId).toBe('mat-x');
+    expect(acceptStrongSuggestions([strong])[0].matchedMaterialId).toBe('mat-x');
     // The reviewer can still accept the weak one deliberately.
     expect(acceptSuggestion(weak).matchedMaterialId).toBe('mat-x');
+  });
+
+  describe('unique catalogue matches', () => {
+    const cand = (materialId: string, confidence: number) => ({
+      materialId,
+      name: materialId,
+      confidence,
+    });
+    const unmatched = (name: string, ...candidates: ReturnType<typeof cand>[]): BomDraftRow => ({
+      ...emptyRow(),
+      materialName: name,
+      candidates,
+    });
+    const matchedTo = (name: string, materialId: string): BomDraftRow => ({
+      ...emptyRow(),
+      materialName: name,
+      matchedMaterialId: materialId,
+      matchedMaterialName: materialId,
+    });
+
+    it('never offers a material another row is matched to', () => {
+      const rows = [
+        matchedTo('Bend cover', 'm-bend'),
+        unmatched('Riser cover', cand('m-bend', 0.9), cand('m-riser', 0.75)),
+        unmatched('Tee cover', cand('m-bend', 0.9)),
+      ];
+      const usage = matchUsage(rows);
+      // Skips the taken top candidate and offers the next free one.
+      expect(pendingSuggestion(rows[1], usage)?.materialId).toBe('m-riser');
+      // Nothing free to offer.
+      expect(pendingSuggestion(rows[2], usage)).toBeNull();
+      expect(pendingSuggestionCount(rows)).toBe(1);
+      expect(acceptSuggestion(rows[1], usage).matchedMaterialId).toBe('m-riser');
+      expect(acceptSuggestion(rows[2], usage)).toBe(rows[2]);
+    });
+
+    it('knows which materials are taken by another row, but not by the row itself', () => {
+      const rows = [matchedTo('A', 'm-1'), matchedTo('B', 'm-2')];
+      const usage = matchUsage(rows);
+      expect(isTakenByAnotherRow(usage, rows[0], 'm-2')).toBe(true);
+      expect(isTakenByAnotherRow(usage, rows[0], 'm-1')).toBe(false);
+      expect(isTakenByAnotherRow(usage, rows[0], 'm-free')).toBe(false);
+    });
+
+    it('bulk accept gives a contested material to the strongest row only', () => {
+      const rows = [
+        unmatched('Weaker', cand('m-bend', 0.8), cand('m-alt', 0.72)),
+        unmatched('Stronger', cand('m-bend', 0.95)),
+        unmatched('Third', cand('m-bend', 0.85), cand('m-low', 0.5)),
+      ];
+      const accepted = acceptStrongSuggestions(rows);
+      expect(accepted.map((r) => r.matchedMaterialId)).toEqual(['m-alt', 'm-bend', null]);
+      // The count matches what the button will actually do.
+      expect(strongSuggestionCount(rows)).toBe(2);
+      // No material ends up on two rows.
+      expect(duplicateMatchCount(accepted)).toBe(0);
+    });
+
+    it('flags rows that already share a match (BOMs saved before the rule)', () => {
+      const rows = [
+        matchedTo('A', 'm-1'),
+        matchedTo('B', 'm-1'),
+        matchedTo('C', 'm-2'),
+        emptyRow(),
+      ];
+      const usage = matchUsage(rows);
+      expect(rows.map((r) => hasDuplicateMatch(r, usage))).toEqual([true, true, false, false]);
+      expect(duplicateMatchCount(rows)).toBe(2);
+    });
+
+    it('a duplicated row starts unmatched so the original keeps the match', () => {
+      const original: BomDraftRow = {
+        ...matchedTo('Ladder', 'm-1'),
+        matchConfidence: 0.9,
+        manuallyResolved: true,
+        quantity: '4',
+      };
+      expect(duplicateOf(original)).toMatchObject({
+        materialName: 'Ladder',
+        quantity: '4',
+        matchedMaterialId: null,
+        matchedMaterialName: null,
+        matchConfidence: null,
+        manuallyResolved: false,
+      });
+    });
   });
 
   it('leaves rows without a pending suggestion untouched on accept / ignore', () => {

@@ -614,6 +614,28 @@ describe('DocIntelligenceService', () => {
       });
     });
 
+    it('matches a catalogue material to one BOM line only', async () => {
+      const { service, prisma, gemini } = makeService();
+      prisma.docExtraction.findUnique.mockResolvedValue({
+        id: 'job-1',
+        type: DocExtractionType.BOM,
+      });
+      prisma.material.findMany.mockResolvedValue([{ id: 'm-cement', name: 'Cement Bag 50kg' }]);
+      // The same item listed twice: both lines score 1 against the one material.
+      gemini.generate.mockResolvedValue({
+        text: '{"items":[{"description":"Cement Bag 50kg"},{"description":"cement bag 50KG"}]}',
+        model: 'gemini-2.5-flash',
+      });
+
+      await service.runExtraction('job-1', Buffer.from('pdf'), 'application/pdf');
+
+      const completed = prisma.docExtraction.update.mock.calls
+        .map((c) => c[0])
+        .find((u) => u.data.status === DocExtractionStatus.COMPLETED);
+      const items = (completed?.data.editedResult as { items: Record<string, unknown>[] }).items;
+      expect(items.map((i) => i.matchedMaterialId)).toEqual(['m-cement', null]);
+    });
+
     describe('BOM catalogue matching with AI', () => {
       const CATALOGUE = [
         { id: 'm-bend-cover', name: 'SCL 12B BEND COVER 90D 150W 300R' },

@@ -9,6 +9,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ROUTES } from '@/app/route-config';
 
 import {
+  duplicateMatchCount,
   rowsFromBomItems,
   rowsToCreateItems,
   unmatchedCount,
@@ -74,6 +75,8 @@ function EditBomForm({ bom }: { bom: BomDetailDto }) {
   }, [setPageTitle, t, tProjects, detailUrl, bomTabUrl, bom.bomNumber]);
 
   const unmatched = unmatchedCount(rows);
+  // Two rows on one catalogue item: must be resolved before saving.
+  const duplicates = duplicateMatchCount(rows);
   const [confirmUnmatched, setConfirmUnmatched] = useState(false);
 
   const handleSave = () => {
@@ -111,6 +114,8 @@ function EditBomForm({ bom }: { bom: BomDetailDto }) {
           size="lg"
           className="h-12 text-sm"
           isLoading={updateMutation.isPending}
+          // Duplicate matches block (the review step says why).
+          disabled={duplicates > 0}
           // Unmatched lines don't block: confirm them first, then save.
           onClick={() => (unmatched > 0 ? setConfirmUnmatched(true) : handleSave())}
           data-testid="bom-save"

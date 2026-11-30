@@ -4,6 +4,7 @@ import { normalizeBomResult } from '../doc-intelligence.bom';
 import {
   annotateBomWithMatches,
   dropUnmatchedBomLines,
+  enforceUniqueMatches,
   matchLineToCatalogue,
   tokenize,
   tokenSimilarity,
@@ -157,6 +158,62 @@ describe('annotateBomWithMatches', () => {
   it('returns the BOM unchanged when there are no items', () => {
     const empty: BomExtractionResult = { ...bom, items: [] };
     expect(annotateBomWithMatches(empty, CATALOGUE)).toBe(empty);
+  });
+});
+
+describe('enforceUniqueMatches', () => {
+  const line = (
+    description: string,
+    id: string | null,
+    confidence: number | null,
+  ): BomLineItem => ({
+    description,
+    quantity: 1,
+    unit: null,
+    targetPrice: null,
+    notes: null,
+    matchedMaterialId: id,
+    matchedMaterialName: id ? `Material ${id}` : null,
+    matchConfidence: confidence,
+    matchCandidates: id
+      ? [{ materialId: id, name: `Material ${id}`, confidence: confidence ?? 0 }]
+      : [],
+  });
+  const bomOf = (...items: BomLineItem[]): BomExtractionResult => ({
+    title: null,
+    projectName: null,
+    currency: null,
+    notes: null,
+    items,
+  });
+
+  it('keeps the most confident line on a shared material and unmatches the rest', () => {
+    const bom = bomOf(
+      line('Bend cover', 'm-1', 0.9),
+      line('Riser cover', 'm-1', 0.95),
+      line('Tee cover', 'm-1', 0.88),
+      line('Cement', 'm-2', 1),
+      line('Mystery', null, null),
+    );
+    const result = enforceUniqueMatches(bom);
+    expect(result.items.map((i) => i.matchedMaterialId)).toEqual([null, 'm-1', null, 'm-2', null]);
+    expect(result.items[0]).toMatchObject({ matchedMaterialName: null, matchConfidence: null });
+    // The loser keeps its candidates for the review screen.
+    expect(result.items[0].matchCandidates).toHaveLength(1);
+    // The input is not mutated.
+    expect(bom.items[0].matchedMaterialId).toBe('m-1');
+  });
+
+  it('gives a tie to the earliest line', () => {
+    const result = enforceUniqueMatches(bomOf(line('A', 'm-1', 1), line('A again', 'm-1', 1)));
+    expect(result.items.map((i) => i.matchedMaterialId)).toEqual(['m-1', null]);
+  });
+
+  it('leaves a BOM with no shared matches as it is', () => {
+    const bom = bomOf(line('A', 'm-1', 0.9), line('B', 'm-2', 0.9), line('C', null, null));
+    expect(enforceUniqueMatches(bom).items).toEqual(bom.items);
+    const empty = bomOf();
+    expect(enforceUniqueMatches(empty)).toBe(empty);
   });
 });
 

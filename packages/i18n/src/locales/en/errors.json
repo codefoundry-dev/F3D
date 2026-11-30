@@ -251,7 +251,8 @@
     "customRoleSuperAdmin": "Super admins cannot be assigned a custom role"
   },
   "boms": {
-    "notFound": "BOM not found"
+    "notFound": "BOM not found",
+    "duplicateMatch": "Each catalogue item can be matched to one item in a BOM only. Two or more items share the same catalogue match."
   },
   "docExtractions": {
     "notFound": "Extraction job not found",

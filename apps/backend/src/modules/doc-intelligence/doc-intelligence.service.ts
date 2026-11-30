@@ -47,6 +47,7 @@ import { normalizeInvoiceResult } from './doc-intelligence.invoice';
 import {
   annotateBomWithMatches,
   dropUnmatchedBomLines,
+  enforceUniqueMatches,
   type CatalogueMaterial,
 } from './doc-intelligence.match';
 import { buildExtractionPrompt, buildOcrTextPrompt } from './doc-intelligence.prompts';
@@ -717,7 +718,11 @@ ${fileBuffer.toString('utf-8')}`;
       // AI matching is switched off unless BOM_AI_MATCH_ENABLED=true; without it
       // (or without Gemini) the word-overlap matcher decides alone.
       if (!isBomAiMatchEnabled() || !this.gemini.isConfigured()) {
-        return annotateBomWithMatches(bom, catalogue) as unknown as Record<string, unknown>;
+        // A material is matched to one line only (see enforceUniqueMatches).
+        return enforceUniqueMatches(annotateBomWithMatches(bom, catalogue)) as unknown as Record<
+          string,
+          unknown
+        >;
       }
 
       // AI matching: word overlap shortlists a few candidates per line, Gemini
@@ -725,7 +730,10 @@ ${fileBuffer.toString('utf-8')}`;
       // back without a verdict and take the word-overlap match instead.
       const plan = planAiMatch(bom, catalogue);
       const verdicts = await this.judgeBomMatches(plan.pending);
-      return applyAiMatch(bom, plan, verdicts) as unknown as Record<string, unknown>;
+      return enforceUniqueMatches(applyAiMatch(bom, plan, verdicts)) as unknown as Record<
+        string,
+        unknown
+      >;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'unknown error';
       this.logger.warn(`BOM catalogue matching skipped: ${message}`);

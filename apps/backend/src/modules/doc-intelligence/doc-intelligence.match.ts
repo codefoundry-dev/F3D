@@ -214,6 +214,38 @@ export function annotateBomWithMatches(
 }
 
 /**
+ * Keep catalogue matches unique within a BOM: a material may be matched to one
+ * line only. When several lines were matched to the same material, the line
+ * with the highest confidence keeps it (the earliest line on a tie) and the
+ * others go back to unmatched. Their candidates are kept — the review screen
+ * never offers a material another line holds, so they fall through to their
+ * next free candidate, or to "no match". Returns a new result.
+ */
+export function enforceUniqueMatches(bom: BomExtractionResult): BomExtractionResult {
+  if (!Array.isArray(bom.items) || bom.items.length === 0) return bom;
+  const winner = new Map<string, number>();
+  bom.items.forEach((item, index) => {
+    const materialId = item.matchedMaterialId;
+    if (!materialId) return;
+    const held = winner.get(materialId);
+    if (
+      held === undefined ||
+      (item.matchConfidence ?? 0) > (bom.items[held].matchConfidence ?? 0)
+    ) {
+      winner.set(materialId, index);
+    }
+  });
+  return {
+    ...bom,
+    items: bom.items.map((item, index) =>
+      item.matchedMaterialId && winner.get(item.matchedMaterialId) !== index
+        ? { ...item, matchedMaterialId: null, matchedMaterialName: null, matchConfidence: null }
+        : item,
+    ),
+  };
+}
+
+/**
  * Drop every BOM line that is still unmatched (no `matchedMaterialId`). Applied
  * when the user proceeds past the review table (confirm): by then the obvious
  * lines were auto-matched and the user has had the chance to manually match the

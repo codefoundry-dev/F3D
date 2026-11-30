@@ -31,6 +31,7 @@ import {
 import { useProjects } from '@/features/projects/services/projects.service';
 
 import {
+  duplicateMatchCount,
   firstNonEmpty,
   realRows,
   rowsFromExtraction,
@@ -247,6 +248,8 @@ export default function CreateBomPage() {
 
   const stepLabels = [t('create.stepLabel1'), t('create.stepLabel2'), t('create.stepLabel3')];
   const unmatched = unmatchedCount(rows);
+  // Two rows on one catalogue item: must be resolved before going on.
+  const duplicates = duplicateMatchCount(rows);
   const hasRows = realRows(rows).length > 0;
 
   const filteredProjects = useMemo(() => {
@@ -468,7 +471,8 @@ export default function CreateBomPage() {
         <Button
           size="lg"
           className="h-12 text-sm disabled:bg-[#999FAD] disabled:opacity-100"
-          disabled={!hasRows}
+          // Duplicate matches block (the review step says why).
+          disabled={!hasRows || duplicates > 0}
           // Unmatched lines don't block: confirm them first, then carry on.
           onClick={() => (unmatched > 0 ? setConfirmUnmatched(true) : setStep(3))}
           data-testid="bom-continue"
