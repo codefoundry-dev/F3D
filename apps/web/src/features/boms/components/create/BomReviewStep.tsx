@@ -27,6 +27,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useMaterialSearchQuery } from '../../hooks/useMaterialSearchQuery';
 
 import {
+  BULK_ACCEPT_MIN_CONFIDENCE,
+  acceptStrongSuggestion,
   acceptSuggestion,
   dismissSuggestion,
   emptyRow,
@@ -34,6 +36,7 @@ import {
   isRowEmpty,
   pendingSuggestion,
   pendingSuggestionCount,
+  strongSuggestionCount,
   unmatchedCount,
   type BomDraftRow,
 } from './bom-draft';
@@ -295,6 +298,10 @@ export function BomReviewStep({ rows, onRowsChange, variant = 'create' }: BomRev
 
   const unmatched = unmatchedCount(rows);
   const pending = pendingSuggestionCount(rows);
+  // Only strong suggestions can be accepted in bulk; weak ones are decided one
+  // line at a time (see BULK_ACCEPT_MIN_CONFIDENCE).
+  const strong = strongSuggestionCount(rows);
+  const weak = pending - strong;
 
   const th =
     'px-3 py-3 text-left text-xs font-bold leading-4 tracking-[0.6px] whitespace-nowrap text-[hsl(var(--table-header-foreground))]';
@@ -439,6 +446,17 @@ export function BomReviewStep({ rows, onRowsChange, variant = 'create' }: BomRev
           className="flex flex-wrap items-center justify-end gap-3"
           data-testid="bom-suggestion-actions"
         >
+          {weak > 0 && (
+            <p
+              className="mr-auto max-w-xl text-sm text-muted-foreground"
+              data-testid="bom-weak-suggestions-hint"
+            >
+              {t('create.weakSuggestionsHint', {
+                count: weak,
+                pct: Math.round(BULK_ACCEPT_MIN_CONFIDENCE * 100),
+              })}
+            </p>
+          )}
           <Button
             variant="outline"
             onClick={() => onRowsChange(rows.map(dismissSuggestion))}
@@ -446,12 +464,14 @@ export function BomReviewStep({ rows, onRowsChange, variant = 'create' }: BomRev
           >
             {t('create.ignoreAllSuggestions')}
           </Button>
-          <Button
-            onClick={() => onRowsChange(rows.map(acceptSuggestion))}
-            data-testid="bom-accept-all"
-          >
-            {t('create.acceptAllSuggestions', { count: pending })}
-          </Button>
+          {strong > 0 && (
+            <Button
+              onClick={() => onRowsChange(rows.map(acceptStrongSuggestion))}
+              data-testid="bom-accept-all"
+            >
+              {t('create.acceptStrongSuggestions', { count: strong })}
+            </Button>
+          )}
         </div>
       )}
 

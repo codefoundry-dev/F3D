@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BULK_ACCEPT_MIN_CONFIDENCE,
+  acceptStrongSuggestion,
   acceptSuggestion,
+  hasStrongSuggestion,
+  strongSuggestionCount,
   dismissSuggestion,
   emptyRow,
   isRowEmpty,
@@ -190,6 +194,26 @@ describe('bom-draft', () => {
     expect(dismissed.matchedMaterialId).toBeNull();
     expect(pendingSuggestion(dismissed)).toBeNull();
     expect(unmatchedCount([dismissed])).toBe(1);
+  });
+
+  it('bulk-accepts only suggestions at or above the strong-match floor', () => {
+    const withTop = (confidence: number): BomDraftRow => ({
+      ...emptyRow(),
+      materialName: 'Cover Peak 90D Int.Rsr',
+      candidates: [{ materialId: 'mat-x', name: 'Bend Cover 90D', confidence }],
+    });
+    const weak = withTop(BULK_ACCEPT_MIN_CONFIDENCE - 0.01);
+    const strong = withTop(BULK_ACCEPT_MIN_CONFIDENCE);
+
+    expect(hasStrongSuggestion(weak)).toBe(false);
+    expect(hasStrongSuggestion(strong)).toBe(true);
+    expect(strongSuggestionCount([weak, strong, emptyRow()])).toBe(1);
+    // A weak suggestion survives the bulk accept untouched, still pending.
+    expect(acceptStrongSuggestion(weak)).toBe(weak);
+    expect(pendingSuggestion(weak)?.materialId).toBe('mat-x');
+    expect(acceptStrongSuggestion(strong).matchedMaterialId).toBe('mat-x');
+    // The reviewer can still accept the weak one deliberately.
+    expect(acceptSuggestion(weak).matchedMaterialId).toBe('mat-x');
   });
 
   it('leaves rows without a pending suggestion untouched on accept / ignore', () => {

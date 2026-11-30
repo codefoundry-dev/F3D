@@ -508,18 +508,47 @@ describe('BomReviewStep', () => {
       expect(latestRows[0].matchedMaterialId).not.toBeNull();
     });
 
-    it('accepts every pending suggestion and leaves other lines alone', () => {
-      renderHarness([suggested('Ladder', 'c1'), matched, picked, suggested('Cover', 'c2')]);
-      expect(screen.getByTestId('bom-accept-all')).toHaveTextContent('create.acceptAllSuggestions');
+    const strong = (name: string, materialId: string) =>
+      row({
+        materialName: name,
+        candidates: [{ materialId, name: `${name} (catalogue)`, confidence: 0.8 }],
+      });
+
+    it('accepts strong suggestions in bulk and leaves weak ones for the reviewer', () => {
+      renderHarness([strong('Tray', 'c1'), matched, picked, suggested('Cover', 'c2')]);
+      expect(screen.getByTestId('bom-accept-all')).toHaveTextContent(
+        'create.acceptStrongSuggestions',
+      );
+      expect(screen.getByTestId('bom-weak-suggestions-hint')).toBeInTheDocument();
       fireEvent.click(screen.getByTestId('bom-accept-all'));
 
       expect(latestRows.slice(0, 4).map((r) => r.matchedMaterialId)).toEqual([
         'c1',
         'm1',
         'm2',
-        'c2',
+        null,
       ]);
       expect(latestRows[2].manuallyResolved).toBe(true);
+      // The weak suggestion is still waiting for a line-by-line decision, so
+      // the bulk accept is gone but the hint and "ignore all" remain.
+      expect(screen.queryByTestId('bom-accept-all')).not.toBeInTheDocument();
+      expect(screen.getByTestId('bom-weak-suggestions-hint')).toBeInTheDocument();
+      expect(screen.getByTestId('bom-accept-suggestion-3')).toBeInTheDocument();
+      expect(screen.getByTestId('bom-ignore-all')).toBeInTheDocument();
+    });
+
+    it('offers no bulk accept when every suggestion is weak', () => {
+      renderHarness([suggested('Ladder', 'c1'), suggested('Cover', 'c2')]);
+      expect(screen.queryByTestId('bom-accept-all')).not.toBeInTheDocument();
+      expect(screen.getByTestId('bom-weak-suggestions-hint')).toBeInTheDocument();
+      expect(screen.getByTestId('bom-ignore-all')).toBeInTheDocument();
+    });
+
+    it('shows no weak-match hint when every suggestion is strong', () => {
+      renderHarness([strong('Tray', 'c1'), strong('Duct', 'c2')]);
+      expect(screen.queryByTestId('bom-weak-suggestions-hint')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('bom-accept-all'));
+      expect(latestRows.slice(0, 2).map((r) => r.matchedMaterialId)).toEqual(['c1', 'c2']);
       // Nothing left to decide, so the bulk buttons and the warning go away.
       expect(screen.queryByTestId('bom-suggestion-actions')).not.toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();

@@ -137,6 +137,31 @@ export function acceptSuggestion(row: BomDraftRow): BomDraftRow {
 }
 
 /**
+ * Lowest score "Accept strong suggestions" will accept in bulk. Below it the
+ * top candidate is usually a different part with a similar name (a riser cover
+ * suggested for a bend cover), which happens whenever the real part is not in
+ * the catalogue. Those stay pending: the reviewer accepts them one by one,
+ * picks another material, or creates the missing one.
+ */
+export const BULK_ACCEPT_MIN_CONFIDENCE = 0.7;
+
+/** The row's pending suggestion is strong enough to accept in bulk. */
+export function hasStrongSuggestion(row: BomDraftRow): boolean {
+  const suggestion = pendingSuggestion(row);
+  return suggestion !== null && suggestion.confidence >= BULK_ACCEPT_MIN_CONFIDENCE;
+}
+
+/** How many rows "Accept strong suggestions" would match. */
+export function strongSuggestionCount(rows: BomDraftRow[]): number {
+  return rows.filter(hasStrongSuggestion).length;
+}
+
+/** Accept the row's pending suggestion only when it is a strong one. */
+export function acceptStrongSuggestion(row: BomDraftRow): BomDraftRow {
+  return hasStrongSuggestion(row) ? acceptSuggestion(row) : row;
+}
+
+/**
  * Ignore the row's pending suggestion (no-op without one). The line stays
  * unmatched and can still be matched from the catalogue search.
  */

@@ -110,7 +110,9 @@
       "actions": "Actions"
     },
     "continue": "Continue",
-    "acceptAllSuggestions": "Accept all suggestions ({{count}})",
+    "acceptStrongSuggestions": "Accept strong suggestions ({{count}})",
+    "weakSuggestionsHint_one": "{{count}} suggestion is a weak match (under {{pct}}%) and is probably a different item. Check it yourself, or create the material if it is not in the catalogue.",
+    "weakSuggestionsHint_other": "{{count}} suggestions are weak matches (under {{pct}}%) and are probably different items. Check each one yourself, or create the material if it is not in the catalogue.",
     "ignoreAllSuggestions": "Ignore all suggestions",
     "acceptSuggestion": "Accept suggested match",
     "ignoreSuggestion": "Ignore suggested match",
