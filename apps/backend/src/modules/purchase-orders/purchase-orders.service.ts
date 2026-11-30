@@ -41,6 +41,7 @@ import { StorageService } from '../storage/storage.service';
 import { assertVendorUsableOnProject } from '../vendors/vendor-access.util';
 
 import { canReadPurchaseOrder } from './po-access.util';
+import { BILLABLE_PO_STATUSES } from './po-billable.util';
 import { loadCompanyPoTerms, normalisePoTerms } from './po-terms.util';
 
 export { canReadPurchaseOrder };
@@ -114,6 +115,15 @@ export class PurchaseOrdersService {
     // Status filter
     if (query.status) {
       where.status = query.status as PrismaPoStatus;
+    }
+
+    // Billable filter — the invoice review's Related PO picker. Kept in `AND`
+    // so it narrows, rather than replaces, an explicit status filter.
+    if (query.billable) {
+      where.AND = [
+        ...(Array.isArray(where.AND) ? where.AND : []),
+        { status: { in: [...BILLABLE_PO_STATUSES] } },
+      ];
     }
 
     // Project filter

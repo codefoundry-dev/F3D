@@ -197,9 +197,10 @@ export const ERR = {
     approvalThresholdExceeded: (amount: string, threshold: string) =>
       t(errors.invoices.approvalThresholdExceeded, { amount, threshold }),
     cannotReview: (status: string) => t(errors.invoices.cannotReview, { status }),
-    reviewVendorNotFound: errors.invoices.reviewVendorNotFound,
-    reviewProjectNotFound: errors.invoices.reviewProjectNotFound,
     reviewPoNotFound: errors.invoices.reviewPoNotFound,
+    reviewPoRequired: errors.invoices.reviewPoRequired,
+    reviewPoNotBillable: errors.invoices.reviewPoNotBillable,
+    approvePoRequired: errors.invoices.approvePoRequired,
   },
 
   // ── Approver Pool + Nomination (ADR-0006 amendment) ──────

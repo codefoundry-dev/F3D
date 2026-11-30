@@ -144,9 +144,10 @@
     "notReviewed": "This invoice hasn't been reviewed yet. Set the vendor, project, and amount before approving.",
     "approvalThresholdExceeded": "Invoice total {{amount}} exceeds your approval threshold of {{threshold}}. A higher-tier approver must approve this invoice.",
     "cannotReview": "Cannot review invoice with status \"{{status}}\". Only Pending invoices can be reviewed.",
-    "reviewVendorNotFound": "The selected vendor was not found",
-    "reviewProjectNotFound": "The selected project was not found",
-    "reviewPoNotFound": "The selected purchase order was not found"
+    "reviewPoNotFound": "The selected purchase order was not found",
+    "reviewPoNotBillable": "This purchase order can't be invoiced against. Select the purchase order that was issued to the vendor.",
+    "reviewPoRequired": "Select the purchase order this invoice bills against before saving.",
+    "approvePoRequired": "This invoice isn't linked to a purchase order. Set the related PO in the invoice details before approving."
   },
   "approvals": {
     "notNominator": "Only the person who submitted this document for approval can choose who to notify.",

@@ -20,7 +20,6 @@ import { ConfigService } from '@nestjs/config';
 import {
   ApprovalEntityType,
   ApprovalStatus,
-  CompanyType,
   DocExtractionStatus,
   DocExtractionType,
   NotificationEntityType,
@@ -42,6 +41,7 @@ import { BrandingService } from '../export/branding.service';
 import { NotificationService } from '../notification-feed/notification.service';
 import { SYSTEM_SENDER } from '../notification-feed/notification.types';
 import { EmailService } from '../notifications/email.service';
+import { isBillablePoStatus } from '../purchase-orders/po-billable.util';
 import { StorageService } from '../storage/storage.service';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -352,30 +352,25 @@ export class InvoicesService {
       throw new BadRequestException(ERR.invoices.cannotReview(inv.status));
     }
 
-    if (dto.vendorId) {
-      const vendor = await this.prisma.company.findFirst({
-        where: { id: dto.vendorId, type: CompanyType.VENDOR },
-        select: { id: true },
-      });
-      if (!vendor) throw new BadRequestException(ERR.invoices.reviewVendorNotFound);
-    }
+    // Every invoice bills against a purchase order (CONTEXT.md, "Related PO").
+    // Saving a review is the invoice's submit-for-approval moment, so an
+    // Unlinked Invoice is refused here rather than routed to approvers who
+    // could never approve it. Checked in the service, not the DTO, so the
+    // reviewer gets this message instead of a bare "must be a UUID".
+    if (!dto.relatedPoId) throw new BadRequestException(ERR.invoices.reviewPoRequired);
 
-    if (dto.projectId) {
-      const project = await this.prisma.project.findFirst({
-        where: { id: dto.projectId, companyId: inv.companyId },
-        select: { id: true },
-      });
-      if (!project) throw new BadRequestException(ERR.invoices.reviewProjectNotFound);
-    }
-
-    // The PO the invoice bills against (FOR-293) — must be one of the buying
-    // company's own POs.
-    if (dto.relatedPoId) {
-      const po = await this.prisma.purchaseOrder.findFirst({
-        where: { id: dto.relatedPoId, companyId: inv.companyId },
-        select: { id: true },
-      });
-      if (!po) throw new BadRequestException(ERR.invoices.reviewPoNotFound);
+    // The PO must be one of the buying company's own (FOR-293).
+    const po = await this.prisma.purchaseOrder.findFirst({
+      where: { id: dto.relatedPoId, companyId: inv.companyId },
+      select: { id: true, status: true, vendorId: true, projectId: true },
+    });
+    if (!po) throw new BadRequestException(ERR.invoices.reviewPoNotFound);
+    // Only a Billable PO can be invoiced against: one that reached the vendor
+    // and is not dead. The vendor check is the same rule seen from the data —
+    // the Related PO determines who the invoice is from, and only the never-
+    // issued parent of a multi-vendor award (US 5.19) has no vendor.
+    if (!isBillablePoStatus(po.status) || po.vendorId === null) {
+      throw new BadRequestException(ERR.invoices.reviewPoNotBillable);
     }
 
     // FOR-307: an invoice *arrives* from a vendor rather than being raised by a
@@ -407,9 +402,9 @@ export class InvoicesService {
       this.prisma.invoice.update({
         where: { id },
         data: {
-          vendorId: dto.vendorId ?? null,
-          projectId: dto.projectId ?? null,
-          relatedPoId: dto.relatedPoId ?? null,
+          vendorId: po.vendorId,
+          projectId: po.projectId,
+          relatedPoId: po.id,
           invoiceNumber: trimmedOrNull(dto.invoiceNumber),
           issuedDate: dto.issuedDate ? new Date(dto.issuedDate) : null,
           dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
@@ -715,6 +710,7 @@ export class InvoicesService {
         companyId: true,
         projectId: true,
         vendorId: true,
+        relatedPoId: true,
         totalAmount: true,
       },
     });
@@ -736,6 +732,12 @@ export class InvoicesService {
     // test, so "not reviewed" is the accurate error.
     if (inv.vendorId === null || inv.projectId === null || inv.totalAmount === null) {
       throw new BadRequestException(ERR.invoices.notReviewed);
+    }
+
+    // An Unlinked Invoice is never approvable. Review now refuses to save
+    // without a Related PO, so this catches invoices reviewed before that rule.
+    if (inv.relatedPoId === null) {
+      throw new BadRequestException(ERR.invoices.approvePoRequired);
     }
 
     // FOR-303: `invoice.approve` is threshold-aware and its cap is editable in
@@ -934,6 +936,8 @@ export class InvoicesService {
       vendorId: { not: null },
       projectId: { not: null },
       totalAmount: { not: null },
+      // Unlinked Invoices are skipped too — same rule as single approve.
+      relatedPoId: { not: null },
     };
 
     // Scope by company

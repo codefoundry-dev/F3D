@@ -18,6 +18,8 @@ export interface PoListParams {
   search?: string;
   status?: string;
   quickFilter?: string;
+  /** Only POs an invoice may bill against (sent to the vendor, not dead). */
+  billable?: boolean;
   projectId?: string;
   sortBy?: string;
   sortDir?: 'asc' | 'desc';

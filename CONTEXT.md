@@ -157,6 +157,37 @@ after approval, so the prior approval no longer authorises the action. **Dispute
 `POST_HOC` request was rejected after the real-world effect already occurred. _Avoid_: approval
 (unqualified), ticket, task.
 
+### Invoices
+
+**Related PO**: The one **Purchase Order** an **Invoice** bills against. Every Invoice must have one
+— there is no such thing as a non-PO invoice on this platform. An Invoice that cannot be tied to a
+PO is rejected back to the vendor, not approved by exception. _Avoid_: linked PO, matched PO
+(matching is the line-level comparison that happens _after_ the Related PO is known).
+
+**Unlinked Invoice**: An **Invoice** that has arrived (upload or email intake) but has no **Related
+PO** yet. A legitimate _transient_ state during intake and review; never a state an Invoice may be
+approved in. _Avoid_: dangling invoice, orphan invoice.
+
+**Billable PO**: A **Purchase Order** an **Invoice** may name as its **Related PO**: one that has
+been sent to the vendor and is not dead. A PO the vendor never received (Draft, Pending approval,
+Approved) is not billable, nor is one with no order left to bill (Declined, Cancelled, Cancelled by
+vendor), nor the vendorless Split parent of a multi-vendor award. Invoiced and Closed POs _stay_
+billable, so a second or corrected invoice can land on the same PO. Consequence: a cancellation or
+restocking fee billed on a cancelled PO is rejected back to the vendor. _Avoid_: open PO, active PO
+(both wrongly exclude Closed).
+
+- **The Related PO determines the Invoice's vendor and project.** Neither is chosen on the invoice:
+  both are read off the PO, so an Invoice can never name a different vendor or project than the PO
+  it bills against. The vendor name printed on the document is only a hint for picking the right PO.
+  Consequence: an invoice issued by another entity on the vendor's behalf (a parent company, a
+  factoring firm) is recorded against the PO's vendor — the billing entity is not modelled.
+
+- **The Related PO rule is not retroactive.** Invoices approved or paid before it existed may have
+  no Related PO and are left as they are: the record is frozen at approval, and reopening a money
+  decision to add a link is worse than the gap. Reports that join Invoice to PO must therefore
+  tolerate an approved Invoice with none. A Pending one from before the rule cannot be approved
+  until a Related PO is set.
+
 ## Relationships
 
 - **Rep authority follows activation: the buyer manages contacts; the vendor manages accounts.**

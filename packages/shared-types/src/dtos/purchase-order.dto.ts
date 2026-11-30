@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -47,6 +47,15 @@ export class PoListQueryDto extends BasePaginationQueryDto {
   @IsEnum(PoQuickFilter)
   @IsOptional()
   quickFilter?: PoQuickFilter;
+
+  // Query-string boolean: only the literal "true" (or a real true) is true.
+  @ApiPropertyOptional({
+    description: 'Only POs an invoice may bill against (sent to the vendor, not dead)',
+  })
+  @Transform(({ value }: { value: unknown }) => value === true || value === 'true')
+  @IsBoolean()
+  @IsOptional()
+  billable?: boolean;
 
   @ApiPropertyOptional()
   @IsUUID()
