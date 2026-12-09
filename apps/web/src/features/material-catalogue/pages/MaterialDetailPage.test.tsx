@@ -134,4 +134,12 @@ describe('MaterialDetailPage', () => {
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
+
+  it('shows the Internal ID, not the supplier code, in the Internal ID field (FOR-408)', async () => {
+    mockedGetMaterial.mockResolvedValue(detail({ internalId: 'FT-000123' }));
+
+    renderDetail();
+
+    expect(await screen.findByText('FT-000123')).toBeInTheDocument();
+  });
 });

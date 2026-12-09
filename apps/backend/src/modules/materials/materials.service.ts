@@ -190,6 +190,7 @@ export class MaterialsService {
         manufacturer: m.manufacturer,
         description: m.description,
         sku: m.sku,
+        internalId: m.internalId,
         brand: m.brand,
         manufacturerPartNumber: m.manufacturerPartNumber,
         subCategory: m.subCategory,
@@ -328,6 +329,7 @@ export class MaterialsService {
                     { name: { contains: term, mode: Prisma.QueryMode.insensitive } },
                     { upc: { contains: term, mode: Prisma.QueryMode.insensitive } },
                     { manufacturer: { contains: term, mode: Prisma.QueryMode.insensitive } },
+                    { internalId: { contains: term, mode: Prisma.QueryMode.insensitive } },
                   ],
                 } satisfies Prisma.MaterialWhereInput,
               ]
@@ -502,7 +504,14 @@ export class MaterialsService {
       },
     });
 
-    return this.toDetail(material);
+    // The Internal ID (FOR-408) is assigned by a database trigger after the
+    // insert, so the row returned by `create` does not carry it yet.
+    const { internalId } = await this.prisma.material.findUniqueOrThrow({
+      where: { id: material.id },
+      select: { internalId: true },
+    });
+
+    return this.toDetail({ ...material, internalId });
   }
 
   /** Find-or-create the shared "Uncategorised" category and return its id. */
@@ -1039,7 +1048,9 @@ export class MaterialsService {
     }
 
     if (query.search) {
-      where.name = { contains: query.search, mode: 'insensitive' };
+      // Name, or the Internal ID (FOR-408) typed in full or in part ("FT-000123").
+      const search = { contains: query.search.trim(), mode: Prisma.QueryMode.insensitive };
+      where.OR = [{ name: search }, { internalId: search }];
     }
 
     // ── Facet filters (US 4.01) ─────────────────────────────────────────────
@@ -1082,6 +1093,7 @@ export class MaterialsService {
       manufacturer: m.manufacturer,
       description: m.description,
       sku: m.sku,
+      internalId: m.internalId,
       brand: m.brand,
       manufacturerPartNumber: m.manufacturerPartNumber,
       subCategory: m.subCategory,

@@ -2209,6 +2209,25 @@ describe('PurchaseOrdersService', () => {
       expect(result.lineItems[0].imageUrl).toBe('https://signed.example/line-photos/u-1/a.jpg');
       expect(result.lineItems[1].imageUrl).toBe('https://cat/img.png');
     });
+
+    it('shows the Internal ID of the catalogue item on a line, and none for a free-text line (FOR-408)', async () => {
+      const base = nullMaterialPo;
+      mockPrisma.purchaseOrder.findUnique.mockResolvedValue({
+        ...base,
+        lineItems: [
+          {
+            ...base.lineItems[0],
+            id: 'li-catalogue',
+            material: { name: 'Bracket', imageUrl: null, internalId: 'FT-000123' },
+          },
+          { ...base.lineItems[0], id: 'li-free-text', material: null },
+        ],
+      });
+
+      const result = await service.getPurchaseOrder('po-nullmat', companyAdmin);
+
+      expect(result.lineItems.map((li) => li.internalId)).toEqual(['FT-000123', null]);
+    });
   });
 
   describe('createPurchaseOrder – optional fields and line item branches', () => {

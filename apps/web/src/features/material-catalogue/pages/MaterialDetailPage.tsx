@@ -108,7 +108,6 @@ export default function MaterialDetailPage() {
   }
 
   const material: MaterialDetailDto = data;
-  const internalId = material.sku ?? material.id;
   const editCorePath = ROUTES.materialCatalogueEdit.replace(':id', material.id);
   const editAdditionalPath = ROUTES.materialCatalogueEditAdditional.replace(':id', material.id);
   const canEdit = has('material.update');
@@ -188,7 +187,7 @@ export default function MaterialDetailPage() {
 
           <div className="flex-1 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
             <Field label={t('detail.fields.internalId')} field="internalId">
-              {val(internalId)}
+              {val(material.internalId)}
             </Field>
             {/* No dedicated "material code" column exists on the catalogue model;
                 the SKU is the material's code, so we surface it here too. */}

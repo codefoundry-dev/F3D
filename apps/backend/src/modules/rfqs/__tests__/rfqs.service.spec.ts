@@ -921,7 +921,7 @@ describe('RfqsService', () => {
           {
             id: 'li-1',
             materialId: 'mat-steel-1',
-            material: { name: 'Steel', imageUrl: 'https://img/steel.png' },
+            material: { name: 'Steel', imageUrl: 'https://img/steel.png', internalId: 'FT-000123' },
             quantity: 100,
             unit: 'tonnes',
             description: null,
@@ -958,6 +958,8 @@ describe('RfqsService', () => {
       expect(result.lineItems).toHaveLength(2);
       // FOR-361: catalogue image read through the material link; null for free text.
       expect(result.lineItems.map((li) => li.imageUrl)).toEqual(['https://img/steel.png', null]);
+      // FOR-408: the catalogue item's Internal ID; null for a free-text line.
+      expect(result.lineItems.map((li) => li.internalId)).toEqual(['FT-000123', null]);
       expect(result.quoteResponses).toHaveLength(1);
       expect(result.quoteResponses[0].vendorName).toBe('VendorCo');
     });

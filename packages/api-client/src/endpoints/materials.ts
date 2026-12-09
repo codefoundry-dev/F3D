@@ -99,6 +99,8 @@ export interface MaterialListItemDto {
   uom?: string;
   upc?: string | null;
   sku?: string | null;
+  /** Internal ID (`FT-000123`). Master Catalogue items only; null for a company's private material. */
+  internalId?: string | null;
   brand?: string | null;
   manufacturer?: string | null;
   manufacturerPartNumber?: string | null;
@@ -173,6 +175,8 @@ export interface MaterialDetailDto {
   manufacturer: string | null;
   description: string | null;
   sku: string | null;
+  /** Internal ID (`FT-000123`). Master Catalogue items only; null for a company's private material. */
+  internalId?: string | null;
   brand: string | null;
   manufacturerPartNumber: string | null;
   subCategory: string | null;

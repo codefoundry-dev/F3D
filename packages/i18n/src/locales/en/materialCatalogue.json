@@ -67,6 +67,7 @@
     "sortBy": "Sort by {{column}}",
     "columns": {
       "material": "Material",
+      "internalId": "Internal ID",
       "category": "Category",
       "materialType": "Material type",
       "status": "Status",

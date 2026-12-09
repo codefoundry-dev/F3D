@@ -158,7 +158,7 @@ export function MaterialTable({
 
   const showStarColumn = Boolean(onToggleFavourite);
   // Base columns = 12; +1 when the leading favourites star column is shown.
-  const columnCount = 12 + (showStarColumn ? 1 : 0);
+  const columnCount = 13 + (showStarColumn ? 1 : 0);
 
   function SortHeader({
     label,
@@ -246,6 +246,7 @@ export function MaterialTable({
               </th>
             )}
             <SortHeader label={t('table.columns.material')} sortKey="name" />
+            <SortHeader label={t('table.columns.internalId')} />
             <SortHeader label={t('table.columns.category')} />
             <SortHeader label={t('table.columns.materialType')} />
             <SortHeader label={t('table.columns.status')} />
@@ -319,6 +320,12 @@ export function MaterialTable({
                         {material.name}
                       </span>
                     </div>
+                  </td>
+                  <td
+                    className="px-3 py-3 text-muted-foreground whitespace-nowrap"
+                    data-testid={`material-internal-id-${material.id}`}
+                  >
+                    {material.internalId ?? '—'}
                   </td>
                   <td className="px-3 py-3 text-muted-foreground truncate max-w-[140px]">
                     {material.categoryName ?? '—'}

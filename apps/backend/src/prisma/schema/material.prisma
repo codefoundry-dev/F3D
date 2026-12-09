@@ -54,6 +54,11 @@ model Material {
   manufacturer           String?        @db.VarChar(255)
   description            String?
   sku                    String?        @unique(map: "idx_material_sku") @db.VarChar(100)
+  // Internal ID (FOR-408, ADR-0021): "FT-" plus a number, for Master Catalogue
+  // items only (company_id NULL). Assigned by database triggers from a sequence
+  // and never changed or reused; the app never writes it. See migration
+  // 20261209120000_material_internal_id (hand-written, do not `migrate dev`).
+  internalId             String?        @unique(map: "idx_materials_internal_id") @map("internal_id") @db.VarChar(20)
   brand                  String?        @db.VarChar(255)
   manufacturerPartNumber String?        @map("manufacturer_part_number") @db.VarChar(255)
   subCategory            String?        @map("sub_category") @db.VarChar(255)

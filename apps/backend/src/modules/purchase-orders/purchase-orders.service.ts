@@ -309,7 +309,7 @@ export class PurchaseOrdersService {
         },
         lineItems: {
           include: {
-            material: { select: { name: true, imageUrl: true } },
+            material: { select: { name: true, imageUrl: true, internalId: true } },
             photoFile: { select: { key: true } },
           },
         },
@@ -408,6 +408,9 @@ export class PurchaseOrdersService {
         // A requester's own photo (FOR-404) wins over the catalogue image.
         imageUrl: photoUrls.get(li.id) ?? li.material?.imageUrl ?? null,
         materialCode: li.materialCode,
+        // Internal ID of the Master Catalogue item (FOR-408); null for a
+        // free-text line or a company's private material.
+        internalId: li.material?.internalId ?? null,
         description: li.description,
         quantityOrdered: li.quantityOrdered,
         quantityDelivered: li.quantityDelivered,

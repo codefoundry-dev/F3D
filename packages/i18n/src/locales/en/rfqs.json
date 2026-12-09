@@ -303,6 +303,7 @@
     "title": "Line Items",
     "edit": "Edit",
     "materialName": "Material Name",
+    "internalId": "Internal ID",
     "viewImage": "View image of {{name}}",
     "description": "Description",
     "qty": "Qty",

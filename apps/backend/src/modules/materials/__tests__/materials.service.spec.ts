@@ -14,6 +14,7 @@ const mockPrisma = {
     findMany: jest.fn(),
     findFirst: jest.fn(),
     findUnique: jest.fn(),
+    findUniqueOrThrow: jest.fn(),
     count: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
@@ -98,6 +99,8 @@ describe('MaterialsService', () => {
     // unless a test overrides these.
     mockPrisma.materialFavourite.findMany.mockResolvedValue([]);
     mockPrisma.materialFavourite.findUnique.mockResolvedValue(null);
+    // The Internal ID is read back after a create (a database trigger assigns it).
+    mockPrisma.material.findUniqueOrThrow.mockResolvedValue({ internalId: null });
     // Default: no usage history — recently/frequently used resolve to [].
     mockPrisma.materialUsage.findMany.mockResolvedValue([]);
   });
@@ -287,7 +290,47 @@ describe('MaterialsService', () => {
       );
 
       const where = mockPrisma.material.findMany.mock.calls[0][0].where;
-      expect(where.name).toEqual({ contains: 'steel', mode: 'insensitive' });
+      expect(where.OR).toEqual([
+        { name: { contains: 'steel', mode: 'insensitive' } },
+        { internalId: { contains: 'steel', mode: 'insensitive' } },
+      ]);
+    });
+
+    it('finds an item by its Internal ID, keeping the visibility rules (FOR-408)', async () => {
+      await service.listMaterials(
+        { page: 1, take: 25, skip: 0, search: ' ft-000123 ' } as never,
+        companyAdmin,
+      );
+
+      const where = mockPrisma.material.findMany.mock.calls[0][0].where;
+      expect(where.OR).toContainEqual({
+        internalId: { contains: 'ft-000123', mode: 'insensitive' },
+      });
+      // Visibility stays in AND, so the search cannot widen what the user sees.
+      expect(where.AND).toHaveLength(1);
+    });
+
+    it('returns the Internal ID on each listed item (FOR-408)', async () => {
+      const now = new Date('2026-03-01T10:00:00Z');
+      mockPrisma.material.findMany.mockResolvedValue([
+        {
+          id: 'm-1',
+          name: 'Steel Rebar',
+          category: { id: 'cat-1', name: 'Steel' },
+          internalId: 'FT-000123',
+          pricePerUnit: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]);
+      mockPrisma.material.count.mockResolvedValue(1);
+
+      const result = await service.listMaterials(
+        { page: 1, take: 25, skip: 0 } as never,
+        superAdmin,
+      );
+
+      expect(result.items[0].internalId).toBe('FT-000123');
     });
 
     it('sorts by createdAt when specified', async () => {
@@ -414,6 +457,7 @@ describe('MaterialsService', () => {
         { name: { contains: 'test', mode: 'insensitive' } },
         { upc: { contains: 'test', mode: 'insensitive' } },
         { manufacturer: { contains: 'test', mode: 'insensitive' } },
+        { internalId: { contains: 'test', mode: 'insensitive' } },
       ]);
     });
 
@@ -568,9 +612,17 @@ describe('MaterialsService', () => {
         updatedAt: now,
       });
 
+      // The database assigns the Internal ID after the insert (FOR-408).
+      mockPrisma.material.findUniqueOrThrow.mockResolvedValue({ internalId: 'FT-000124' });
+
       const result = await service.createMaterial(dto as never, superAdmin);
       expect(result.status).toBe(MaterialStatus.PUBLIC);
       expect(result.id).toBe('m-new');
+      expect(result.internalId).toBe('FT-000124');
+      expect(mockPrisma.material.findUniqueOrThrow).toHaveBeenCalledWith({
+        where: { id: 'm-new' },
+        select: { internalId: true },
+      });
 
       const createData = mockPrisma.material.create.mock.calls[0][0].data;
       expect(createData.status).toBe(MaterialStatus.PUBLIC);

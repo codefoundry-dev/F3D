@@ -152,7 +152,7 @@ const RFQ_DETAIL_INCLUDE = {
   createdBy: { select: { id: true, name: true } },
   lineItems: {
     include: {
-      material: { select: { id: true, name: true, uom: true, imageUrl: true } },
+      material: { select: { id: true, name: true, uom: true, imageUrl: true, internalId: true } },
       project: { select: { id: true, name: true } },
       deliveryLocation: { select: { id: true, label: true, address: true } },
       photoFile: { select: { key: true } },
@@ -536,6 +536,9 @@ export class RfqsService {
           // corrected catalogue image reaches open RFQs; free-text lines get null.
           // A requester's own photo (FOR-404) wins over the catalogue image.
           imageUrl: photoUrls.get(li.id) ?? li.material?.imageUrl ?? null,
+          // Internal ID of the Master Catalogue item (FOR-408); null for a
+          // free-text line or a company's private material.
+          internalId: li.material?.internalId ?? null,
           description: li.description,
           notes,
           hasNotes: Boolean(notes),

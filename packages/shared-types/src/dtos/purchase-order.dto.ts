@@ -566,6 +566,10 @@ export class PoLineItemResponseDto {
   @ApiPropertyOptional()
   materialCode!: string | null;
 
+  /** Internal ID (`FT-000123`) of the Master Catalogue item; null for a free-text line or a private material. */
+  @ApiPropertyOptional()
+  internalId?: string | null;
+
   @ApiPropertyOptional()
   description!: string | null;
 

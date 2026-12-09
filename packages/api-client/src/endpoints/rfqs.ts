@@ -110,6 +110,8 @@ export interface RfqLineItem {
   materialName: string;
   /** Catalogue material image URL (null for free-text/BOM lines or materials without one). */
   imageUrl?: string | null;
+  /** Internal ID (`FT-000123`) of the Master Catalogue item; null for a free-text line or a private material. */
+  internalId?: string | null;
   description: string | null;
   quantity: number;
   unit: string;

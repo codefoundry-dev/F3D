@@ -70,6 +70,9 @@ function LineItemsPageLayout({ rfqId, lineItems }: { rfqId: string; lineItems: R
                 {t('lineItemsTab.materialName')}
               </th>
               <th className="p-3 text-left text-xs font-bold tracking-[0.6px] text-[hsl(var(--table-header-foreground))] border-r border-border">
+                {t('lineItemsTab.internalId')}
+              </th>
+              <th className="p-3 text-left text-xs font-bold tracking-[0.6px] text-[hsl(var(--table-header-foreground))] border-r border-border">
                 {t('lineItemsTab.qty')}
               </th>
               <th className="p-3 text-left text-xs font-bold tracking-[0.6px] text-[hsl(var(--table-header-foreground))] border-r border-border">
@@ -109,6 +112,12 @@ function LineItemsPageLayout({ rfqId, lineItems }: { rfqId: string; lineItems: R
                     <MaterialImageThumb url={item.imageUrl} name={item.materialName} />
                     {item.materialName}
                   </span>
+                </td>
+                <td
+                  className="p-3 text-foreground border border-border whitespace-nowrap"
+                  data-testid={`rfq-line-internal-id-${item.id}`}
+                >
+                  {item.internalId ?? '-'}
                 </td>
                 <td className="p-3 text-foreground border border-border">{item.quantity}</td>
                 <td className="p-3 text-foreground border border-border">{item.unit}</td>

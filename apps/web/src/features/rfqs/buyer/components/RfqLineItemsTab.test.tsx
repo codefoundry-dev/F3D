@@ -230,4 +230,21 @@ describe('RfqLineItemsTab', () => {
       expect(screen.getByTestId('rfq-line-cost-code-LI-001')).toHaveTextContent('CC-01');
     });
   });
+
+  it('shows the Internal ID of a catalogue line and a dash for a free-text line (FOR-408)', () => {
+    renderWithQuery(
+      <RfqLineItemsTab
+        rfqId="rfq-1"
+        layout="page"
+        lineItems={[
+          { ...MOCK_LINE_ITEMS[0], internalId: 'FT-000123' },
+          { ...MOCK_LINE_ITEMS[1], internalId: null },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('lineItemsTab.internalId')).toBeInTheDocument();
+    expect(screen.getByTestId('rfq-line-internal-id-LI-001')).toHaveTextContent('FT-000123');
+    expect(screen.getByTestId('rfq-line-internal-id-LI-002')).toHaveTextContent('-');
+  });
 });

@@ -159,6 +159,8 @@ export interface PoLineItemDetail {
   /** Catalogue image of the linked material; null for free-text lines or no image. */
   imageUrl?: string | null;
   materialCode: string | null;
+  /** Internal ID (`FT-000123`) of the Master Catalogue item; null for a free-text line or a private material. */
+  internalId?: string | null;
   description: string | null;
   quantityOrdered: number;
   quantityDelivered: number;
