@@ -63,3 +63,21 @@ pick anything.
   needs recording separately from the PO's vendor.
 - **Backfill or reopen old approved invoices.** Rejected: it rewrites or reopens settled money
   decisions for a reporting gap.
+
+## Amendment, 2026-12-09: uploads are checked on arrival
+
+"Intake is unchanged: an invoice still arrives unlinked" no longer holds for uploads. The client
+reported that any document could be uploaded as an invoice and then sat with nothing to match.
+
+- An upload now passes an **Intake Check** before it is kept: the document must be an invoice and
+  must name a Billable PO of the company.
+- A document that is not an invoice is refused and not stored.
+- A PO number that is missing, unknown or not billable is refused with the reason and the number
+  that was read. The uploader may then pick a Billable PO by hand and continue. This is the way out
+  for a misread scan, and it is the client's original request (link the PO before upload).
+- A PO number that matches sets the Related PO automatically.
+- Email intake (ADR-0017) still creates Unlinked Invoices, because nobody is there to pick a PO. The
+  same check will run there and route failures to a review list when that work is taken up.
+- "Require the PO at upload" was rejected above because it would stop extraction suggesting the PO.
+  That objection is met: extraction still reads the PO number, and the manual pick is only the
+  fallback.
