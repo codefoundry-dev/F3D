@@ -515,6 +515,28 @@ describe('InvoiceReviewPanel', () => {
     expect(payload.relatedPoId).toBe('po-1');
   });
 
+  it('opens an uploaded invoice with the PO it was linked to already picked (FOR-407)', async () => {
+    // The Intake Check linked the PO on upload; the invoice is not reviewed yet.
+    mockPreviewInvoicePoMatch.mockResolvedValue(makeMatch({ resolution: 'LINKED' }));
+
+    render(
+      <InvoiceReviewPanel
+        invoice={makeInvoice({ relatedPo: 'po-1', relatedPoNumber: 'PO-00042' })}
+      />,
+      { wrapper },
+    );
+    await screen.findByTestId('invoice-review-panel');
+
+    await within(screen.getByTestId('invoice-review-po')).findByText('PO-00042');
+    expect(screen.queryByTestId('invoice-review-po-required')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('invoice-review-save'));
+
+    await waitFor(() => expect(mockReviewInvoice).toHaveBeenCalledTimes(1));
+    const [, payload] = mockReviewInvoice.mock.calls[0] as [string, Record<string, unknown>];
+    expect(payload.relatedPoId).toBe('po-1');
+  });
+
   it('warns when the invoice cites no PO reference', async () => {
     mockPreviewInvoicePoMatch.mockResolvedValue(
       makeMatch({ resolution: 'NO_REFERENCE', po: null, poReferences: [] }),

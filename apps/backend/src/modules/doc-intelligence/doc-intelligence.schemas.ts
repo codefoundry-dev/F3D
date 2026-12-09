@@ -87,6 +87,8 @@ const QUOTE_SCHEMA: GeminiSchema = {
 const INVOICE_SCHEMA: GeminiSchema = {
   type: 'object',
   properties: {
+    isInvoice: { type: 'boolean' },
+    documentKind: NULLABLE_STRING,
     vendorName: NULLABLE_STRING,
     invoiceNumber: NULLABLE_STRING,
     poReferences: { type: 'array', items: { type: 'string' } },
@@ -117,8 +119,10 @@ const INVOICE_SCHEMA: GeminiSchema = {
     },
     notes: NULLABLE_STRING,
   },
-  required: ['items'],
+  required: ['isInvoice', 'items'],
   propertyOrdering: [
+    'isInvoice',
+    'documentKind',
     'vendorName',
     'invoiceNumber',
     'poReferences',

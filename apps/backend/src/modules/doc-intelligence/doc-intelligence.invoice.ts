@@ -98,6 +98,10 @@ export function normalizeInvoiceResult(raw: unknown): InvoiceExtractionResult {
 
   const taxLabel = normalizeString(v.taxLabel ?? v.taxDescription ?? v.tax_label);
   return {
+    // Only an explicit false refuses the document: a reader that says nothing
+    // must not turn every upload away.
+    isInvoice: v.isInvoice !== false,
+    documentKind: normalizeString(v.documentKind ?? v.documentType),
     vendorName: normalizeString(v.vendorName ?? v.vendor ?? v.supplier),
     invoiceNumber: normalizeString(v.invoiceNumber ?? v.invoiceNo ?? v.invoice_number),
     poReferences: normalizePoReferences(v),

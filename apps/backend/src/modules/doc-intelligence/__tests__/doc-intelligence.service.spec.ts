@@ -354,6 +354,104 @@ describe('DocIntelligenceService', () => {
     });
   });
 
+  describe('readInvoice (FOR-407)', () => {
+    const files = [
+      { mimeType: 'image/jpeg', data: Buffer.from('page-1') },
+      { mimeType: 'image/jpeg', data: Buffer.from('page-2') },
+    ];
+
+    it('reads every page in one call and returns the normalized result', async () => {
+      const { service, gemini } = makeService();
+      gemini.generate.mockResolvedValue({
+        text: JSON.stringify({
+          isInvoice: false,
+          documentKind: 'delivery docket',
+          poReferences: ['PO-00042'],
+          items: [],
+        }),
+        model: 'gemini-test',
+        usage: { promptTokenCount: 11, candidatesTokenCount: 22 },
+      });
+
+      const reading = await service.readInvoice(files);
+
+      expect(gemini.generate.mock.calls[0][0].documents).toHaveLength(2);
+      expect(reading).toMatchObject({
+        model: 'gemini-test',
+        promptTokens: 11,
+        completionTokens: 22,
+        result: { isInvoice: false, documentKind: 'delivery docket', poReferences: ['PO-00042'] },
+      });
+    });
+
+    it('treats a reader that does not say as an invoice', async () => {
+      const { service, gemini } = makeService();
+      gemini.generate.mockResolvedValue({ text: JSON.stringify({ items: [] }), model: 'm' });
+
+      const reading = await service.readInvoice(files);
+
+      expect(reading?.result.isInvoice).toBe(true);
+    });
+
+    it('returns null when Gemini is not configured', async () => {
+      const { service, gemini } = makeService();
+      gemini.isConfigured.mockReturnValue(false);
+
+      expect(await service.readInvoice(files)).toBeNull();
+      expect(gemini.generate).not.toHaveBeenCalled();
+    });
+
+    it('returns null when no file is Gemini-readable', async () => {
+      const { service } = makeService();
+
+      expect(
+        await service.readInvoice([{ mimeType: 'application/zip', data: Buffer.from('zip') }]),
+      ).toBeNull();
+    });
+
+    it('returns null instead of throwing when the read fails', async () => {
+      const { service, gemini } = makeService();
+      gemini.generate.mockRejectedValue(new Error('network down'));
+
+      expect(await service.readInvoice(files)).toBeNull();
+    });
+  });
+
+  describe('recordInvoiceExtraction (FOR-407)', () => {
+    it('stores the reading as a completed INVOICE extraction', async () => {
+      const { service, prisma } = makeService();
+      prisma.docExtraction.create.mockResolvedValue({ id: 'job-1' });
+      const result = { isInvoice: true, poReferences: ['PO-00042'], items: [] };
+
+      await service.recordInvoiceExtraction({
+        invoiceId: 'inv-1',
+        companyId: 'comp-1',
+        createdByUserId: 'user-1',
+        fileId: 'file-1',
+        reading: {
+          raw: { poReferences: ['PO-00042'] },
+          result: result as never,
+          model: 'gemini-test',
+          promptTokens: 11,
+          completionTokens: 22,
+        },
+      });
+
+      expect(prisma.docExtraction.create.mock.calls[0][0].data).toMatchObject({
+        type: DocExtractionType.INVOICE,
+        status: DocExtractionStatus.COMPLETED,
+        fileId: 'file-1',
+        invoiceId: 'inv-1',
+        companyId: 'comp-1',
+        createdByUserId: 'user-1',
+        editedResult: result,
+        model: 'gemini-test',
+        promptTokens: 11,
+        completionTokens: 22,
+      });
+    });
+  });
+
   describe('vendor document extraction (FOR-259)', () => {
     const vendorInput = {
       companyId: 'comp-1',

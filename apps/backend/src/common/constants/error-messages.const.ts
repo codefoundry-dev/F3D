@@ -201,6 +201,15 @@ export const ERR = {
     reviewPoRequired: errors.invoices.reviewPoRequired,
     reviewPoNotBillable: errors.invoices.reviewPoNotBillable,
     approvePoRequired: errors.invoices.approvePoRequired,
+    intakeNotAnInvoice: (kind: string | null) =>
+      kind
+        ? t(errors.invoices.intakeNotAnInvoiceKind, { kind })
+        : errors.invoices.intakeNotAnInvoice,
+    intakeNoPoNumber: errors.invoices.intakeNoPoNumber,
+    intakePoNotFound: (numbers: string) => t(errors.invoices.intakePoNotFound, { numbers }),
+    intakePoNotBillable: (numbers: string) => t(errors.invoices.intakePoNotBillable, { numbers }),
+    intakeSeveralPos: (numbers: string) => t(errors.invoices.intakeSeveralPos, { numbers }),
+    intakeUnreadable: errors.invoices.intakeUnreadable,
   },
 
   // ── Approver Pool + Nomination (ADR-0006 amendment) ──────

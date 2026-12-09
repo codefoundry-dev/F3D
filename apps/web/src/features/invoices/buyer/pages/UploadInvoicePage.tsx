@@ -1,7 +1,18 @@
+import { getInvoiceIntakeRefusal, type InvoiceIntakeRefusal } from '@forethread/api-client';
 import { useTranslation } from '@forethread/i18n';
-import { useInvoiceIntakeAddress, useUploadInvoice } from '@forethread/invoice-shared';
+import {
+  useBillablePurchaseOrders,
+  useInvoiceIntakeAddress,
+  useUploadInvoice,
+} from '@forethread/invoice-shared';
 import { usePageTitleStore } from '@forethread/rfq-shared';
-import { Alert, Button, notificationService } from '@forethread/ui-components';
+import {
+  Alert,
+  Button,
+  CustomDropdown,
+  notificationService,
+  useDebounce,
+} from '@forethread/ui-components';
 import CheckCircleIcon from '@forethread/ui-components/assets/icons/checkcircle-icon.svg?react';
 import CopyIcon from '@forethread/ui-components/assets/icons/copy.svg?react';
 import CrossIcon from '@forethread/ui-components/assets/icons/cross.svg?react';
@@ -10,7 +21,7 @@ import FileTextIcon from '@forethread/ui-components/assets/icons/file-text.svg?r
 import InfoIcon from '@forethread/ui-components/assets/icons/info.svg?react';
 import SpinnerIcon from '@forethread/ui-components/assets/icons/spinner.svg?react';
 import UploadIcon from '@forethread/ui-components/assets/icons/upload.svg?react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { ROUTES } from '@/app/route-config';
@@ -18,7 +29,12 @@ import { ROUTES } from '@/app/route-config';
 const ACCEPT_EXTENSIONS = ['.pdf', '.png', '.jpg', '.jpeg', '.webp'];
 const MAX_BYTES = 10 * 1024 * 1024;
 
-type QueuedStatus = 'queued' | 'uploading' | 'done' | 'failed';
+/**
+ * `refused` is the Intake Check turning the document away (FOR-407): nothing
+ * was stored. It is not retried by "Upload"; the uploader either removes the
+ * file or, when allowed, picks the purchase order by hand.
+ */
+type QueuedStatus = 'queued' | 'uploading' | 'done' | 'failed' | 'refused';
 
 interface QueuedFile {
   /** Local queue key — files can share names. */
@@ -27,6 +43,11 @@ interface QueuedFile {
   status: QueuedStatus;
   /** The created invoice id once the upload succeeded. */
   invoiceId?: string;
+  /** Why the Intake Check refused the file, in the server's words. */
+  refusedReason?: string;
+  refusal?: InvoiceIntakeRefusal;
+  /** The Billable PO picked by hand for a refused file. */
+  pickedPoId?: string;
 }
 
 function extensionOf(filename: string): string {
@@ -36,8 +57,11 @@ function extensionOf(filename: string): string {
 
 /**
  * Manual invoice intake (FOR-290): every uploaded file becomes its own Pending
- * invoice for review (FOR-291) to fill in. The page also surfaces the
- * company's email-intake address so the team can hand it to vendors.
+ * invoice for review (FOR-291) to fill in. Each file passes the Intake Check
+ * on the way in (FOR-407): a document that is not an invoice is refused, and
+ * one whose PO number cannot be matched is refused until the uploader picks
+ * the purchase order by hand. The page also surfaces the company's
+ * email-intake address so the team can hand it to vendors.
  */
 export default function UploadInvoicePage() {
   const { t } = useTranslation('invoices');
@@ -87,9 +111,55 @@ export default function UploadInvoicePage() {
     setQueue((prev) => prev.filter((q) => q.key !== key));
   }, []);
 
-  const setStatus = useCallback((key: string, status: QueuedStatus, invoiceId?: string) => {
-    setQueue((prev) => prev.map((q) => (q.key === key ? { ...q, status, invoiceId } : q)));
+  const patchEntry = useCallback((key: string, patch: Partial<QueuedFile>) => {
+    setQueue((prev) => prev.map((q) => (q.key === key ? { ...q, ...patch } : q)));
   }, []);
+
+  // The hand-pick list: Billable POs only, loaded once a refusal offers it.
+  const needsPoPick = queue.some((q) => q.status === 'refused' && q.refusal?.canPickPo);
+  const [poSearch, setPoSearch] = useState('');
+  const debouncedPoSearch = useDebounce(poSearch.trim(), 300);
+  const billablePos = useBillablePurchaseOrders(debouncedPoSearch, needsPoPick);
+  // Remember every PO seen, so a picked PO keeps its label after the search changes.
+  const seenPos = useRef(new Map<string, string>());
+  const poOptions = useMemo(() => {
+    (billablePos.data?.items ?? []).forEach((po) => {
+      const number = po.poNumber ?? po.id;
+      seenPos.current.set(po.id, po.projectName ? `${number} · ${po.projectName}` : number);
+    });
+    return [...seenPos.current.entries()].map(([value, label]) => ({ value, label }));
+  }, [billablePos.data]);
+
+  /** Upload one file; resolves to whether an invoice was created. */
+  const uploadOne = useCallback(
+    async (entry: QueuedFile, poId?: string): Promise<QueuedStatus> => {
+      patchEntry(entry.key, { status: 'uploading' });
+      try {
+        const created = await upload.mutateAsync({ file: entry.file, poId });
+        patchEntry(entry.key, {
+          status: 'done',
+          invoiceId: created.id,
+          refusal: undefined,
+          refusedReason: undefined,
+        });
+        return 'done';
+      } catch (error) {
+        const refused = getInvoiceIntakeRefusal(error);
+        if (refused) {
+          patchEntry(entry.key, {
+            status: 'refused',
+            refusal: refused.refusal,
+            refusedReason: refused.reason || t('upload.refused.fallbackReason'),
+          });
+          return 'refused';
+        }
+        // With a hand-picked PO the file stays where the pick can be retried.
+        patchEntry(entry.key, { status: poId ? 'refused' : 'failed' });
+        return 'failed';
+      }
+    },
+    [patchEntry, upload, t],
+  );
 
   const pendingCount = queue.filter((q) => q.status === 'queued' || q.status === 'failed').length;
 
@@ -100,23 +170,37 @@ export default function UploadInvoicePage() {
     if (toUpload.length === 0 || isUploading) return;
     setIsUploading(true);
     let done = 0;
+    let refused = 0;
     for (const entry of toUpload) {
-      setStatus(entry.key, 'uploading');
-      try {
-        const created = await upload.mutateAsync(entry.file);
-        setStatus(entry.key, 'done', created.id);
-        done += 1;
-      } catch {
-        setStatus(entry.key, 'failed');
-      }
+      const outcome = await uploadOne(entry);
+      if (outcome === 'done') done += 1;
+      if (outcome === 'refused') refused += 1;
     }
     setIsUploading(false);
     if (done === toUpload.length) {
       notificationService.success(t('upload.successToast', { count: done }));
+    } else if (done + refused === toUpload.length) {
+      notificationService.error(t('upload.refusedToast', { count: refused }));
     } else {
       notificationService.error(t('upload.partialToast', { done, total: toUpload.length }));
     }
-  }, [queue, isUploading, upload, setStatus, t]);
+  }, [queue, isUploading, uploadOne, t]);
+
+  /** Upload a refused file again against the PO the uploader picked. */
+  const onUploadWithPo = useCallback(
+    async (entry: QueuedFile) => {
+      if (!entry.pickedPoId || isUploading) return;
+      setIsUploading(true);
+      const outcome = await uploadOne(entry, entry.pickedPoId);
+      setIsUploading(false);
+      if (outcome === 'done') {
+        notificationService.success(t('upload.successToast', { count: 1 }));
+      } else if (outcome === 'failed') {
+        notificationService.error(t('upload.partialToast', { done: 0, total: 1 }));
+      }
+    },
+    [isUploading, uploadOne, t],
+  );
 
   const copyIntakeAddress = useCallback(() => {
     const email = intakeAddress.data?.email;
@@ -216,64 +300,110 @@ export default function UploadInvoicePage() {
               {queue.map((entry) => (
                 <li
                   key={entry.key}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-[#e8eaed] bg-white px-3 py-2.5"
+                  className="rounded-xl border border-[#e8eaed] bg-white px-3 py-2.5"
                   data-testid={`upload-invoice-file-${entry.status}`}
                 >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <FileTextIcon className="size-7 shrink-0 text-[#d92d20]" aria-hidden />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {entry.file.name}
-                      </p>
-                      <p
-                        className={`text-xs ${
-                          entry.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'
-                        }`}
-                      >
-                        {extensionOf(entry.file.name).replace('.', '').toUpperCase()} ·{' '}
-                        {t(`upload.status.${entry.status}` as never)}
-                      </p>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <FileTextIcon className="size-7 shrink-0 text-[#d92d20]" aria-hidden />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {entry.file.name}
+                        </p>
+                        <p
+                          className={`text-xs ${
+                            entry.status === 'failed' || entry.status === 'refused'
+                              ? 'text-destructive'
+                              : 'text-muted-foreground'
+                          }`}
+                        >
+                          {extensionOf(entry.file.name).replace('.', '').toUpperCase()} ·{' '}
+                          {t(`upload.status.${entry.status}` as never)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {entry.status === 'uploading' ? (
+                        <SpinnerIcon
+                          className="size-4 animate-spin text-muted-foreground"
+                          aria-hidden
+                        />
+                      ) : null}
+                      {entry.status === 'done' ? (
+                        <>
+                          <CheckCircleIcon className="size-5 text-success-600" aria-hidden />
+                          {entry.invoiceId ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              data-testid={`upload-invoice-view-${entry.key}`}
+                              onClick={() =>
+                                void navigate(
+                                  ROUTES.invoiceDetail.replace(':id', entry.invoiceId ?? ''),
+                                )
+                              }
+                            >
+                              {t('upload.viewInvoice')}
+                            </Button>
+                          ) : null}
+                        </>
+                      ) : null}
+                      {entry.status === 'queued' ||
+                      entry.status === 'failed' ||
+                      entry.status === 'refused' ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          iconOnly
+                          aria-label={t('upload.removeFile', { name: entry.file.name })}
+                          data-testid={`upload-invoice-remove-${entry.key}`}
+                          onClick={() => removeFile(entry.key)}
+                        >
+                          <CrossIcon className="size-4" />
+                        </Button>
+                      ) : null}
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    {entry.status === 'uploading' ? (
-                      <SpinnerIcon
-                        className="size-4 animate-spin text-muted-foreground"
-                        aria-hidden
-                      />
-                    ) : null}
-                    {entry.status === 'done' ? (
-                      <>
-                        <CheckCircleIcon className="size-5 text-success-600" aria-hidden />
-                        {entry.invoiceId ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            data-testid={`upload-invoice-view-${entry.key}`}
-                            onClick={() =>
-                              void navigate(
-                                ROUTES.invoiceDetail.replace(':id', entry.invoiceId ?? ''),
-                              )
-                            }
-                          >
-                            {t('upload.viewInvoice')}
-                          </Button>
-                        ) : null}
-                      </>
-                    ) : null}
-                    {entry.status === 'queued' || entry.status === 'failed' ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        iconOnly
-                        aria-label={t('upload.removeFile', { name: entry.file.name })}
-                        data-testid={`upload-invoice-remove-${entry.key}`}
-                        onClick={() => removeFile(entry.key)}
-                      >
-                        <CrossIcon className="size-4" />
-                      </Button>
-                    ) : null}
-                  </div>
+                  {entry.status === 'refused' ? (
+                    <div
+                      className="mt-2.5 border-t border-[#e8eaed] pt-2.5"
+                      data-testid={`upload-invoice-refusal-${entry.key}`}
+                    >
+                      <p className="text-sm text-destructive" role="alert">
+                        {entry.refusedReason}
+                      </p>
+                      {entry.refusal?.canPickPo ? (
+                        <>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {t('upload.refused.pickPo')}
+                          </p>
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <div
+                              className="w-full max-w-xs"
+                              data-testid={`upload-invoice-po-pick-${entry.key}`}
+                            >
+                              <CustomDropdown
+                                options={poOptions}
+                                value={entry.pickedPoId}
+                                onChange={(value) => patchEntry(entry.key, { pickedPoId: value })}
+                                placeholder={t('upload.refused.selectPo')}
+                                searchable
+                                onSearchChange={setPoSearch}
+                              />
+                            </div>
+                            <Button
+                              size="sm"
+                              disabled={!entry.pickedPoId || isUploading}
+                              onClick={() => void onUploadWithPo(entry)}
+                              data-testid={`upload-invoice-with-po-${entry.key}`}
+                            >
+                              {t('upload.refused.uploadWithPo')}
+                            </Button>
+                          </div>
+                        </>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </li>
               ))}
             </ul>

@@ -84,11 +84,19 @@
       "queued": "Ready to upload",
       "uploading": "Uploading…",
       "done": "Invoice created — pending review",
-      "failed": "Upload failed"
+      "failed": "Upload failed",
+      "refused": "Not uploaded"
     },
+    "refused": {
+      "pickPo": "Pick the purchase order this invoice bills against to upload it anyway.",
+      "selectPo": "Select purchase order",
+      "uploadWithPo": "Upload with this PO",
+      "fallbackReason": "This document did not pass the invoice check."
+    },
+    "refusedToast": "{{count}} file(s) were not uploaded. See the reason next to each file.",
     "successToast": "{{count}} invoice(s) created and pending review",
     "partialToast": "{{done}} of {{total}} files uploaded — the rest failed",
-    "hint": "Each uploaded file becomes its own invoice in Pending. Review it to set the vendor, project, and amount.",
+    "hint": "Each file is checked as it uploads: it must be an invoice and name a purchase order that was sent to the vendor. Each accepted file becomes its own invoice in Pending, linked to that purchase order.",
     "errors": {
       "unsupportedType": "Unsupported file type. Use PDF, PNG, JPG or WEBP.",
       "tooLarge": "File is too large (max 10MB)."

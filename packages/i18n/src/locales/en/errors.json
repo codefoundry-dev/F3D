@@ -147,7 +147,14 @@
     "reviewPoNotFound": "The selected purchase order was not found",
     "reviewPoNotBillable": "This purchase order can't be invoiced against. Select the purchase order that was issued to the vendor.",
     "reviewPoRequired": "Select the purchase order this invoice bills against before saving.",
-    "approvePoRequired": "This invoice isn't linked to a purchase order. Set the related PO in the invoice details before approving."
+    "approvePoRequired": "This invoice isn't linked to a purchase order. Set the related PO in the invoice details before approving.",
+    "intakeNotAnInvoice": "This document is not an invoice, so it was not uploaded.",
+    "intakeNotAnInvoiceKind": "This document looks like a {{kind}}, not an invoice, so it was not uploaded.",
+    "intakeNoPoNumber": "No purchase order number was found on this invoice.",
+    "intakePoNotFound": "No purchase order matches the number read from this invoice ({{numbers}}).",
+    "intakePoNotBillable": "Purchase order {{numbers}} can't be invoiced against. It was never sent to the vendor, or it was declined or cancelled.",
+    "intakeSeveralPos": "This invoice names more than one purchase order ({{numbers}}).",
+    "intakeUnreadable": "The purchase order number could not be read from this document."
   },
   "approvals": {
     "notNominator": "Only the person who submitted this document for approval can choose who to notify.",
