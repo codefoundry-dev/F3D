@@ -231,7 +231,9 @@ export function InvoiceReviewPanel({
 
     const buildFromExtraction = (result: InvoiceExtractionResult): ReviewFormState => ({
       seededFrom: 'extraction',
-      relatedPoId: initialPoId ?? '',
+      // An uploaded invoice arrives already linked to its PO (Intake Check,
+      // FOR-407); only an emailed one has none yet.
+      relatedPoId: invoice.relatedPo ?? initialPoId ?? '',
       invoiceNumber: result.invoiceNumber ?? '',
       issuedDate: toDateInput(result.issuedDate),
       dueDate: toDateInput(result.dueDate),
@@ -263,7 +265,7 @@ export function InvoiceReviewPanel({
     if (form === null && !extractionRunning) {
       setForm({
         seededFrom: 'blank',
-        relatedPoId: initialPoId ?? '',
+        relatedPoId: invoice.relatedPo ?? initialPoId ?? '',
         invoiceNumber: '',
         issuedDate: '',
         dueDate: '',

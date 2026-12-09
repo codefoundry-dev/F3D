@@ -14,6 +14,7 @@ import {
   exportInvoices,
   exportSingleInvoice,
   uploadInvoice,
+  getPurchaseOrders,
   type InvoiceListParams,
   type ReviewInvoicePayload,
 } from '@forethread/api-client';
@@ -127,10 +128,28 @@ export function useUploadInvoice() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (file: File) => uploadInvoice(file, { skipErrorHandler: true }),
+    // `poId` is the Billable PO picked by hand after the Intake Check refused
+    // the document (FOR-407). The page shows the refusal itself, so the global
+    // error toast is skipped.
+    mutationFn: ({ file, poId }: { file: File; poId?: string }) =>
+      uploadInvoice(file, poId, { skipErrorHandler: true }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['invoices'] });
     },
+  });
+}
+
+/**
+ * Billable POs (sent to the vendor, not dead) to pick from when an upload's PO
+ * number could not be matched. One page is loaded; `search` re-queries, so a PO
+ * beyond the first page can still be found. Idle until `enabled`.
+ */
+export function useBillablePurchaseOrders(search: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['invoice-upload-pos', search],
+    queryFn: () => getPurchaseOrders({ limit: 100, billable: true, ...(search ? { search } : {}) }),
+    placeholderData: keepPreviousData,
+    enabled,
   });
 }
 

@@ -1,16 +1,28 @@
 import { randomBytes, randomUUID } from 'crypto';
 import * as path from 'path';
 
-import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { type InvoiceIntakeRefusal } from '@forethread/shared-types';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InvoiceSource, Prisma } from '@prisma/client';
 
 import { ERR } from '../../common/constants/error-messages.const';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../prisma/prisma.service';
-import { DocIntelligenceService } from '../doc-intelligence/doc-intelligence.service';
+import {
+  DocIntelligenceService,
+  type InvoiceReading,
+} from '../doc-intelligence/doc-intelligence.service';
+import { isBillablePoStatus } from '../purchase-orders/po-billable.util';
 import { StorageService } from '../storage/storage.service';
 
+import { referenceMatchesPoNumber } from './invoice-matching.util';
 import { ParsedInboundEmail } from './resend-inbound.types';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -30,6 +42,19 @@ interface InboundAttachment {
   content_type: string;
   content_disposition?: string;
   download_url: string;
+}
+
+/** The fields of a Billable PO an invoice takes on when it is linked to it. */
+interface IntakePo {
+  id: string;
+  vendorId: string;
+  projectId: string;
+}
+
+/** An upload the Intake Check turned away. Nothing was stored. */
+function refuse(message: string, refusal: InvoiceIntakeRefusal): UnprocessableEntityException {
+  // The exception filter forwards `error` to the client as `details`.
+  return new UnprocessableEntityException({ message, error: refusal });
 }
 
 export interface InboundProcessingResult {
@@ -64,15 +89,37 @@ export class InvoiceIntakeService {
 
   /**
    * One uploaded file = one new Pending invoice with the file attached as its
-   * first document. Vendor/project/amount stay empty until review (FOR-291).
+   * first document, linked to the purchase order it bills against.
+   *
+   * The upload passes the Intake Check first (CONTEXT.md; ADR-0020 amendment):
+   * the document must be an invoice and must name a Billable PO of the company.
+   * A refused upload stores nothing. `poId` is the uploader's way out when the
+   * PO number could not be matched: a Billable PO picked by hand.
    */
-  async uploadInvoice(file: Express.Multer.File, user: AuthenticatedUser) {
+  async uploadInvoice(file: Express.Multer.File, user: AuthenticatedUser, poId?: string) {
     if (!file) throw new BadRequestException(ERR.storage.noFileProvided);
     if (file.size > MAX_FILE_SIZE) throw new BadRequestException(ERR.storage.fileTooLarge('10MB'));
     if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
       throw new BadRequestException(ERR.storage.fileTypeNotAllowed);
     }
     if (!user.companyId) throw new ForbiddenException(ERR.general.accessDenied);
+
+    // Read before storing: a refused document must leave nothing behind.
+    const reading = await this.docIntelligence.readInvoice([
+      { mimeType: file.mimetype, data: file.buffer },
+    ]);
+    if (reading?.result.isInvoice === false) {
+      const kind = reading.result.documentKind ?? null;
+      throw refuse(ERR.invoices.intakeNotAnInvoice(kind), {
+        code: 'NOT_AN_INVOICE',
+        canPickPo: false,
+        poNumbersRead: [],
+        documentKind: kind,
+      });
+    }
+    const po = poId
+      ? await this.requireBillablePo(poId, user.companyId)
+      : await this.matchPoNamedOnDocument(reading, user.companyId);
 
     const invoiceId = randomUUID();
     const ext = path.extname(file.originalname);
@@ -85,6 +132,10 @@ export class InvoiceIntakeService {
         companyId: user.companyId,
         createdByUserId: user.id,
         source: InvoiceSource.MANUAL,
+        // The Related PO determines the invoice's vendor and project (ADR-0020).
+        relatedPoId: po.id,
+        vendorId: po.vendorId,
+        projectId: po.projectId,
         documents: {
           create: {
             file: {
@@ -105,16 +156,37 @@ export class InvoiceIntakeService {
       },
     });
 
-    // Read the invoice automatically (FOR-291); review shows the result for
-    // the reviewer to confirm or correct.
-    this.startExtraction(invoice.id, user.companyId, user.id, [
-      { fileId: invoice.documents[0].file.id, mimeType: file.mimetype, data: file.buffer },
-    ]);
+    // Review shows what was read for the reviewer to confirm or correct
+    // (FOR-291). The check's reading is kept as that extraction; only a
+    // document the check could not read is tried again in the background.
+    const fileId = invoice.documents[0].file.id;
+    if (reading) {
+      await this.docIntelligence
+        .recordInvoiceExtraction({
+          invoiceId: invoice.id,
+          companyId: user.companyId,
+          createdByUserId: user.id,
+          fileId,
+          reading,
+        })
+        .catch((error: unknown) => {
+          // The invoice is committed; losing the reading must not fail the upload.
+          this.logger.error(
+            `Failed to record extraction for invoice ${invoice.id}`,
+            error instanceof Error ? error.stack : String(error),
+          );
+        });
+    } else {
+      this.startExtraction(invoice.id, user.companyId, user.id, [
+        { fileId, mimeType: file.mimetype, data: file.buffer },
+      ]);
+    }
 
     return {
       id: invoice.id,
       status: invoice.status,
       source: invoice.source,
+      relatedPoId: po.id,
       createdAt: invoice.createdAt.toISOString(),
       documents: invoice.documents.map((doc) => ({
         id: doc.id,
@@ -122,6 +194,70 @@ export class InvoiceIntakeService {
         fileId: doc.file.id,
       })),
     };
+  }
+
+  // ── Intake Check ───────────────────────────────────────────────────────────
+
+  /** The PO the uploader picked by hand: it must be a Billable PO of the company. */
+  private async requireBillablePo(poId: string, companyId: string): Promise<IntakePo> {
+    const po = await this.prisma.purchaseOrder.findFirst({
+      where: { id: poId, companyId },
+      select: { id: true, status: true, vendorId: true, projectId: true },
+    });
+    if (!po) throw new BadRequestException(ERR.invoices.reviewPoNotFound);
+    // Same rule as review save: only the never-issued parent of a multi-vendor
+    // award has no vendor.
+    if (!isBillablePoStatus(po.status) || po.vendorId === null) {
+      throw new BadRequestException(ERR.invoices.reviewPoNotBillable);
+    }
+    return { id: po.id, vendorId: po.vendorId, projectId: po.projectId };
+  }
+
+  /**
+   * The one Billable PO the document names, or a refusal saying why there is
+   * none. Every refusal here leaves the uploader free to pick a PO by hand.
+   */
+  private async matchPoNamedOnDocument(
+    reading: InvoiceReading | null,
+    companyId: string,
+  ): Promise<IntakePo> {
+    const refusal = (
+      code: InvoiceIntakeRefusal['code'],
+      message: string,
+      poNumbersRead: string[] = [],
+    ) => refuse(message, { code, canPickPo: true, poNumbersRead, documentKind: null });
+
+    if (!reading) throw refusal('UNREADABLE', ERR.invoices.intakeUnreadable);
+
+    const numbers = reading.result.poReferences;
+    if (numbers.length === 0) throw refusal('NO_PO_NUMBER', ERR.invoices.intakeNoPoNumber);
+    const numbersRead = numbers.join(', ');
+
+    // Matching is tolerant ("P/O 13603" cites "PO-13603"), so it runs in memory
+    // over the company's PO numbers, as the review's PO suggestion does. Every
+    // status is loaded so a cancelled PO is told apart from an unknown number.
+    const companyPos = await this.prisma.purchaseOrder.findMany({
+      where: { companyId },
+      select: { id: true, poNumber: true, status: true, vendorId: true, projectId: true },
+    });
+    const named = companyPos.filter((po) =>
+      numbers.some((number) => referenceMatchesPoNumber(number, po.poNumber)),
+    );
+    if (named.length === 0) {
+      throw refusal('PO_NOT_FOUND', ERR.invoices.intakePoNotFound(numbersRead), numbers);
+    }
+
+    const billable = named.filter((po) => isBillablePoStatus(po.status) && po.vendorId !== null);
+    if (billable.length === 0) {
+      throw refusal('PO_NOT_BILLABLE', ERR.invoices.intakePoNotBillable(numbersRead), numbers);
+    }
+    // An invoice has one Related PO; which of several is for a person to say.
+    if (billable.length > 1) {
+      throw refusal('SEVERAL_POS', ERR.invoices.intakeSeveralPos(numbersRead), numbers);
+    }
+
+    const [po] = billable;
+    return { id: po.id, vendorId: po.vendorId as string, projectId: po.projectId };
   }
 
   // ── Intake inbox address ───────────────────────────────────────────────────

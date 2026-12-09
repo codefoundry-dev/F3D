@@ -81,8 +81,20 @@ Return JSON shaped exactly like:
 }`,
   INVOICE: `${BASE_INSTRUCTION}
 
-This document is a vendor invoice. Extract every billed line item — do not
-collapse rows. Preserve the order they appear.
+This document was submitted as a vendor invoice. First decide whether it is one:
+- "isInvoice": true only when the document is a bill from a supplier asking to be
+  paid for goods or services (an invoice or tax invoice). False for anything else:
+  a delivery docket or packing slip, a quote or estimate, a purchase order, an
+  order confirmation, a statement of account, a remittance advice, or an
+  unrelated document.
+- "documentKind": what the document is, in two or three lowercase words, e.g.
+  "tax invoice", "delivery docket", "quote". Null if you cannot tell.
+
+When "isInvoice" is false, still return every other field, with nulls and empty
+arrays where the document has nothing to read.
+
+Extract every billed line item — do not collapse rows. Preserve the order they
+appear.
 
 For each item:
 - "lineId": the invoice's own printed line number / line item ID (e.g. "1", "2", "L-3"),
@@ -112,6 +124,8 @@ Drop rows that have no description AND no unit price (header / subtotal / blank 
 
 Return JSON shaped exactly like:
 {
+  "isInvoice": boolean,
+  "documentKind": string | null,
   "vendorName": string | null,
   "invoiceNumber": string | null,
   "poReferences": string[],

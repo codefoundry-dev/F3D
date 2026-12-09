@@ -301,8 +301,16 @@ describe('InvoicesController', () => {
       const file = { originalname: 'invoice.pdf' } as Express.Multer.File;
 
       const result = await controller.uploadInvoice(file, mockUser);
-      expect(mockIntakeService.uploadInvoice).toHaveBeenCalledWith(file, mockUser);
+      expect(mockIntakeService.uploadInvoice).toHaveBeenCalledWith(file, mockUser, undefined);
       expect(result).toEqual(expected);
+    });
+
+    it('passes on the purchase order picked by hand (FOR-407)', async () => {
+      mockIntakeService.uploadInvoice.mockResolvedValue({ id: 'inv-9' });
+      const file = { originalname: 'invoice.pdf' } as Express.Multer.File;
+
+      await controller.uploadInvoice(file, mockUser, 'po-1');
+      expect(mockIntakeService.uploadInvoice).toHaveBeenCalledWith(file, mockUser, 'po-1');
     });
   });
 

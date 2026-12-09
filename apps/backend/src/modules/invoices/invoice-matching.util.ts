@@ -11,13 +11,25 @@ export function normalizePoReference(raw: string): string {
 
 /**
  * Whether an extracted PO reference cites the given PO number. Invoices print
- * references loosely ("P/O 13603", "Purchase Order: 13603", "PO-00042"), so
- * beyond exact normalized equality, an optional leading "PO" is dropped from
- * both sides and the remaining digit cores are compared with leading zeros
- * stripped — "42" and "P/O 0042" both cite "PO-00042". Non-digit remainders
- * (e.g. "INV13603") never digit-match, only exact-match.
+ * references loosely ("P/O 13603", "PO-00042"), so beyond exact normalized
+ * equality, an optional leading "PO" is dropped from both sides and the
+ * remaining digit cores are compared with leading zeros stripped — "42" and
+ * "P/O 0042" both cite "PO-00042". Non-digit remainders (e.g. "INV13603")
+ * never digit-match, only exact-match.
+ *
+ * A reference may also carry more than the PO number: vendors print the job or
+ * project after it ("13887 - AP0437-JN0247"). When the reference as a whole
+ * cites nothing, each part of it is tried on its own. Parts are split only on
+ * separators that stand apart (" - ", ",", ";", "|"), so "PO-00042" and
+ * "P/O 13603" are never broken up.
  */
 export function referenceMatchesPoNumber(reference: string, poNumber: string): boolean {
+  if (wholeReferenceMatches(reference, poNumber)) return true;
+  const parts = reference.split(/\s+[-–—/]\s+|\s*[,;|]\s*/u).filter((part) => part.length > 0);
+  return parts.length > 1 && parts.some((part) => wholeReferenceMatches(part, poNumber));
+}
+
+function wholeReferenceMatches(reference: string, poNumber: string): boolean {
   const ref = normalizePoReference(reference);
   const po = normalizePoReference(poNumber);
   if (ref.length === 0 || po.length === 0) return false;

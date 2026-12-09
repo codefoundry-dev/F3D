@@ -64,6 +64,7 @@ export function applyErrorInterceptor(
         message?: string;
         statusCode?: number;
         correlationId?: string;
+        details?: unknown;
       }>;
 
       if (error.code === 'ERR_CANCELED') {
@@ -79,6 +80,9 @@ export function applyErrorInterceptor(
             data?.error ?? data?.message ?? String(error.message ?? 'An unexpected error occurred'),
           statusCode: data?.statusCode ?? status,
           correlationId: data?.correlationId,
+          // Structured context the server attached to the error, e.g. why the
+          // Intake Check refused an invoice upload (FOR-407).
+          details: data?.details,
         };
         // Never toast 401s — they are handled by the auth interceptor (refresh / redirect)
         if (!skip && onError && status !== 401) onError(apiError.message);

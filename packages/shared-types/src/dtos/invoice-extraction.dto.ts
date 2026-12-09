@@ -23,6 +23,13 @@ export interface InvoiceExtractionLineItem {
 }
 
 export interface InvoiceExtractionResult {
+  /**
+   * Whether the document is an invoice at all (Intake Check, FOR-407). Absent on
+   * results read before the check existed; treat absent as true.
+   */
+  isInvoice?: boolean;
+  /** What the document appears to be, as the reader named it ("delivery docket"). */
+  documentKind?: string | null;
   vendorName: string | null;
   invoiceNumber: string | null;
   /**

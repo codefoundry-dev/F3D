@@ -34,6 +34,15 @@ describe('referenceMatchesPoNumber', () => {
     expect(referenceMatchesPoNumber('REF 42', 'PO-00042')).toBe(false);
   });
 
+  it('finds the PO number inside a reference that also carries a job number', () => {
+    expect(referenceMatchesPoNumber('13887 - AP0437-JN0247', 'PO-13887')).toBe(true);
+    expect(referenceMatchesPoNumber('JN0247, PO 13887', 'PO-13887')).toBe(true);
+    // No part of it is the PO number.
+    expect(referenceMatchesPoNumber('13887 - AP0437-JN0247', 'PO-00437')).toBe(false);
+    // A hyphen with no space around it is part of the number, not a separator.
+    expect(referenceMatchesPoNumber('13887-42', 'PO-00042')).toBe(false);
+  });
+
   it('rejects different numbers and empty inputs', () => {
     expect(referenceMatchesPoNumber('PO-43', 'PO-00042')).toBe(false);
     expect(referenceMatchesPoNumber('', 'PO-00042')).toBe(false);

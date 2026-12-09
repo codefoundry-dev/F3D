@@ -14,6 +14,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -52,15 +53,25 @@ export class InvoicesController {
   @UseInterceptors(FileInterceptor('file'))
   @HttpCode(HttpStatus.CREATED)
   @RequirePermissions('invoice.upload')
-  @ApiOperation({ summary: 'Upload an invoice file, creating a new Pending invoice (FOR-290)' })
+  @ApiOperation({
+    summary:
+      'Upload an invoice file, creating a Pending invoice linked to its PO (FOR-290, FOR-407)',
+  })
   @ApiConsumes('multipart/form-data')
   @ApiResponse({ status: 201, description: 'Invoice created from the uploaded file' })
   @ApiResponse({ status: 400, description: 'Missing, oversized, or unsupported file' })
+  @ApiResponse({
+    status: 422,
+    description:
+      'Refused by the Intake Check: not an invoice, or no Billable PO named. Nothing is stored.',
+  })
   async uploadInvoice(
     @UploadedFile() file: Express.Multer.File,
     @CurrentUser() user: AuthenticatedUser,
+    // The Billable PO picked by hand after a refusal that allows it.
+    @Body('poId', new ParseUUIDPipe({ optional: true })) poId?: string,
   ) {
-    return this.invoiceIntakeService.uploadInvoice(file, user);
+    return this.invoiceIntakeService.uploadInvoice(file, user, poId);
   }
 
   // ── GET /v1/invoices/intake-address ────────────────────────────────────────

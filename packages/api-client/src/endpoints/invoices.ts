@@ -1,6 +1,7 @@
 import { AxiosRequestConfig } from 'axios';
 
 import { getApiClient } from '../client';
+import { ApiRequestError } from '../interceptors/error.interceptor';
 
 import { INVOICES_PATHS } from './paths';
 import type { PaginationMeta } from './users';
@@ -302,7 +303,53 @@ export interface UploadedInvoice {
   status: string;
   source: InvoiceSource;
   createdAt: string;
+  /** The Billable PO the invoice was linked to on upload (FOR-407). */
+  relatedPoId: string;
   documents: { id: string; name: string; fileId: string }[];
+}
+
+/**
+ * Why the Intake Check refused an upload (FOR-407), mirroring shared-types.
+ * Sent as the `details` of the 422; nothing is stored for a refused upload.
+ */
+export interface InvoiceIntakeRefusal {
+  code:
+    | 'NOT_AN_INVOICE'
+    | 'NO_PO_NUMBER'
+    | 'PO_NOT_FOUND'
+    | 'PO_NOT_BILLABLE'
+    | 'SEVERAL_POS'
+    | 'UNREADABLE';
+  /** Whether the uploader may pick a Billable PO by hand and upload again. */
+  canPickPo: boolean;
+  /** The PO numbers read off the document, as written. */
+  poNumbersRead: string[];
+  /** What the document appears to be, when it is not an invoice. */
+  documentKind: string | null;
+}
+
+/**
+ * The refusal carried by a failed upload, with the server's reason, or null
+ * when the upload failed for another cause (network, file type, permissions).
+ * Reads the error the client's error interceptor rejects with.
+ */
+export function getInvoiceIntakeRefusal(
+  error: unknown,
+): { reason: string; refusal: InvoiceIntakeRefusal } | null {
+  if (!(error instanceof ApiRequestError)) return null;
+  const details = error.details as Partial<InvoiceIntakeRefusal> | null | undefined;
+  if (!details || typeof details.code !== 'string' || typeof details.canPickPo !== 'boolean') {
+    return null;
+  }
+  return {
+    reason: error.message,
+    refusal: {
+      code: details.code,
+      canPickPo: details.canPickPo,
+      poNumbersRead: Array.isArray(details.poNumbersRead) ? details.poNumbersRead : [],
+      documentKind: details.documentKind ?? null,
+    },
+  };
 }
 
 /** The company's invoice-intake inbox; email is null when not configured. */
@@ -542,17 +589,34 @@ export async function exportSingleInvoice(
 
 // ── Intake (FOR-290) ─────────────────────────────────────────────────────
 
-/** Upload an invoice file, creating a new Pending invoice with it attached. */
+/**
+ * The server reads the document before it answers (Intake Check, FOR-407), so
+ * an upload takes as long as the read does — well past the default timeout.
+ */
+const UPLOAD_INVOICE_TIMEOUT_MS = 180_000;
+
+/**
+ * Upload an invoice file, creating a new Pending invoice linked to the PO it
+ * names. Rejects with a 422 when the Intake Check refuses the document; read
+ * the reason with {@link getInvoiceIntakeRefusal}. `poId` is the Billable PO
+ * picked by hand after such a refusal.
+ */
 export async function uploadInvoice(
   file: File,
+  poId?: string,
   config?: AxiosRequestConfig,
 ): Promise<UploadedInvoice> {
   const formData = new FormData();
   formData.append('file', file);
+  if (poId) formData.append('poId', poId);
   const { data } = await getApiClient().post<{ data: UploadedInvoice }>(
     INVOICES_PATHS.UPLOAD,
     formData,
-    { headers: { 'Content-Type': 'multipart/form-data' }, ...config },
+    {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: UPLOAD_INVOICE_TIMEOUT_MS,
+      ...config,
+    },
   );
   return data.data;
 }

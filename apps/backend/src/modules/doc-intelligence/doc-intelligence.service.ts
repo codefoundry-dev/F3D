@@ -11,6 +11,7 @@ import {
   EMPTY_BOM_RESULT,
   buildPaginationMeta,
   type BomExtractionResult,
+  type InvoiceExtractionResult,
 } from '@forethread/shared-types';
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
@@ -116,6 +117,16 @@ interface OcrOutcome {
 function effectiveMimeType(file: Express.Multer.File): string {
   if (/\.csv$/iu.test(file.originalname ?? '')) return 'text/csv';
   return file.mimetype;
+}
+
+/** What {@link DocIntelligenceService.readInvoice} read off a document. */
+export interface InvoiceReading {
+  /** The reader's answer as returned, kept for the extraction record. */
+  raw: Record<string, unknown>;
+  result: InvoiceExtractionResult;
+  model: string;
+  promptTokens: number | null;
+  completionTokens: number | null;
 }
 
 export interface CreateExtractionInput {
@@ -375,6 +386,79 @@ export class DocIntelligenceService {
       undefined,
       rest.map((f) => ({ mimeType: f.mimeType as GeminiMimeType, data: f.data })),
     );
+  }
+
+  /**
+   * Read an uploaded document as an invoice, and wait for the answer (FOR-407).
+   * The Intake Check needs to know what the document is and which PO it names
+   * before anything is stored, so unlike every other extraction this one runs
+   * inside the request.
+   *
+   * Returns null when the document cannot be read: Gemini is not configured,
+   * the file type has no reader, or the call failed. The caller decides what an
+   * unread document means; this never throws.
+   */
+  async readInvoice(files: { mimeType: string; data: Buffer }[]): Promise<InvoiceReading | null> {
+    if (!this.gemini.isConfigured()) return null;
+    const [primary, ...rest] = files.filter((f) => GEMINI_NATIVE_MIME_TYPES.has(f.mimeType));
+    if (!primary) return null;
+
+    try {
+      const responseSchema = buildResponseSchema(DocExtractionType.INVOICE);
+      const generated = await this.gemini.generate({
+        prompt: buildExtractionPrompt(DocExtractionType.INVOICE),
+        documents: [primary, ...rest].map((f) => ({
+          mimeType: f.mimeType as GeminiMimeType,
+          data: f.data,
+        })),
+        generationConfig: {
+          temperature: 0,
+          responseMimeType: 'application/json' as const,
+          ...(responseSchema ? { responseSchema } : {}),
+        },
+      });
+      const raw = this.parseJson(generated.text);
+      return {
+        raw,
+        result: normalizeInvoiceResult(raw),
+        model: generated.model,
+        promptTokens: generated.usage?.promptTokenCount ?? null,
+        completionTokens: generated.usage?.candidatesTokenCount ?? null,
+      };
+    } catch (err) {
+      const { code, message } = this.mapError(err);
+      this.logger.warn(`Invoice read failed (${code}): ${message}`);
+      return null;
+    }
+  }
+
+  /**
+   * Keep a reading made by {@link readInvoice} as the invoice's extraction, so
+   * review shows what the Intake Check read without paying for a second call.
+   */
+  async recordInvoiceExtraction(input: {
+    invoiceId: string;
+    companyId: string;
+    createdByUserId: string | null;
+    fileId: string;
+    reading: InvoiceReading;
+  }): Promise<void> {
+    await this.prisma.docExtraction.create({
+      data: {
+        type: DocExtractionType.INVOICE,
+        status: DocExtractionStatus.COMPLETED,
+        fileId: input.fileId,
+        createdByUserId: input.createdByUserId,
+        companyId: input.companyId,
+        invoiceId: input.invoiceId,
+        rawResult: input.reading.raw as Prisma.InputJsonValue,
+        editedResult: input.reading.result as unknown as Prisma.InputJsonValue,
+        model: input.reading.model,
+        promptTokens: input.reading.promptTokens,
+        completionTokens: input.reading.completionTokens,
+        completedAt: new Date(),
+      },
+    });
   }
 
   // ── Vendor document extraction (FOR-259) ──────────────────────────────────

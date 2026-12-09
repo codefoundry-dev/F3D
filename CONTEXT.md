@@ -59,6 +59,39 @@ follow ADR-0002's "lifetime of the document"; **PO links are capped at a fixed 3
 window (e.g. a change-request notification) re-issues a fresh token rather than shipping a dead link
 (blessed by the same amendment).
 
+### Vendor branches
+
+See [ADR-0022](docs/adr/0022-vendor-branch-is-a-per-contractor-relationship-fact.md).
+
+**Vendor Branch**: A trading location of one **Vendor**, with its own branch code, address, contacts
+and payment details. The branch is who a buyer orders from and who gets paid; the Vendor is the
+organisation it belongs to. A Vendor has zero or more branches and there are only two levels: no
+regions, no branch of a branch. A Vendor with no branches is addressed as before. Sales Reps may be
+assigned to a branch. **Vendor Category**, documents and activation stay on the Vendor, not the
+branch. A Vendor Branch **belongs to one contractor's relationship with the Vendor**, like **Vendor
+Category**: each company keeps its own branches, branch codes, contacts and payment details for a
+Vendor, and no other company sees or can change them. The same real branch may therefore be recorded
+once per contractor. _Avoid_: treating a branch as its own Vendor; "store", "outlet", "location" (a
+warehouse location on a quote is a different thing).
+
+### Price books
+
+**Price Book**: One company's prices from one **Vendor** (and **Vendor Branch**, where the vendor
+has them), imported from the supplier's price list. It is private to the importing company: two
+companies buying from the same branch each have their own Price Book and never see the other's. Each
+row prices one **Catalogue Item** and is found through the supplier's code on the **Supplier
+Listing**, never by an Internal ID in the file. _Avoid_: price list (that is the supplier's file,
+the input), catalogue price.
+
+- **A Price Book changes only by import, and an import only applies differences.** A row whose price
+  changed is updated, a new row is added, and a row missing from the file is kept: the file is read
+  as a set of changes, never as the complete list. A price a vendor proposes on a quote or a PO does
+  not change the Price Book.
+
+**Unmatched Price Row**: A row of an imported price list whose supplier code has no **Supplier
+Listing**. It is held with its import for someone to resolve. It is never dropped silently and never
+creates a **Catalogue Item** on its own.
+
 ### Vendor categorisation
 
 **Vendor Category**: What a Vendor supplies, expressed as one or more values of the `VendorCategory`
@@ -130,8 +163,11 @@ MR's lifecycle _is_ its approval axis (ADR-0006, FOR-347 amendment).
 submit time. Nomination is a **routing hint, not a grant** — it changes only who is _notified_;
 every Pool member retains authority to approve. The creator may therefore only ever **narrow, never
 widen**: nominating cannot reach anyone outside the Pool, and nominating nobody notifies the whole
-Pool (the default). _Avoid_: assign, delegate (delegate is the Out-of-Office re-route in ADR-0006),
-approver (unqualified — that is a Pool member).
+Pool (the default). The creator (or a company admin) may **change the nominee** at any time while
+the document awaits approval: the new nominee is notified, the previous one is told they need not
+act, and the change is recorded in the document's history. Changing the nominee is still only a
+change of who is asked. _Avoid_: assign, delegate (delegate is the Out-of-Office re-route in
+ADR-0006), approver (unqualified — that is a Pool member).
 
 **Approval Workflow**: A named, versioned definition of how one object type reaches approval — entry
 condition, ordered steps, reapproval triggers, owner. Published versions are **immutable**; a
@@ -164,9 +200,16 @@ after approval, so the prior approval no longer authorises the action. **Dispute
 PO is rejected back to the vendor, not approved by exception. _Avoid_: linked PO, matched PO
 (matching is the line-level comparison that happens _after_ the Related PO is known).
 
-**Unlinked Invoice**: An **Invoice** that has arrived (upload or email intake) but has no **Related
-PO** yet. A legitimate _transient_ state during intake and review; never a state an Invoice may be
-approved in. _Avoid_: dangling invoice, orphan invoice.
+**Unlinked Invoice**: An **Invoice** that has arrived by email intake but has no **Related PO** yet.
+A legitimate _transient_ state while someone resolves it; never a state an Invoice may be approved
+in. An uploaded invoice is never unlinked: see **Intake Check**. _Avoid_: dangling invoice, orphan
+invoice.
+
+**Intake Check**: The test a document must pass when it arrives as an invoice: it is an invoice, and
+it names a **Billable PO** of the receiving company. On upload, a document that is not an invoice is
+refused and nothing is kept. One whose PO number is missing, unknown or not billable is refused with
+the reason, and the uploader may pick a Billable PO by hand to continue. A matching PO number sets
+the **Related PO** without anyone choosing it.
 
 **Billable PO**: A **Purchase Order** an **Invoice** may name as its **Related PO**: one that has
 been sent to the vendor and is not dead. A PO the vendor never received (Draft, Pending approval,
@@ -187,6 +230,57 @@ restocking fee billed on a cancelled PO is rejected back to the vendor. _Avoid_:
   decision to add a link is worse than the gap. Reports that join Invoice to PO must therefore
   tolerate an approved Invoice with none. A Pending one from before the rule cannot be approved
   until a Related PO is set.
+
+### Catalogue
+
+See [ADR-0021](docs/adr/0021-one-catalogue-item-per-product-with-supplier-listings.md).
+
+**Master Catalogue**: The one platform-owned catalogue of materials, curated by the super admin and
+shared by every company. It is where collected supplier product data lands and where normalisation
+(matching, duplicate grouping, units of measure) happens. The Phase 3 "smart catalog" is this
+catalogue, electrical first. _Avoid_: public catalogue (older name for the same thing), global
+catalogue.
+
+**Catalogue Item**: One manufacturer's product in the **Master Catalogue**, identified by
+manufacturer plus manufacturer part number. The same product sold by several suppliers is still one
+Catalogue Item. A similar product from a different manufacturer is a different Catalogue Item (a
+possible substitute, never a duplicate).
+
+**Supplier Listing**: One supplier's own record of a **Catalogue Item**: the supplier's product
+code, the name they use and the unit they sell it in. A Catalogue Item has many Supplier Listings,
+at most one per supplier. Matching attaches a listing to its item; it never discards the supplier's
+data. A supplier price list is read through these listings. _Avoid_: duplicate, variant.
+
+**Base Unit**: The one unit a **Catalogue Item** is counted in (metre, each, litre), taken from a
+fixed list of units. Requests, comparisons and price-per-unit figures are in the Base Unit.
+
+**Pack Quantity**: How many Base Units one of a supplier's selling units holds, recorded on the
+**Supplier Listing** (one drum = 100 metres). It is what lets prices from different suppliers be
+compared. An order to a supplier is written in the supplier's selling unit; turning a needed
+quantity into whole selling units is shown to the buyer and confirmed by them, never rounded up
+silently. A listing with no known Pack Quantity cannot price a line in another unit.
+
+**Internal ID**: The short platform code of a **Catalogue Item**, written `FT-` plus a number. It is
+opaque: it carries no trade, category or supplier. It is never reused. When two items are merged,
+the surviving item keeps one ID and the retired ID still resolves to it. Documents already issued
+keep the ID they were issued with. _Avoid_: SKU (that is a supplier's code, see **Supplier
+Listing**), part number (the manufacturer's).
+
+**Suggested Alternative**: A **Catalogue Item** from a different manufacturer that the platform
+offers a buyer in place of the one they chose, because the matching found the two very similar.
+Nobody has checked the pair, and it is always shown as a similar item, never as interchangeable: the
+buyer decides, and may swap it in. Both items must share a **Base Unit** and both must be in the
+**Master Catalogue**. _Avoid_: substitute (that is the item a _vendor_ proposes on a quote),
+equivalent (claims more than is known).
+
+**Company Catalogue**: A single company's own private materials, visible to that company only. Phase
+3 does not normalise it.
+
+**Company Code**: The code of a **Company Catalogue** material, unique within its company. Typed by
+the user or generated when the material is created, so every material has one. It is written in a
+different series from the **Internal ID** and never starts with `FT-`: an `FT-` code always means a
+normalised **Catalogue Item**. A document line shows the Internal ID for a Catalogue Item and the
+Company Code for a private material, so the code is never empty.
 
 ## Relationships
 
