@@ -124,8 +124,8 @@ export function RfqEmailLogTab({ rfqId }: RfqEmailLogTabProps) {
                       failedRow && 'bg-destructive/5',
                     )}
                   >
-                    <td className="px-4 py-3 align-top text-foreground">{entry.toEmail}</td>
-                    <td className="px-4 py-3 align-top text-foreground">
+                    <td className="px-4 py-3 md:py-2 align-top text-foreground">{entry.toEmail}</td>
+                    <td className="px-4 py-3 md:py-2 align-top text-foreground">
                       <span className="block">{entry.subject}</span>
                       {failedRow && entry.bounceReason && (
                         <span className="mt-0.5 block text-xs text-destructive">
@@ -133,15 +133,15 @@ export function RfqEmailLogTab({ rfqId }: RfqEmailLogTabProps) {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 align-top">
+                    <td className="px-4 py-3 md:py-2 align-top">
                       <Badge className={statusBadgeClass(entry.status)}>
                         {formatStatus(entry.status)}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 align-top text-muted-foreground whitespace-nowrap">
+                    <td className="px-4 py-3 md:py-2 align-top text-muted-foreground whitespace-nowrap">
                       {formatDateTime(entry.sentAt ?? entry.createdAt)}
                     </td>
-                    <td className="px-4 py-3 align-top text-right text-muted-foreground">
+                    <td className="px-4 py-3 md:py-2 align-top text-right text-muted-foreground">
                       {entry.openCount}
                     </td>
                   </tr>

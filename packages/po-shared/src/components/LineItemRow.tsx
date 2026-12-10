@@ -177,7 +177,7 @@ export function LineItemRow({
         <tr>
           <td
             colSpan={isDrawdownMode ? 11 : 12}
-            className={`px-3 py-3 ${isLast ? '' : 'border-b'} border-border`}
+            className={`px-3 py-3 md:py-2 ${isLast ? '' : 'border-b'} border-border`}
           >
             <div className="flex flex-col gap-2">
               <span className="text-sm text-foreground">

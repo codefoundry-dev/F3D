@@ -53,23 +53,23 @@ export function MrLineItemsTable({ lineItems }: MrLineItemsTableProps) {
         <tbody>
           {lineItems.map((li) => (
             <tr key={li.id} className="border-b border-border last:border-b-0 text-foreground">
-              <td className="px-3 py-3">
+              <td className="px-3 py-3 md:py-2">
                 <span className="flex items-center gap-2">
                   <MaterialImageThumb url={li.imageUrl} name={li.materialName ?? ''} />
                   {li.materialName ?? DASH}
                 </span>
               </td>
-              <td className="max-w-[220px] truncate px-3 py-3 text-muted-foreground">
+              <td className="max-w-[220px] truncate px-3 py-3 md:py-2 text-muted-foreground">
                 {li.description ?? DASH}
               </td>
-              <td className="px-3 py-3">{li.quantity}</td>
-              <td className="px-3 py-3">{li.unit}</td>
-              <td className="whitespace-nowrap px-3 py-3">
+              <td className="px-3 py-3 md:py-2">{li.quantity}</td>
+              <td className="px-3 py-3 md:py-2">{li.unit}</td>
+              <td className="whitespace-nowrap px-3 py-3 md:py-2">
                 {li.expectedDeliveryDate ? formatDate(li.expectedDeliveryDate) : DASH}
               </td>
-              <td className="whitespace-nowrap px-3 py-3">{li.deliveryTime ?? DASH}</td>
-              <td className="px-3 py-3">{li.deliveryLocation ?? DASH}</td>
-              <td className="max-w-[220px] truncate px-3 py-3 text-muted-foreground">
+              <td className="whitespace-nowrap px-3 py-3 md:py-2">{li.deliveryTime ?? DASH}</td>
+              <td className="px-3 py-3 md:py-2">{li.deliveryLocation ?? DASH}</td>
+              <td className="max-w-[220px] truncate px-3 py-3 md:py-2 text-muted-foreground">
                 {li.notes ?? DASH}
               </td>
             </tr>

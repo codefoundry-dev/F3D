@@ -110,7 +110,7 @@ export default function ProjectListPage() {
 
   const th =
     'px-4 py-3 text-left text-xs font-bold leading-4 tracking-[0.6px] whitespace-nowrap text-[hsl(var(--table-header-foreground))]';
-  const td = 'px-4 py-3 text-sm text-foreground';
+  const td = 'px-4 py-3 md:py-2 text-sm text-foreground';
 
   // Status / type dropdowns: inline on desktop, the Filters sheet on phones.
   const listFilters = (

@@ -92,6 +92,29 @@ describe('ScrollTable frozen header (FOR-359)', () => {
     expect(thead.style.transform).toBe('translateY(460px)');
   });
 
+  it('stops the header under a top bar whose height is given in rem (FOR-428)', () => {
+    // The app top bar is 4rem; on laptops the root font-size is 14px, so 56px.
+    // jsdom resolves neither inherited custom properties nor rem, so stub both.
+    const real = window.getComputedStyle.bind(window);
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+      const style = real(el, pseudo);
+      if (el === document.documentElement) {
+        return { ...style, fontSize: '14px' } as CSSStyleDeclaration;
+      }
+      return {
+        ...style,
+        overflowY: 'visible',
+        getPropertyValue: (name: string) =>
+          name === '--sticky-top' ? ' 4rem' : style.getPropertyValue(name),
+      } as CSSStyleDeclaration;
+    });
+    const { thead } = renderTable();
+    scrollTo(-50);
+    // 56px top bar − (−50px table top) = 106px.
+    expect(thead.style.transform).toBe('translateY(106px)');
+    spy.mockRestore();
+  });
+
   it('returns the header when scrolled back up', () => {
     const { thead, container } = renderTable();
     scrollTo(-50);

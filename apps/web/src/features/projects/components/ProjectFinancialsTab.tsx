@@ -113,7 +113,7 @@ export default function ProjectFinancialsTab({
             <tbody>
               {invoices.map((invoice) => (
                 <tr key={invoice.id} className="border-t border-border hover:bg-muted/30">
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 md:py-2">
                     <Link
                       to={ROUTES.invoiceDetail.replace(':id', invoice.id)}
                       className="font-medium text-primary hover:underline whitespace-nowrap"
@@ -121,11 +121,11 @@ export default function ProjectFinancialsTab({
                       {invoice.invoiceNumber ?? '-'}
                     </Link>
                   </td>
-                  <td className="px-4 py-3 text-foreground">{invoice.vendorName ?? '-'}</td>
-                  <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                  <td className="px-4 py-3 md:py-2 text-foreground">{invoice.vendorName ?? '-'}</td>
+                  <td className="px-4 py-3 md:py-2 text-muted-foreground whitespace-nowrap">
                     {invoice.relatedPo ?? '-'}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 md:py-2">
                     <StatusBadge
                       colorMap={INVOICE_STATUS_COLORS}
                       status={invoice.status}
@@ -134,10 +134,10 @@ export default function ProjectFinancialsTab({
                       })}
                     />
                   </td>
-                  <td className="px-4 py-3 text-foreground whitespace-nowrap">
+                  <td className="px-4 py-3 md:py-2 text-foreground whitespace-nowrap">
                     {formatMoney(invoice.totalAmount, currency)}
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                  <td className="px-4 py-3 md:py-2 text-muted-foreground whitespace-nowrap">
                     {formatShortDate(invoice.dueDate)}
                   </td>
                 </tr>

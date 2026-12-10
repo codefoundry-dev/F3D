@@ -148,7 +148,7 @@ export function Sidebar({
       <aside
         className={cn(
           'hidden md:flex flex-col bg-white border-r border-[#E8EAED] h-full transition-[width] duration-200 ease-in-out p-2',
-          isCollapsed ? 'w-[56px]' : 'w-[224px]',
+          isCollapsed ? 'w-[56px]' : 'w-56',
         )}
       >
         {/* Header: logo lockup + (expanded) collapse toggle */}

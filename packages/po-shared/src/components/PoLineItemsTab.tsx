@@ -200,7 +200,7 @@ export function PoLineItemsTab({
           {/* Footer totals */}
           <tfoot>
             <tr className="border-t border-border bg-[color:color-mix(in_srgb,hsl(var(--muted))_50%,hsl(var(--card)))]">
-              <td colSpan={columnCount} className="px-6 py-3">
+              <td colSpan={columnCount} className="px-6 py-3 md:py-2">
                 <div className="flex items-center gap-8 text-sm">
                   <span className="text-muted-foreground">
                     {t('lineItemsTab.totalItems')}:{' '}

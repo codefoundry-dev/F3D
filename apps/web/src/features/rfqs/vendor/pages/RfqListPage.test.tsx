@@ -178,6 +178,12 @@ vi.mock('@forethread/ui-components', () => ({
       {children}
     </div>
   ),
+  QuickFilterBar: ({ label, children }: { label?: string; children: React.ReactNode }) => (
+    <div>
+      <span>{label}</span>
+      {children}
+    </div>
+  ),
   getStatusColor: () => '',
   GroupByButton: ({ label }: { label: string }) => <button type="button">{label}</button>,
   MessageBadgeIcon: ({ onClick }: { onClick?: () => void }) => (

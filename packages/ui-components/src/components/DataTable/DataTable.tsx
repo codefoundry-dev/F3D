@@ -77,7 +77,7 @@ function SkeletonRow({ colCount }: { colCount: number }) {
   return (
     <tr className="border-b border-gray-100">
       {Array.from({ length: colCount }, (_, i) => (
-        <td key={i} className="px-3 py-3">
+        <td key={i} className="px-3 py-3 md:py-2">
           <div className="h-4 animate-pulse rounded bg-gray-100" />
         </td>
       ))}
@@ -231,7 +231,7 @@ export function DataTable<T>({
                   return (
                     <tr key={rowId} className={cn(TABLE_ROW, isSelected && TABLE_ROW_SELECTED)}>
                       {selectable && (
-                        <td className="w-12 px-3 py-3">
+                        <td className="w-12 px-3 py-3 md:py-2">
                           <Checkbox
                             checked={isSelected === true}
                             onChange={() => handleSelectRow(rowId)}

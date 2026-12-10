@@ -967,7 +967,7 @@ export function QuoteComparisonTable({
           key={`${row.rfqLineItemId}-${vendor.quoteResponseId}`}
           colSpan={subColumns.length}
           className={cn(
-            'border-b border-l border-foreground/10 px-3 py-3 text-center text-sm text-foreground/70',
+            'border-b border-l border-foreground/10 px-3 py-3 md:py-2 text-center text-sm text-foreground/70',
             NOT_QUOTED_BG,
           )}
         >
@@ -985,7 +985,7 @@ export function QuoteComparisonTable({
         <td
           key={`${row.rfqLineItemId}-${vendor.quoteResponseId}`}
           colSpan={subColumns.length}
-          className="border-b border-l border-foreground/10 px-3 py-3"
+          className="border-b border-l border-foreground/10 px-3 py-3 md:py-2"
         />
       );
     }
@@ -1102,7 +1102,7 @@ export function QuoteComparisonTable({
       <tr key={key} className={SUBTOTAL_BG}>
         <td
           className={cn(
-            'sticky left-0 z-10 px-3 py-3 text-sm font-semibold text-foreground border-b border-foreground/10',
+            'sticky left-0 z-10 px-3 py-3 md:py-2 text-sm font-semibold text-foreground border-b border-foreground/10',
             SUBTOTAL_BG,
           )}
         >
@@ -1330,7 +1330,7 @@ export function QuoteComparisonTable({
                   !collapsed &&
                     group.rows.map((row) => (
                       <tr key={row.rfqLineItemId}>
-                        <td className="sticky left-0 z-10 bg-card border-b border-foreground/10 px-3 py-3 text-sm text-foreground min-w-[140px] max-w-[180px]">
+                        <td className="sticky left-0 z-10 bg-card border-b border-foreground/10 px-3 py-3 md:py-2 text-sm text-foreground min-w-[140px] max-w-[180px]">
                           <span className="flex min-w-0 items-center gap-2">
                             <MaterialImageThumb url={row.imageUrl} name={row.materialName ?? ''} />
                             <span
@@ -1362,7 +1362,7 @@ export function QuoteComparisonTable({
               <tr>
                 <td
                   className={cn(
-                    'sticky left-0 z-10 px-3 py-3 text-left align-top font-bold text-[#2A2A2A]',
+                    'sticky left-0 z-10 px-3 py-3 md:py-2 text-left align-top font-bold text-[#2A2A2A]',
                     TABLE_HEAD_BG,
                   )}
                 >
@@ -1376,7 +1376,7 @@ export function QuoteComparisonTable({
                       key={vendor.quoteResponseId}
                       colSpan={subColumns.length}
                       className={cn(
-                        'border-l border-foreground/10 px-3 py-3 align-top',
+                        'border-l border-foreground/10 px-3 py-3 md:py-2 align-top',
                         isLowestTotal ? 'bg-[#D7EFDF]' : TABLE_HEAD_BG,
                       )}
                     >

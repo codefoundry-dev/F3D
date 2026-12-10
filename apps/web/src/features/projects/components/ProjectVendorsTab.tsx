@@ -198,7 +198,7 @@ export default function ProjectVendorsTab({
             <tbody>
               {rows.map((vendor) => (
                 <tr key={vendor.name} className="border-t border-border hover:bg-muted/30">
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 md:py-2">
                     {vendor.companyId ? (
                       <Link
                         to={ROUTES.vendorDetail.replace(':id', vendor.companyId)}
@@ -215,7 +215,7 @@ export default function ProjectVendorsTab({
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 md:py-2">
                     {vendor.status ? (
                       <StatusBadge
                         colorMap={VENDOR_STATUS_COLORS}
@@ -228,17 +228,17 @@ export default function ProjectVendorsTab({
                       <span className="text-muted-foreground">-</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">{vendor.poCount}</td>
-                  <td className="px-4 py-3 text-foreground whitespace-nowrap">
+                  <td className="px-4 py-3 md:py-2 text-muted-foreground">{vendor.poCount}</td>
+                  <td className="px-4 py-3 md:py-2 text-foreground whitespace-nowrap">
                     {formatMoney(vendor.poTotal, currency)}
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">{vendor.bulkCount}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{vendor.invoiceCount}</td>
-                  <td className="px-4 py-3 text-foreground whitespace-nowrap">
+                  <td className="px-4 py-3 md:py-2 text-muted-foreground">{vendor.bulkCount}</td>
+                  <td className="px-4 py-3 md:py-2 text-muted-foreground">{vendor.invoiceCount}</td>
+                  <td className="px-4 py-3 md:py-2 text-foreground whitespace-nowrap">
                     {formatMoney(vendor.invoiceTotal, currency)}
                   </td>
                   {canManageVendors && (
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 md:py-2 text-right">
                       {vendor.oneOff && vendor.companyId && (
                         <Button
                           size="sm"

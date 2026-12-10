@@ -423,7 +423,7 @@ export default function CreateDeliveryReportPage() {
                       </tr>
                       {isDamaged && row.damageOpen && (
                         <tr className="border-b border-border">
-                          <td colSpan={7} className="px-3 py-4">
+                          <td colSpan={7} className="px-3 py-4 md:py-2">
                             {renderDamageForm(row)}
                           </td>
                         </tr>

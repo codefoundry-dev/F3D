@@ -263,7 +263,7 @@ export function CreateBulkOrderPage({ isVendorView = false }: CreateBulkOrderPag
               <tfoot>
                 <tr className="border-t border-border bg-[color:color-mix(in_srgb,hsl(var(--muted))_50%,hsl(var(--card)))]">
                   <td colSpan={4} />
-                  <td className="px-3 py-4 align-top" colSpan={2}>
+                  <td className="px-3 py-4 md:py-2 align-top" colSpan={2}>
                     <p className="text-sm text-muted-foreground">
                       {t('create.summary.shipmentHandling')}
                     </p>
@@ -271,13 +271,13 @@ export function CreateBulkOrderPage({ isVendorView = false }: CreateBulkOrderPag
                       {formatCurrency(SHIPMENT_AND_HANDLING)}
                     </p>
                   </td>
-                  <td className="px-3 py-4 align-top">
+                  <td className="px-3 py-4 md:py-2 align-top">
                     <p className="text-sm text-muted-foreground">{t('create.summary.discount')}</p>
                     <p className="text-sm font-medium text-foreground">
                       {summary.discountPercent}%
                     </p>
                   </td>
-                  <td className="px-3 py-4 align-top">
+                  <td className="px-3 py-4 md:py-2 align-top">
                     <p className="text-sm text-muted-foreground">
                       {t('create.summary.totalWithTaxes')}
                     </p>

@@ -355,18 +355,18 @@ function GuestChangeForm({ po, token }: { po: PoDetail; token: string }) {
                 <tbody>
                   {rows.map((row) => (
                     <tr key={row.id} className="border-b border-border last:border-0 align-top">
-                      <td className="py-3 pr-3 text-foreground">
+                      <td className="py-3 md:py-2 pr-3 text-foreground">
                         <span className="flex items-center gap-2">
                           <MaterialImageThumb url={row.imageUrl} name={row.name} />
                           {row.name}
                         </span>
                       </td>
-                      <td className="py-3 px-3">{field('unitPrice', row)}</td>
-                      <td className="py-3 px-3">{field('qty', row)}</td>
-                      <td className="py-3 px-3">{field('delivery', row)}</td>
-                      <td className="py-3 px-3">{field('deliveryTime', row)}</td>
-                      <td className="py-3 pl-3">{field('notes', row)}</td>
-                      <td className="py-3 pl-3">
+                      <td className="py-3 md:py-2 px-3">{field('unitPrice', row)}</td>
+                      <td className="py-3 md:py-2 px-3">{field('qty', row)}</td>
+                      <td className="py-3 md:py-2 px-3">{field('delivery', row)}</td>
+                      <td className="py-3 md:py-2 px-3">{field('deliveryTime', row)}</td>
+                      <td className="py-3 md:py-2 pl-3">{field('notes', row)}</td>
+                      <td className="py-3 md:py-2 pl-3">
                         {/* At least one line must remain — removing them all is a
                             cancellation, which has its own flow. */}
                         {fields.length > 1 && (

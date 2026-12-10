@@ -32,7 +32,12 @@ export function useStickyTableHeader(ref: RefObject<HTMLElement | null>): void {
     for (let el = box.parentElement; el && el !== document.body; el = el.parentElement) {
       if (getComputedStyle(el).overflowY !== 'visible') clippers.push(el);
     }
-    const baseTop = parseFloat(getComputedStyle(box).getPropertyValue(STICKY_TOP_VAR)) || 0;
+    // A custom property is not resolved to px, so convert a rem value by hand.
+    const rawTop = getComputedStyle(box).getPropertyValue(STICKY_TOP_VAR).trim();
+    const remPx = rawTop.endsWith('rem')
+      ? parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      : 1;
+    const baseTop = (parseFloat(rawTop) || 0) * remPx;
 
     let frame = 0;
 

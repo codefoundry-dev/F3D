@@ -101,20 +101,26 @@ export function BulkOrderTable({
               className="border-b border-border last:border-b-0 hover:bg-accent/50 transition-colors cursor-pointer"
               onClick={() => onRowClick(bo.id)}
             >
-              <td className="py-3 px-3 text-foreground">{bo.bulkOrderNumber ?? bo.id}</td>
-              <td className="py-3 px-3 text-foreground truncate max-w-[180px]">{bo.projectName}</td>
-              <td className="py-3 px-3 text-foreground">{bo.projectCode}</td>
-              <td className="py-3 px-3 text-foreground truncate max-w-[150px]">{bo.vendorName}</td>
-              <td className="py-3 px-3">
+              <td className="py-3 md:py-2 px-3 text-foreground">{bo.bulkOrderNumber ?? bo.id}</td>
+              <td className="py-3 md:py-2 px-3 text-foreground truncate max-w-[180px]">
+                {bo.projectName}
+              </td>
+              <td className="py-3 md:py-2 px-3 text-foreground">{bo.projectCode}</td>
+              <td className="py-3 md:py-2 px-3 text-foreground truncate max-w-[150px]">
+                {bo.vendorName}
+              </td>
+              <td className="py-3 md:py-2 px-3">
                 <Badge className={getStatusColor(BULK_ORDER_STATUS_COLORS, bo.status)}>
                   {formatStatus(bo.status)}
                 </Badge>
               </td>
-              <td className="py-3 px-3 text-foreground">{bo.lineItems}</td>
-              <td className="py-3 px-3 text-foreground">{bo.consumptionPercent ?? 0}%</td>
-              <td className="py-3 px-3 text-foreground">{formatCurrency(bo.totalAmount)}</td>
-              <td className="py-3 px-3 text-foreground">{formatDate(bo.validUntil)}</td>
-              <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
+              <td className="py-3 md:py-2 px-3 text-foreground">{bo.lineItems}</td>
+              <td className="py-3 md:py-2 px-3 text-foreground">{bo.consumptionPercent ?? 0}%</td>
+              <td className="py-3 md:py-2 px-3 text-foreground">
+                {formatCurrency(bo.totalAmount)}
+              </td>
+              <td className="py-3 md:py-2 px-3 text-foreground">{formatDate(bo.validUntil)}</td>
+              <td className="py-3 md:py-2 px-3" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"

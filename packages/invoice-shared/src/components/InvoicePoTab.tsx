@@ -198,23 +198,23 @@ function DeliveryReportRow({ report }: { report: InvoicePoDeliveryReport }) {
 
   return (
     <tr className="border-b border-border last:border-b-0">
-      <td className="px-4 py-3">
+      <td className="px-4 py-3 md:py-2">
         <Link to={deliveryRoute(report.id)} className="font-medium text-primary hover:underline">
           {report.reportNumber}
         </Link>
       </td>
-      <td className="px-4 py-3 text-muted-foreground">
+      <td className="px-4 py-3 md:py-2 text-muted-foreground">
         {report.deliveryDate ? formatDate(report.deliveryDate) : '—'}
       </td>
-      <td className="px-4 py-3 text-muted-foreground">{report.locationName ?? '—'}</td>
-      <td className="px-4 py-3 text-right text-muted-foreground">
+      <td className="px-4 py-3 md:py-2 text-muted-foreground">{report.locationName ?? '—'}</td>
+      <td className="px-4 py-3 md:py-2 text-right text-muted-foreground">
         {t('poTab.receivedUnits', {
           defaultValue: '{{quantity}} units ({{lines}} line(s))',
           quantity: report.quantityReceived,
           lines: report.lineCount,
         })}
       </td>
-      <td className="px-4 py-3">
+      <td className="px-4 py-3 md:py-2">
         <Badge className={getStatusColor(DELIVERY_STATUS_COLORS, report.status)}>
           {t(`poTab.reportStatus.${report.status}` as never, {
             defaultValue: { SUBMITTED: 'Submitted', APPROVED: 'Approved', REJECTED: 'Rejected' }[
@@ -223,7 +223,7 @@ function DeliveryReportRow({ report }: { report: InvoicePoDeliveryReport }) {
           })}
         </Badge>
       </td>
-      <td className="px-4 py-3 text-muted-foreground">{report.submitterName}</td>
+      <td className="px-4 py-3 md:py-2 text-muted-foreground">{report.submitterName}</td>
     </tr>
   );
 }

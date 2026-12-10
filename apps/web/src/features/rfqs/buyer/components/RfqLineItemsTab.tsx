@@ -172,7 +172,7 @@ function LineItemsPageLayout({ rfqId, lineItems }: { rfqId: string; lineItems: R
           </tbody>
           <tfoot>
             <tr className="border-t border-border bg-[color:color-mix(in_srgb,hsl(var(--muted))_50%,hsl(var(--card)))]">
-              <td colSpan={11} className="px-6 py-3">
+              <td colSpan={11} className="px-6 py-3 md:py-2">
                 <span className="text-sm text-muted-foreground">
                   {t('lineItemsTab.totalItems')}:{' '}
                   <span className="text-foreground">{lineItems.length}</span>

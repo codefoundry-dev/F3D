@@ -23,6 +23,7 @@ import {
   DotActionsMenu,
   ExportDropdownButton,
   FilterChip,
+  QuickFilterBar,
   FilterPanel,
   FloatingActionButton,
   getStatusColor,
@@ -223,7 +224,7 @@ export default function RfqListPage() {
         <td
           key={key}
           className={cn(
-            'py-3 px-3 text-foreground',
+            'py-3 md:py-2 px-3 text-foreground',
             TRUNCATE_COLUMNS.includes(key) ? 'truncate max-w-[180px]' : 'whitespace-nowrap',
           )}
           style={
@@ -238,7 +239,7 @@ export default function RfqListPage() {
           {renderCell(rfq, field, key)}
         </td>
       ))}
-      <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
+      <td className="py-3 md:py-2 px-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-1">
           <MessageBadgeIcon
             hasNotification
@@ -471,21 +472,16 @@ export default function RfqListPage() {
 
             <div className="px-8 pt-2 pb-4">
               <div className="flex items-center justify-between gap-4 max-[899px]:flex-col max-[899px]:items-start max-[899px]:gap-3 py-1">
-                <div className="flex items-center gap-3 min-w-0 flex-wrap">
-                  <span className="text-sm text-foreground whitespace-nowrap">
-                    {t('list.quickFiltersLabel')}
-                  </span>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {PO_CA_QUICK_FILTERS.map((key) => (
-                      <FilterChip
-                        key={key}
-                        label={t(`quickFilters.${key}`)}
-                        active={s.quickFilter === key}
-                        onClick={() => s.setQuickFilter(s.quickFilter === key ? '' : key)}
-                      />
-                    ))}
-                  </div>
-                </div>
+                <QuickFilterBar label={t('list.quickFiltersLabel')}>
+                  {PO_CA_QUICK_FILTERS.map((key) => (
+                    <FilterChip
+                      key={key}
+                      label={t(`quickFilters.${key}`)}
+                      active={s.quickFilter === key}
+                      onClick={() => s.setQuickFilter(s.quickFilter === key ? '' : key)}
+                    />
+                  ))}
+                </QuickFilterBar>
 
                 <div className="flex items-center gap-2 shrink-0">
                   <GroupByButton
@@ -747,7 +743,7 @@ function GroupSection({
         className="border-b border-border last:border-b-0 bg-muted/50 cursor-pointer hover:bg-muted transition-colors select-none"
         onClick={() => onToggle(groupKey)}
       >
-        <td colSpan={colSpan} className="py-3 px-3">
+        <td colSpan={colSpan} className="py-3 md:py-2 px-3">
           <div className="flex items-center gap-2 text-sm font-medium text-foreground">
             <ChevronDownIcon
               className={cn('w-4 h-4 transition-transform', !isExpanded && '-rotate-90')}

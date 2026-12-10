@@ -199,20 +199,22 @@ function MrRow({ mr, onView }: { mr: MrListItem; onView: () => void }) {
       className="cursor-pointer border-b border-border transition-colors last:border-b-0 hover:bg-accent/50"
       onClick={onView}
     >
-      <td className="px-3 py-3 font-medium text-foreground">{mr.mrNumber}</td>
-      <td className="max-w-[220px] truncate px-3 py-3 text-foreground">{mr.project.name}</td>
-      <td className="px-3 py-3 text-foreground">{mr.requestedBy.name}</td>
-      <td className="px-3 py-3">
+      <td className="px-3 py-3 md:py-2 font-medium text-foreground">{mr.mrNumber}</td>
+      <td className="max-w-[220px] truncate px-3 py-3 md:py-2 text-foreground">
+        {mr.project.name}
+      </td>
+      <td className="px-3 py-3 md:py-2 text-foreground">{mr.requestedBy.name}</td>
+      <td className="px-3 py-3 md:py-2">
         <MrPriorityBadge priority={mr.priority} />
       </td>
-      <td className="px-3 py-3">
+      <td className="px-3 py-3 md:py-2">
         <MrStatusBadge status={mr.status} />
       </td>
-      <td className="whitespace-nowrap px-3 py-3 text-foreground">
+      <td className="whitespace-nowrap px-3 py-3 md:py-2 text-foreground">
         {mr.neededByDate ? formatDate(mr.neededByDate) : t('officer.noDate')}
       </td>
-      <td className="px-3 py-3 text-foreground">{mr.lineItemCount}</td>
-      <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
+      <td className="px-3 py-3 md:py-2 text-foreground">{mr.lineItemCount}</td>
+      <td className="px-3 py-3 md:py-2" onClick={(e) => e.stopPropagation()}>
         <button
           type="button"
           className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"

@@ -241,7 +241,7 @@ function LineRow({ line }: { line: DeliveryReportLineResponse }) {
 
       {line.notes && (
         <tr className="border-b border-border">
-          <td colSpan={7} className="px-3 py-3">
+          <td colSpan={7} className="px-3 py-3 md:py-2">
             <p className="text-xs font-semibold text-foreground">{t('detail.notes')}</p>
             <p className="mt-1 text-sm text-muted-foreground">{line.notes}</p>
           </td>
@@ -250,7 +250,7 @@ function LineRow({ line }: { line: DeliveryReportLineResponse }) {
 
       {isDamaged && (
         <tr className="border-b border-border">
-          <td colSpan={7} className="px-3 py-4">
+          <td colSpan={7} className="px-3 py-4 md:py-2">
             <p className="mb-3 text-sm font-semibold text-foreground">{t('damage.title')}</p>
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div className="grid grid-cols-3 gap-x-10 gap-y-2">

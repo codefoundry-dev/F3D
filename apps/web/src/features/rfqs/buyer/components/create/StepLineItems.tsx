@@ -1060,7 +1060,7 @@ function LineItemRow({
       {/* Expandable notes row (design: "RFQ manually-add note") */}
       {notesOpen && (
         <tr className="border-t border-border bg-[color:color-mix(in_srgb,hsl(var(--muted))_20%,hsl(var(--card)))]">
-          <td colSpan={colCount} className="py-3 px-4">
+          <td colSpan={colCount} className="py-3 md:py-2 px-4">
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-foreground">
                 {notesLabel}{' '}

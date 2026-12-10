@@ -95,7 +95,7 @@ function HistoricalBomTable({
   }
 
   const th = 'px-3 py-3 text-left text-xs font-bold leading-4 tracking-[0.6px] whitespace-nowrap';
-  const td = 'px-3 py-3 text-sm text-foreground';
+  const td = 'px-3 py-3 md:py-2 text-sm text-foreground';
 
   return (
     <div>
