@@ -88,7 +88,7 @@ export function PoLineItemsTab({
           <thead>
             <tr className="bg-[hsl(var(--table-header))] text-[hsl(var(--table-header-foreground))]">
               <th className={TH}>{t('lineItemsTab.materialName')}</th>
-              {isPageLayout && <th className={TH}>{t('lineItemsTab.internalId')}</th>}
+              {isPageLayout && <th className={TH}>{t('lineItemsTab.itemCode')}</th>}
               {isPageLayout && <th className={TH}>{t('lineItemsTab.materialCode')}</th>}
               {isPageLayout && <th className={TH}>{t('lineItemsTab.costCode')}</th>}
               {isPageLayout && <th className={TH}>{t('lineItemsTab.upc')}</th>}
@@ -129,7 +129,7 @@ export function PoLineItemsTab({
                       className={`px-3 py-2.5 text-foreground whitespace-nowrap ${cellBorder}`}
                       data-testid={`po-line-internal-id-${item.id}`}
                     >
-                      {item.internalId ?? '-'}
+                      {item.internalId ?? item.companyCode ?? '-'}
                     </td>
                   )}
                   {isPageLayout && (

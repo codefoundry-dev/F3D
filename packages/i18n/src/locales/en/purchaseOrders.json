@@ -333,7 +333,7 @@
     "title": "Line Items",
     "lineNumber": "#",
     "materialName": "Material Name",
-    "internalId": "Internal ID",
+    "itemCode": "Item Code",
     "materialCode": "Material Code",
     "costCode": "Cost Code",
     "upc": "UPC",

@@ -179,6 +179,8 @@
   "materials": {
     "notFound": "Material not found",
     "duplicateName": "A material with this name already exists",
+    "companyCodeTaken": "Another material in your company already uses this code",
+    "companyCodeReserved": "A code cannot start with FT-. That prefix is kept for Master Catalogue items.",
     "referenced": "Material is referenced by {{count}} document(s); archive it instead.",
     "invalidStatusTransition": "Cannot perform this action while the material is {{status}}",
     "publicReadOnly": "The global catalogue is read-only. You can only archive or delete your own company's materials.",

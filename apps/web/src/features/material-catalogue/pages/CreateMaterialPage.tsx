@@ -196,7 +196,14 @@ export default function CreateMaterialPage() {
           className="mt-6 space-y-6"
           noValidate
         >
-          {step === 1 && <CoreIdentificationFields categories={assignableCategories(categories)} />}
+          {step === 1 && (
+            <CoreIdentificationFields
+              categories={assignableCategories(categories)}
+              // Only the catalogue's Super-Admin adds to the Master Catalogue;
+              // everyone else creates a private material with a Company Code.
+              companyCode={!has('material.approve')}
+            />
+          )}
           {step === 2 && <AdditionalPropertiesFields categories={categories} />}
           {step === 3 && (
             <MaterialReviewSummary

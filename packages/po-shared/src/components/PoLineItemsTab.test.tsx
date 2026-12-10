@@ -116,8 +116,20 @@ describe('PoLineItemsTab — Internal ID (FOR-408)', () => {
       />,
     );
 
-    expect(screen.getByText('lineItemsTab.internalId')).toBeInTheDocument();
+    expect(screen.getByText('lineItemsTab.itemCode')).toBeInTheDocument();
     expect(screen.getByTestId('po-line-internal-id-li-1')).toHaveTextContent('FT-000123');
     expect(screen.getByTestId('po-line-internal-id-li-2')).toHaveTextContent('-');
+  });
+
+  it("shows the Company Code of a line for a company's private material (FOR-409)", () => {
+    render(
+      <PoLineItemsTab
+        layout="page"
+        readOnly
+        lineItems={[makeLine({ internalId: null, companyCode: 'MAT-000007' })]}
+      />,
+    );
+
+    expect(screen.getByTestId('po-line-internal-id-li-1')).toHaveTextContent('MAT-000007');
   });
 });

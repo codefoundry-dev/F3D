@@ -2228,6 +2228,43 @@ describe('PurchaseOrdersService', () => {
 
       expect(result.lineItems.map((li) => li.internalId)).toEqual(['FT-000123', null]);
     });
+
+    it("shows the Company Code of a company's private material on a line (FOR-409)", async () => {
+      const base = nullMaterialPo;
+      mockPrisma.purchaseOrder.findUnique.mockResolvedValue({
+        ...base,
+        lineItems: [
+          {
+            ...base.lineItems[0],
+            id: 'li-private',
+            material: {
+              name: 'Site bracket',
+              imageUrl: null,
+              internalId: null,
+              sku: 'MAT-000007',
+              companyId: 'comp-1',
+            },
+          },
+          {
+            // A Master Catalogue item's code is a supplier's, not a Company Code.
+            ...base.lineItems[0],
+            id: 'li-catalogue',
+            material: {
+              name: 'Bracket',
+              imageUrl: null,
+              internalId: 'FT-000123',
+              sku: 'SUP-1',
+              companyId: null,
+            },
+          },
+          { ...base.lineItems[0], id: 'li-free-text', material: null },
+        ],
+      });
+
+      const result = await service.getPurchaseOrder('po-nullmat', companyAdmin);
+
+      expect(result.lineItems.map((li) => li.companyCode)).toEqual(['MAT-000007', null, null]);
+    });
   });
 
   describe('createPurchaseOrder – optional fields and line item branches', () => {

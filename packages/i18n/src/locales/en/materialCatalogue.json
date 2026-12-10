@@ -175,6 +175,7 @@
     "fields": {
       "internalId": "Internal ID",
       "materialCode": "Material code",
+      "companyCode": "Company code",
       "materialName": "Material Name",
       "status": "Status",
       "categories": "Categories",
@@ -246,6 +247,8 @@
       "upcPlaceholder": "e.g., 12345678",
       "sku": "SKU",
       "skuPlaceholder": "e.g., CEM-001",
+      "companyCode": "Company code",
+      "companyCodePlaceholder": "Leave empty to generate one",
       "gradeClass": "Grade / class",
       "standardNorm": "Standard / norm",
       "colourFinish": "Colour / finish",

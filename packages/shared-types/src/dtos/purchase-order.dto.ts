@@ -570,6 +570,10 @@ export class PoLineItemResponseDto {
   @ApiPropertyOptional()
   internalId?: string | null;
 
+  /** Company Code of a company's private material; null for a Master Catalogue item or a free-text line. */
+  @ApiPropertyOptional()
+  companyCode?: string | null;
+
   @ApiPropertyOptional()
   description!: string | null;
 

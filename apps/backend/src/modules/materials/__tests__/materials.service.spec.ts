@@ -621,7 +621,7 @@ describe('MaterialsService', () => {
       expect(result.internalId).toBe('FT-000124');
       expect(mockPrisma.material.findUniqueOrThrow).toHaveBeenCalledWith({
         where: { id: 'm-new' },
-        select: { internalId: true },
+        select: { internalId: true, sku: true },
       });
 
       const createData = mockPrisma.material.create.mock.calls[0][0].data;
@@ -655,6 +655,99 @@ describe('MaterialsService', () => {
       expect(createData.status).toBe(MaterialStatus.PRIVATE);
       // A non-SuperAdmin create is a company-private row scoped to their company.
       expect(createData.companyId).toBe(companyAdmin.companyId);
+    });
+
+    // ── Company Code (FOR-409) ──────────────────────────────────────────────
+    describe('Company Code (FOR-409)', () => {
+      const privateRow = (sku: string | null) => ({
+        id: 'm-new',
+        name: 'New Material',
+        category: { id: 'cat-1', name: 'Steel' },
+        uom: 'kg',
+        upc: null,
+        manufacturer: null,
+        description: null,
+        sku,
+        status: MaterialStatus.PRIVATE,
+        companyId: companyAdmin.companyId,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      beforeEach(() => {
+        mockPrisma.materialCategory.findUnique.mockResolvedValue({ id: 'cat-1' });
+      });
+
+      it('keeps the code a company user typed, trimmed, once it is free in their company', async () => {
+        mockPrisma.material.findFirst.mockResolvedValue(null);
+        mockPrisma.material.create.mockResolvedValue(privateRow('CEM-001'));
+
+        const result = await service.createMaterial(
+          { ...dto, sku: '  CEM-001 ' } as never,
+          companyAdmin,
+        );
+
+        // Second lookup (after the duplicate-name check) is scoped to the company.
+        expect(mockPrisma.material.findFirst.mock.calls[1][0].where).toEqual({
+          companyId: companyAdmin.companyId,
+          sku: 'CEM-001',
+        });
+        expect(mockPrisma.material.create.mock.calls[0][0].data.sku).toBe('CEM-001');
+        expect(result.sku).toBe('CEM-001');
+      });
+
+      it('leaves an empty code to the database and returns the generated one', async () => {
+        mockPrisma.material.findFirst.mockResolvedValue(null);
+        mockPrisma.material.create.mockResolvedValue(privateRow(null));
+        mockPrisma.material.findUniqueOrThrow.mockResolvedValue({
+          internalId: null,
+          sku: 'MAT-000001',
+        });
+
+        const result = await service.createMaterial({ ...dto, sku: '   ' } as never, companyAdmin);
+
+        expect(mockPrisma.material.create.mock.calls[0][0].data.sku).toBeNull();
+        // Only the duplicate-name lookup ran: there is no typed code to check.
+        expect(mockPrisma.material.findFirst).toHaveBeenCalledTimes(1);
+        expect(result.sku).toBe('MAT-000001');
+      });
+
+      it.each(['FT-000123', 'ft-9', ' Ft-ABC'])(
+        'refuses a typed code starting with FT- (%s)',
+        async (sku) => {
+          mockPrisma.material.findFirst.mockResolvedValue(null);
+
+          await expect(
+            service.createMaterial({ ...dto, sku } as never, companyAdmin),
+          ).rejects.toThrow(BadRequestException);
+          expect(mockPrisma.material.create).not.toHaveBeenCalled();
+        },
+      );
+
+      it('refuses a code another material of the same company already uses', async () => {
+        mockPrisma.material.findFirst
+          .mockResolvedValueOnce(null) // duplicate name
+          .mockResolvedValueOnce({ id: 'm-other' }); // code taken
+
+        await expect(
+          service.createMaterial({ ...dto, sku: 'CEM-001' } as never, companyAdmin),
+        ).rejects.toThrow(ConflictException);
+        expect(mockPrisma.material.create).not.toHaveBeenCalled();
+      });
+
+      it('applies none of this to a Master Catalogue item', async () => {
+        mockPrisma.material.findFirst.mockResolvedValue(null);
+        mockPrisma.material.create.mockResolvedValue({
+          ...privateRow('SUP-1'),
+          status: MaterialStatus.PUBLIC,
+          companyId: null,
+        });
+
+        await service.createMaterial({ ...dto, sku: 'SUP-1' } as never, superAdmin);
+
+        expect(mockPrisma.material.findFirst).toHaveBeenCalledTimes(1);
+        expect(mockPrisma.material.create.mock.calls[0][0].data.sku).toBe('SUP-1');
+      });
     });
 
     it('throws ConflictException for duplicate name', async () => {
@@ -1254,6 +1347,47 @@ describe('MaterialsService', () => {
       expect(sql.values).not.toContain(MaterialStatus.PENDING_APPROVAL);
     });
 
+    it('upserts a company import on the code within that company (FOR-409)', async () => {
+      mockPrisma.docExtraction.findUnique.mockResolvedValue(
+        companyExtraction([line({ sku: 'SK-1' })]),
+      );
+      mockPrisma.$queryRaw.mockResolvedValue([{ id: 'mat-1', inserted: true }]);
+      stubImportList();
+
+      await service.importCatalogueFromExtraction('ext-1', companyAdmin);
+
+      const sql = (mockPrisma.$queryRaw.mock.calls[0][0] as { sql: string }).sql;
+      expect(sql).toContain('ON CONFLICT (company_id, sku) WHERE company_id IS NOT NULL');
+    });
+
+    it('upserts a Super-Admin import on the code among Master Catalogue items (FOR-409)', async () => {
+      mockPrisma.docExtraction.findUnique.mockResolvedValue(
+        confirmedExtraction([line({ sku: 'SK-1' })]),
+      );
+      mockPrisma.$queryRaw.mockResolvedValue([{ id: 'mat-1', inserted: true }]);
+
+      await service.importCatalogueFromExtraction('ext-1', superAdmin);
+
+      const sql = (mockPrisma.$queryRaw.mock.calls[0][0] as { sql: string }).sql;
+      expect(sql).toContain('ON CONFLICT (sku) WHERE company_id IS NULL');
+    });
+
+    it('imports a company row whose code starts with FT- without that code (FOR-409)', async () => {
+      mockPrisma.docExtraction.findUnique.mockResolvedValue(
+        companyExtraction([line({ name: 'Cable', sku: 'ft-000123' })]),
+      );
+      mockPrisma.material.findFirst.mockResolvedValue(null);
+      mockPrisma.material.create.mockResolvedValue({ id: 'mat-1' });
+      stubImportList();
+
+      const summary = await service.importCatalogueFromExtraction('ext-1', companyAdmin);
+
+      // Matched by name instead; the database generates its Company Code.
+      expect(mockPrisma.$queryRaw).not.toHaveBeenCalled();
+      expect(mockPrisma.material.create.mock.calls[0][0].data).not.toHaveProperty('sku');
+      expect(summary.created).toBe(1);
+    });
+
     it('collects a company import into a material list named after the uploaded file', async () => {
       mockPrisma.docExtraction.findUnique.mockResolvedValue(
         companyExtraction([line({ sku: 'SK-1' }), line({ name: 'Switch', sku: 'SK-2' })]),
@@ -1722,6 +1856,70 @@ describe('MaterialsService', () => {
       expect(mockPrisma.material.update).toHaveBeenCalledTimes(1);
       expect(mockPrisma.materialChangeRequest.create).not.toHaveBeenCalled();
       expect(result.description).toBe('Updated');
+    });
+
+    describe('Company Code (FOR-409)', () => {
+      const own = {
+        ...loaded,
+        sku: 'CEM-001',
+        status: MaterialStatus.PRIVATE,
+        companyId: companyAdmin.companyId,
+      };
+
+      it('changes the code when the new one is free in the company', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue(own);
+        mockPrisma.material.findFirst.mockResolvedValue(null);
+        mockPrisma.material.update.mockResolvedValue({ ...own, sku: 'CEM-002' });
+
+        const result = await service.updateMaterial('m-1', { sku: ' CEM-002 ' }, companyAdmin);
+
+        // Uniqueness is checked inside the company, leaving this material out.
+        expect(mockPrisma.material.findFirst.mock.calls[0][0].where).toEqual({
+          companyId: companyAdmin.companyId,
+          sku: 'CEM-002',
+          id: { not: 'm-1' },
+        });
+        expect(mockPrisma.material.update.mock.calls[0][0].data.sku).toBe('CEM-002');
+        expect(result.sku).toBe('CEM-002');
+      });
+
+      it('refuses a new code starting with FT-', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue(own);
+
+        await expect(
+          service.updateMaterial('m-1', { sku: 'FT-000001' }, companyAdmin),
+        ).rejects.toThrow(BadRequestException);
+        expect(mockPrisma.material.update).not.toHaveBeenCalled();
+      });
+
+      it('refuses a code another material of the company already uses', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue(own);
+        mockPrisma.material.findFirst.mockResolvedValue({ id: 'm-other' });
+
+        await expect(
+          service.updateMaterial('m-1', { sku: 'CEM-002' }, companyAdmin),
+        ).rejects.toThrow(ConflictException);
+        expect(mockPrisma.material.update).not.toHaveBeenCalled();
+      });
+
+      it('does not check a code that is unchanged', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue(own);
+        mockPrisma.material.update.mockResolvedValue(own);
+
+        await service.updateMaterial('m-1', { sku: 'CEM-001' }, companyAdmin);
+
+        expect(mockPrisma.material.findFirst).not.toHaveBeenCalled();
+      });
+
+      it('writes a cleared code as null, for the database to generate a new one', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue(own);
+        mockPrisma.material.update.mockResolvedValue({ ...own, sku: 'MAT-000004' });
+
+        const result = await service.updateMaterial('m-1', { sku: '  ' }, companyAdmin);
+
+        expect(mockPrisma.material.update.mock.calls[0][0].data.sku).toBeNull();
+        expect(result.sku).toBe('MAT-000004');
+      });
     });
 
     it('404s (no leak) when a non-SuperAdmin edits another company private material', async () => {

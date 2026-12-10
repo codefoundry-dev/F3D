@@ -191,7 +191,12 @@ export default function MaterialDetailPage() {
             </Field>
             {/* No dedicated "material code" column exists on the catalogue model;
                 the SKU is the material's code, so we surface it here too. */}
-            <Field label={t('detail.fields.materialCode')} field="materialCode">
+            <Field
+              label={t(
+                material.companyId ? 'detail.fields.companyCode' : 'detail.fields.materialCode',
+              )}
+              field="materialCode"
+            >
               {val(material.sku)}
             </Field>
             <Field label={t('detail.fields.materialName')} field="name">

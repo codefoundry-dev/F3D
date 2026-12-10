@@ -152,7 +152,17 @@ const RFQ_DETAIL_INCLUDE = {
   createdBy: { select: { id: true, name: true } },
   lineItems: {
     include: {
-      material: { select: { id: true, name: true, uom: true, imageUrl: true, internalId: true } },
+      material: {
+        select: {
+          id: true,
+          name: true,
+          uom: true,
+          imageUrl: true,
+          internalId: true,
+          sku: true,
+          companyId: true,
+        },
+      },
       project: { select: { id: true, name: true } },
       deliveryLocation: { select: { id: true, label: true, address: true } },
       photoFile: { select: { key: true } },
@@ -539,6 +549,9 @@ export class RfqsService {
           // Internal ID of the Master Catalogue item (FOR-408); null for a
           // free-text line or a company's private material.
           internalId: li.material?.internalId ?? null,
+          // Company Code of a company's private material (FOR-409); null for a
+          // Master Catalogue item or a free-text line.
+          companyCode: li.material?.companyId ? li.material.sku : null,
           description: li.description,
           notes,
           hasNotes: Boolean(notes),

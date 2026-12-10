@@ -78,6 +78,14 @@ type ChangeRequestWithRelations = Prisma.MaterialChangeRequestGetPayload<{
 }>;
 
 /** Trim a nullable string, collapsing empty results to null. */
+/**
+ * `FT-` always means a Master Catalogue item's Internal ID (ADR-0021), so a
+ * company's own code may not start with it, in any letter case.
+ */
+function isReservedCompanyCode(code: string): boolean {
+  return code.trim().toUpperCase().startsWith('FT-');
+}
+
 function nullableTrim(raw: string | null | undefined): string | null {
   if (raw === null || raw === undefined) return null;
   const trimmed = raw.trim();
@@ -463,6 +471,13 @@ export class MaterialsService {
       ? await this.categories.assertAssignable(dto.categoryId)
       : await this.resolveUncategorisedCategoryId();
 
+    // On a private material the code is its Company Code (FOR-409). Left empty,
+    // the database generates one.
+    const sku = nullableTrim(dto.sku);
+    if (companyId !== null && sku !== null) {
+      await this.assertCompanyCodeUsable(sku, companyId);
+    }
+
     const material = await this.prisma.material.create({
       // Persist the full Core-identification + Additional-properties payload from
       // the "Add new material item" wizard (US 4.01 Phase 2). Optional string
@@ -475,7 +490,7 @@ export class MaterialsService {
         upc: dto.upc ?? null,
         manufacturer: dto.manufacturer ?? null,
         description: dto.description ?? null,
-        sku: dto.sku ?? null,
+        sku,
         brand: dto.brand ?? null,
         manufacturerPartNumber: dto.manufacturerPartNumber ?? null,
         subCategory: dto.subCategory ?? null,
@@ -505,13 +520,44 @@ export class MaterialsService {
     });
 
     // The Internal ID (FOR-408) is assigned by a database trigger after the
-    // insert, so the row returned by `create` does not carry it yet.
-    const { internalId } = await this.prisma.material.findUniqueOrThrow({
+    // insert, so the row returned by `create` does not carry it yet. A generated
+    // Company Code (FOR-409) is read back the same way.
+    const assigned = await this.prisma.material.findUniqueOrThrow({
       where: { id: material.id },
-      select: { internalId: true },
+      select: { internalId: true, sku: true },
     });
 
-    return this.toDetail({ ...material, internalId });
+    return this.toDetail({
+      ...material,
+      internalId: assigned.internalId,
+      sku: assigned.sku ?? material.sku,
+    });
+  }
+
+  /**
+   * A typed Company Code (FOR-409, ADR-0021) must not start with `FT-`, which
+   * always means a Master Catalogue item, and must be free within the company.
+   * Another company may hold the same code.
+   */
+  private async assertCompanyCodeUsable(
+    code: string,
+    companyId: string,
+    exceptMaterialId?: string,
+  ): Promise<void> {
+    if (isReservedCompanyCode(code)) {
+      throw new BadRequestException(ERR.materials.companyCodeReserved);
+    }
+    const taken = await this.prisma.material.findFirst({
+      where: {
+        companyId,
+        sku: code,
+        ...(exceptMaterialId ? { id: { not: exceptMaterialId } } : {}),
+      },
+      select: { id: true },
+    });
+    if (taken) {
+      throw new ConflictException(ERR.materials.companyCodeTaken);
+    }
   }
 
   /** Find-or-create the shared "Uncategorised" category and return its id. */
@@ -528,8 +574,8 @@ export class MaterialsService {
 
   /**
    * Bulk-import materials from a CONFIRMED catalogue extraction. SKU is the
-   * natural unique key: rows with a SKU are upserted via raw `ON CONFLICT (sku)`
-   * in batches (no per-row round-trips); sku-less rows fall back to a
+   * natural unique key within its owner: rows with a SKU are upserted via raw
+   * `ON CONFLICT` in batches (no per-row round-trips); sku-less rows fall back to a
    * case-insensitive name+status dedupe. Categories are auto-upserted, with an
    * "Uncategorised" fallback for rows lacking a main category.
    */
@@ -603,6 +649,15 @@ export class MaterialsService {
     const isSuperAdmin = user.role === UserRole.SUPER_ADMIN;
     const status = isSuperAdmin ? MaterialStatus.PUBLIC : MaterialStatus.PRIVATE;
     const companyId = isSuperAdmin ? null : (user.companyId ?? null);
+
+    // On a company import the code is the material's Company Code (FOR-409),
+    // which cannot start with `FT-`. Such a row is imported without its code:
+    // it is matched by name and the database generates a code for it.
+    if (companyId !== null) {
+      for (const item of items) {
+        if (item.sku && isReservedCompanyCode(item.sku)) item.sku = null;
+      }
+    }
 
     let created = 0;
     let updated = 0;
@@ -798,10 +853,13 @@ export class MaterialsService {
   }
 
   /**
-   * Multi-row `INSERT ... ON CONFLICT (sku) DO UPDATE` for a batch of SKU rows.
+   * Multi-row `INSERT ... ON CONFLICT DO UPDATE` for a batch of SKU rows. A code
+   * is unique within its owner (FOR-409): among Master Catalogue items for a
+   * Super-Admin import, within the company for a company import. So an import
+   * only ever updates the importer's own rows, and a code another company or
+   * the Master Catalogue also uses is simply inserted.
    * Returns created/updated counts (xmax=0 ⇒ inserted, else updated) plus the ids
-   * of the affected rows — rows skipped by the owner guard below are absent from
-   * both.
+   * of the affected rows.
    */
   private async upsertSkuBatch(
     batch: CatalogueLineItem[],
@@ -830,6 +888,12 @@ export class MaterialsService {
       )`;
     });
 
+    // Must name the partial unique index of the importer's own scope.
+    const conflictTarget =
+      companyId === null
+        ? Prisma.sql`(sku) WHERE company_id IS NULL`
+        : Prisma.sql`(company_id, sku) WHERE company_id IS NOT NULL`;
+
     const result = await this.prisma.$transaction(async (tx) => {
       return tx.$queryRaw<Array<{ id: string; inserted: boolean }>>(Prisma.sql`
         INSERT INTO materials (
@@ -839,7 +903,7 @@ export class MaterialsService {
           status, company_id, created_by_id, created_at, updated_at
         )
         VALUES ${Prisma.join(rows)}
-        ON CONFLICT (sku) DO UPDATE SET
+        ON CONFLICT ${conflictTarget} DO UPDATE SET
           name = EXCLUDED.name,
           category_id = EXCLUDED.category_id,
           uom = EXCLUDED.uom,
@@ -861,11 +925,6 @@ export class MaterialsService {
           tax_code = COALESCE(EXCLUDED.tax_code, materials.tax_code),
           status = EXCLUDED.status,
           updated_at = EXCLUDED.updated_at
-        -- Only update a row that already belongs to the SAME owner. A company
-        -- import must not demote/overwrite a PUBLIC (company_id NULL) row or
-        -- another company's private row that happens to share the SKU; those
-        -- conflicting rows are skipped (neither insert nor update). US 4.02.
-        WHERE materials.company_id IS NOT DISTINCT FROM ${companyId}
         RETURNING id, (xmax = 0) AS inserted
       `);
     });
@@ -1253,7 +1312,7 @@ export class MaterialsService {
    * paths; re-run at approval time since catalogue state may have drifted.
    */
   private async validateMaterialEdit(
-    existing: Pick<Material, 'name' | 'companyId' | 'status' | 'categoryId'>,
+    existing: Pick<Material, 'name' | 'companyId' | 'status' | 'categoryId' | 'sku'>,
     dto: UpdateMaterialDto,
     id: string,
   ): Promise<void> {
@@ -1278,6 +1337,13 @@ export class MaterialsService {
       if (duplicate) {
         throw new ConflictException(ERR.materials.duplicateName);
       }
+    }
+
+    // A private material's code is its Company Code (FOR-409). Clearing it is
+    // allowed: the database then generates a new one.
+    const code = nullableTrim(dto.sku);
+    if (existing.companyId !== null && code !== null && code !== existing.sku) {
+      await this.assertCompanyCodeUsable(code, existing.companyId, id);
     }
   }
 
@@ -1313,7 +1379,9 @@ export class MaterialsService {
     assign('upc', 'upc');
     assign('manufacturer', 'manufacturer');
     assign('description', 'description');
-    assign('sku', 'sku');
+    if (dto.sku !== undefined) {
+      data.sku = nullableTrim(dto.sku);
+    }
     assign('brand', 'brand');
     assign('manufacturerPartNumber', 'manufacturerPartNumber');
     assign('subCategory', 'subCategory');

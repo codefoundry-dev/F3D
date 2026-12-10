@@ -935,6 +935,20 @@ describe('RfqsService', () => {
             unit: 'ea',
             description: null,
           },
+          {
+            id: 'li-3',
+            materialId: 'mat-private-1',
+            material: {
+              name: 'Site bracket',
+              imageUrl: null,
+              internalId: null,
+              sku: 'MAT-000007',
+              companyId: 'comp-1',
+            },
+            quantity: 4,
+            unit: 'ea',
+            description: null,
+          },
         ],
         quoteResponses: [
           {
@@ -955,11 +969,17 @@ describe('RfqsService', () => {
       const result = await service.getRfq('rfq-1', companyAdmin);
       expect(result.id).toBe('rfq-1');
       expect(result.projectName).toBe('Alpha');
-      expect(result.lineItems).toHaveLength(2);
+      expect(result.lineItems).toHaveLength(3);
       // FOR-361: catalogue image read through the material link; null for free text.
-      expect(result.lineItems.map((li) => li.imageUrl)).toEqual(['https://img/steel.png', null]);
+      expect(result.lineItems.map((li) => li.imageUrl)).toEqual([
+        'https://img/steel.png',
+        null,
+        null,
+      ]);
       // FOR-408: the catalogue item's Internal ID; null for a free-text line.
-      expect(result.lineItems.map((li) => li.internalId)).toEqual(['FT-000123', null]);
+      expect(result.lineItems.map((li) => li.internalId)).toEqual(['FT-000123', null, null]);
+      // FOR-409: the Company Code, for a company's private material only.
+      expect(result.lineItems.map((li) => li.companyCode)).toEqual([null, null, 'MAT-000007']);
       expect(result.quoteResponses).toHaveLength(1);
       expect(result.quoteResponses[0].vendorName).toBe('VendorCo');
     });

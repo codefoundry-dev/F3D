@@ -32,6 +32,9 @@ export interface CoreIdentificationFieldsProps {
   /** Render the "Core Identification" card heading (create wizard step 1). The
    *  edit page hides it — the page header already names the material. */
   heading?: boolean;
+  /** The material is a company's private one, so its code is the Company Code
+   *  (FOR-409): labelled as such, and generated when left empty. */
+  companyCode?: boolean;
 }
 
 /**
@@ -46,6 +49,7 @@ export interface CoreIdentificationFieldsProps {
 export function CoreIdentificationFields({
   categories,
   heading = true,
+  companyCode = false,
 }: CoreIdentificationFieldsProps) {
   const { t } = useTranslation(['materialCatalogue']);
   const {
@@ -236,11 +240,11 @@ export function CoreIdentificationFields({
             placeholder={f('upcPlaceholder')}
           />
         </FormField>
-        <FormField label={f('sku')} optional>
+        <FormField label={f(companyCode ? 'companyCode' : 'sku')} optional>
           <Input
             leftIcon={<FieldIcon field="sku" />}
             {...register('sku')}
-            placeholder={f('skuPlaceholder')}
+            placeholder={f(companyCode ? 'companyCodePlaceholder' : 'skuPlaceholder')}
           />
         </FormField>
         <FormField label={f('gradeClass')} optional>

@@ -243,8 +243,20 @@ describe('RfqLineItemsTab', () => {
       />,
     );
 
-    expect(screen.getByText('lineItemsTab.internalId')).toBeInTheDocument();
+    expect(screen.getByText('lineItemsTab.itemCode')).toBeInTheDocument();
     expect(screen.getByTestId('rfq-line-internal-id-LI-001')).toHaveTextContent('FT-000123');
     expect(screen.getByTestId('rfq-line-internal-id-LI-002')).toHaveTextContent('-');
+  });
+
+  it("shows the Company Code of a line for a company's private material (FOR-409)", () => {
+    renderWithQuery(
+      <RfqLineItemsTab
+        rfqId="rfq-1"
+        layout="page"
+        lineItems={[{ ...MOCK_LINE_ITEMS[0], internalId: null, companyCode: 'MAT-000007' }]}
+      />,
+    );
+
+    expect(screen.getByTestId('rfq-line-internal-id-LI-001')).toHaveTextContent('MAT-000007');
   });
 });

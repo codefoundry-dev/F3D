@@ -142,4 +142,22 @@ describe('MaterialDetailPage', () => {
 
     expect(await screen.findByText('FT-000123')).toBeInTheDocument();
   });
+
+  it("labels a private material's code as its Company Code (FOR-409)", async () => {
+    mockedGetMaterial.mockResolvedValue(detail({ companyId: 'comp-1', sku: 'MAT-000007' }));
+
+    renderDetail();
+
+    expect(await screen.findByText('Company code')).toBeInTheDocument();
+    expect(screen.queryByText('Material code')).not.toBeInTheDocument();
+  });
+
+  it('keeps the Material code label for a Master Catalogue item', async () => {
+    mockedGetMaterial.mockResolvedValue(detail({ companyId: null, sku: 'SUP-1' }));
+
+    renderDetail();
+
+    expect(await screen.findByText('Material code')).toBeInTheDocument();
+    expect(screen.queryByText('Company code')).not.toBeInTheDocument();
+  });
 });

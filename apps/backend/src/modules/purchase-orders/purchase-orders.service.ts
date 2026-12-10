@@ -309,7 +309,9 @@ export class PurchaseOrdersService {
         },
         lineItems: {
           include: {
-            material: { select: { name: true, imageUrl: true, internalId: true } },
+            material: {
+              select: { name: true, imageUrl: true, internalId: true, sku: true, companyId: true },
+            },
             photoFile: { select: { key: true } },
           },
         },
@@ -411,6 +413,9 @@ export class PurchaseOrdersService {
         // Internal ID of the Master Catalogue item (FOR-408); null for a
         // free-text line or a company's private material.
         internalId: li.material?.internalId ?? null,
+        // Company Code of a company's private material (FOR-409); null for a
+        // Master Catalogue item or a free-text line.
+        companyCode: li.material?.companyId ? li.material.sku : null,
         description: li.description,
         quantityOrdered: li.quantityOrdered,
         quantityDelivered: li.quantityDelivered,
