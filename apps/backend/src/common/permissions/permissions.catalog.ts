@@ -72,6 +72,11 @@ export const PERMISSIONS = {
   'material.approveChange': 'Approve a material change request',
   'material.rejectChange': 'Reject a material change request',
   'material.favourite': 'Add or remove a material from the current user favourites',
+  // Supplier Listings belong to the Master Catalogue (FOR-410): SUPER_ADMIN
+  // only, via ALL_KEYS_LIST. The service also checks the role, so a custom
+  // role granted these keys still cannot use them.
+  'material.listSupplierListings': 'List the supplier listings of a Master Catalogue item',
+  'material.manageSupplierListings': 'Add, edit and remove supplier listings',
 
   // ── Material lists (US 5.05 + 4.03) ─────────────────────────────────────
   'materialList.list': 'List saved material lists',

@@ -13,6 +13,7 @@ import { usePermissions } from '@/shared/role';
 
 import { ConfirmMaterialModal } from '../components/ConfirmMaterialModal';
 import { MaterialStatusBadge } from '../components/MaterialStatusBadge';
+import { SupplierListingsSection } from '../components/SupplierListingsSection';
 import { useMaterial } from '../hooks/useMaterial';
 import { useMaterialMutations } from '../hooks/useMaterialMutations';
 import { FieldIcon } from '../icons/fieldIcons';
@@ -112,6 +113,9 @@ export default function MaterialDetailPage() {
   const editAdditionalPath = ROUTES.materialCatalogueEditAdditional.replace(':id', material.id);
   const canEdit = has('material.update');
   const canDelete = has('material.delete');
+  // Supplier Listings (FOR-410) belong to Master Catalogue items only, and the
+  // super admin curates them.
+  const showSupplierListings = !material.companyId && has('material.listSupplierListings');
 
   const EditButton = ({ to }: { to: string }) =>
     canEdit ? (
@@ -269,6 +273,15 @@ export default function MaterialDetailPage() {
           </Field>
         </div>
       </section>
+
+      {showSupplierListings && (
+        <SupplierListingsSection
+          materialId={material.id}
+          itemName={material.name}
+          legacyCode={material.sku}
+          canManage={has('material.manageSupplierListings')}
+        />
+      )}
 
       {/* ── Additional properties ───────────────────────────────────── */}
       <section className="rounded-2xl border border-border bg-card p-6 space-y-6">

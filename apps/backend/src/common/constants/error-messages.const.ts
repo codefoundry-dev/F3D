@@ -255,6 +255,13 @@ export const ERR = {
     categoryDuplicateName: errors.materials.categoryDuplicateName,
     categoryInactive: errors.materials.categoryInactive,
     categoryProtected: errors.materials.categoryProtected,
+    supplierListingNotFound: errors.materials.supplierListingNotFound,
+    supplierListingSuperAdminOnly: errors.materials.supplierListingSuperAdminOnly,
+    supplierListingMasterOnly: errors.materials.supplierListingMasterOnly,
+    supplierNotFound: errors.materials.supplierNotFound,
+    supplierCodeRequired: errors.materials.supplierCodeRequired,
+    supplierListingExists: errors.materials.supplierListingExists,
+    supplierCodeTaken: (item: string) => t(errors.materials.supplierCodeTaken, { item }),
   },
 
   // ── Material lists (US 5.05) ───────────────────────────────

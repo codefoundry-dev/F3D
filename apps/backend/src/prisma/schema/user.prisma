@@ -73,6 +73,7 @@ model User {
   createdInvoices      Invoice[]         @relation("InvoiceCreatedBy")
   reviewedInvoices     Invoice[]         @relation("InvoiceReviewedBy")
   createdMaterials     Material[]        @relation("MaterialCreatedBy")
+  createdSupplierListings SupplierListing[] @relation("SupplierListingCreatedBy")
   materialChangeRequests  MaterialChangeRequest[] @relation("MaterialChangeRequestedBy")
   materialChangeApprovals MaterialChangeRequest[] @relation("MaterialChangeResolvedBy")
   materialFavourites      MaterialFavourite[]     @relation("MaterialFavouriteUser")

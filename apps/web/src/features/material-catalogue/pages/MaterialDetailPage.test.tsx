@@ -8,7 +8,7 @@ import MaterialDetailPage from './MaterialDetailPage';
 
 vi.mock('@forethread/api-client', async (importOriginal) => {
   const actual = await importOriginal<typeof apiClient>();
-  return { ...actual, getMaterial: vi.fn() };
+  return { ...actual, getMaterial: vi.fn(), getSupplierListings: vi.fn() };
 });
 
 const permissionSet = { current: new Set<string>() };
@@ -22,6 +22,9 @@ vi.mock('@/shared/role', () => ({
 }));
 
 const mockedGetMaterial = apiClient.getMaterial as unknown as ReturnType<typeof vi.fn>;
+const mockedGetSupplierListings = apiClient.getSupplierListings as unknown as ReturnType<
+  typeof vi.fn
+>;
 
 function detail(over: Partial<apiClient.MaterialDetailDto> = {}): apiClient.MaterialDetailDto {
   return {
@@ -133,6 +136,46 @@ describe('MaterialDetailPage', () => {
     renderDetail();
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  describe('supplier listings (FOR-410)', () => {
+    beforeEach(() => mockedGetSupplierListings.mockResolvedValue([]));
+
+    it('shows on a Master Catalogue item to a user who may list them', async () => {
+      permissionSet.current = new Set(['material.listSupplierListings']);
+      mockedGetMaterial.mockResolvedValue(detail({ companyId: null }));
+
+      renderDetail();
+
+      expect(await screen.findByTestId('supplier-listings')).toBeInTheDocument();
+      expect(mockedGetSupplierListings).toHaveBeenCalledWith('mat-1');
+      // Listing without the manage permission is read-only.
+      expect(screen.queryByTestId('supplier-listing-add')).not.toBeInTheDocument();
+    });
+
+    it('is hidden without the permission', async () => {
+      mockedGetMaterial.mockResolvedValue(detail({ companyId: null }));
+
+      renderDetail();
+      await screen.findByRole('heading', { name: 'Colorbond Roofing Sheet 0.42mm', level: 1 });
+
+      expect(screen.queryByTestId('supplier-listings')).not.toBeInTheDocument();
+      expect(mockedGetSupplierListings).not.toHaveBeenCalled();
+    });
+
+    it("is hidden on a company's private material", async () => {
+      permissionSet.current = new Set([
+        'material.listSupplierListings',
+        'material.manageSupplierListings',
+      ]);
+      mockedGetMaterial.mockResolvedValue(detail({ companyId: 'c-1', status: 'PRIVATE' }));
+
+      renderDetail();
+      await screen.findByRole('heading', { name: 'Colorbond Roofing Sheet 0.42mm', level: 1 });
+
+      expect(screen.queryByTestId('supplier-listings')).not.toBeInTheDocument();
+      expect(mockedGetSupplierListings).not.toHaveBeenCalled();
+    });
   });
 
   it('shows the Internal ID, not the supplier code, in the Internal ID field (FOR-408)', async () => {

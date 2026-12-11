@@ -190,7 +190,14 @@
     "categoryNameRequired": "Category name is required",
     "categoryDuplicateName": "A category with this name already exists",
     "categoryInactive": "This category has been deactivated. Choose an active category.",
-    "categoryProtected": "The Uncategorised fallback category can't be renamed or deactivated"
+    "categoryProtected": "The Uncategorised fallback category can't be renamed or deactivated",
+    "supplierListingNotFound": "Supplier listing not found",
+    "supplierListingSuperAdminOnly": "Only the super admin can see or change supplier listings",
+    "supplierListingMasterOnly": "Only a Master Catalogue item can have supplier listings",
+    "supplierNotFound": "Supplier not found",
+    "supplierCodeRequired": "The supplier's product code is required",
+    "supplierListingExists": "This item already has a listing for this supplier",
+    "supplierCodeTaken": "This supplier already uses this code for {{item}}"
   },
   "materialLists": {
     "notFound": "Material list not found",

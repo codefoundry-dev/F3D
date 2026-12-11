@@ -4,6 +4,7 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsNotEmpty,
   IsNumber,
   IsObject,
   IsOptional,
@@ -582,6 +583,78 @@ export class UpdateMaterialCategoryDto {
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;
+}
+
+// ── Supplier Listings (FOR-410, ADR-0021) ─────────────────────────────────────
+
+/**
+ * One supplier's own record of a Catalogue Item: the supplier's product code,
+ * the name they use for the product and the unit they sell it in.
+ */
+export interface SupplierListingDto {
+  id: string;
+  /** The Catalogue Item (a Master Catalogue material) the listing belongs to. */
+  materialId: string;
+  supplier: { id: string; name: string };
+  supplierCode: string;
+  /** The supplier's own name for the product. */
+  productName: string | null;
+  sellingUnit: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A listing found by supplier and supplier code, with the item it leads to. */
+export interface SupplierListingMatchDto extends SupplierListingDto {
+  material: { id: string; internalId: string | null; name: string; uom: string };
+}
+
+/** POST /v1/materials/:id/supplier-listings (super admin). */
+export class CreateSupplierListingDto {
+  @IsUUID()
+  supplierId!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  supplierCode!: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @MaxLength(255)
+  @IsOptional()
+  productName?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @MaxLength(50)
+  @IsOptional()
+  sellingUnit?: string;
+}
+
+/**
+ * PATCH /v1/materials/:id/supplier-listings/:listingId (super admin). The
+ * supplier itself cannot be changed: remove the listing and add another.
+ */
+export class UpdateSupplierListingDto {
+  @ApiPropertyOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  @IsOptional()
+  supplierCode?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @MaxLength(255)
+  @IsOptional()
+  productName?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @MaxLength(50)
+  @IsOptional()
+  sellingUnit?: string;
 }
 
 /**

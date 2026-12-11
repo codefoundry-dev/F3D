@@ -597,6 +597,85 @@ export async function rejectMaterialChangeRequest(
   return data.data;
 }
 
+// ── Supplier Listings (FOR-410, ADR-0021) ─────────────────────────────────────
+
+/**
+ * One supplier's own record of a Catalogue Item: the supplier's product code,
+ * the name they use for the product and the unit they sell it in.
+ */
+export interface SupplierListingDto {
+  id: string;
+  materialId: string;
+  supplier: { id: string; name: string };
+  supplierCode: string;
+  /** The supplier's own name for the product. */
+  productName: string | null;
+  sellingUnit: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateSupplierListingInput {
+  supplierId: string;
+  supplierCode: string;
+  productName?: string;
+  sellingUnit?: string;
+}
+
+/** The supplier cannot be changed on an existing listing. */
+export type UpdateSupplierListingInput = Partial<Omit<CreateSupplierListingInput, 'supplierId'>>;
+
+/** A Master Catalogue item's supplier listings, by supplier name (super admin). */
+export async function getSupplierListings(
+  materialId: string,
+  config?: AxiosRequestConfig,
+): Promise<SupplierListingDto[]> {
+  const { data } = await getApiClient().get<{ data: SupplierListingDto[] }>(
+    MATERIALS_PATHS.supplierListings(materialId),
+    config,
+  );
+  return data.data;
+}
+
+export async function createSupplierListing(
+  materialId: string,
+  input: CreateSupplierListingInput,
+  config?: AxiosRequestConfig,
+): Promise<SupplierListingDto> {
+  const { data } = await getApiClient().post<{ data: SupplierListingDto }>(
+    MATERIALS_PATHS.supplierListings(materialId),
+    input,
+    config,
+  );
+  return data.data;
+}
+
+export async function updateSupplierListing(
+  materialId: string,
+  listingId: string,
+  input: UpdateSupplierListingInput,
+  config?: AxiosRequestConfig,
+): Promise<SupplierListingDto> {
+  const { data } = await getApiClient().patch<{ data: SupplierListingDto }>(
+    MATERIALS_PATHS.supplierListingById(materialId, listingId),
+    input,
+    config,
+  );
+  return data.data;
+}
+
+export async function deleteSupplierListing(
+  materialId: string,
+  listingId: string,
+  config?: AxiosRequestConfig,
+): Promise<{ success: true }> {
+  const { data } = await getApiClient().delete<{ data: { success: true } }>(
+    MATERIALS_PATHS.supplierListingById(materialId, listingId),
+    config,
+  );
+  return data.data;
+}
+
 // ── Favourites (US 4.03) ──────────────────────────────────────────────────────
 
 /** Add a material to the current user's favourites (PUT — idempotent). */

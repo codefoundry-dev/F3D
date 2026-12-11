@@ -117,6 +117,7 @@ model Material {
   stockBalances        StockBalance[]          @relation("StockBalanceMaterial")
   stockMovements       StockMovement[]         @relation("StockMovementMaterial")
   deliveryReportLines  DeliveryReportLine[]    @relation("DeliveryReportLineMaterial")
+  supplierListings     SupplierListing[]
 
   @@index([categoryId], map: "idx_materials_category")
   @@index([status], map: "idx_materials_status")
@@ -126,6 +127,33 @@ model Material {
   @@index([itemType], map: "idx_materials_item_type")
   @@index([companyId], map: "idx_materials_company")
   @@map("materials")
+}
+
+/// One supplier's own record of a Catalogue Item (FOR-410, ADR-0021): the
+/// supplier's product code, the name they use for the product and the unit
+/// they sell it in. Only a Master Catalogue item (company_id NULL) has
+/// listings, and at most one per supplier. A supplier's code belongs to one
+/// listing, which is how a price list keyed by supplier codes finds our item.
+model SupplierListing {
+  id           String   @id @default(uuid())
+  materialId   String   @map("material_id")
+  // The supplier: a platform-wide VENDOR company.
+  supplierId   String   @map("supplier_id")
+  supplierCode String   @map("supplier_code") @db.VarChar(100)
+  // The supplier's own name for the product.
+  productName  String?  @map("product_name") @db.VarChar(255)
+  sellingUnit  String?  @map("selling_unit") @db.VarChar(50)
+  createdById  String?  @map("created_by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  material  Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  supplier  Company  @relation("SupplierListingSupplier", fields: [supplierId], references: [id])
+  createdBy User?    @relation("SupplierListingCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([materialId, supplierId], map: "idx_supplier_listings_material_supplier")
+  @@unique([supplierId, supplierCode], map: "idx_supplier_listings_supplier_code")
+  @@map("supplier_listings")
 }
 
 /// A proposed edit to a PUBLIC catalogue material (US 4.01 Phase 3). A

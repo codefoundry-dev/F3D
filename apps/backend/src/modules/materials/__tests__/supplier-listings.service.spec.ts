@@ -1,0 +1,327 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+
+import { SupplierListingsService } from '../supplier-listings.service';
+
+const mockPrisma = {
+  material: { findUnique: jest.fn() },
+  company: { findUnique: jest.fn() },
+  supplierListing: {
+    findMany: jest.fn(),
+    findUnique: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
+  },
+};
+
+const superAdmin = { id: 'sa-1', email: 'sa@test.com', role: 'SUPER_ADMIN', companyId: null };
+const companyAdmin = { id: 'u-1', email: 'u@test.com', role: 'COMPANY_ADMIN', companyId: 'c-1' };
+
+const NOW = new Date('2026-12-11T10:00:00.000Z');
+
+const row = (over: Record<string, unknown> = {}) => ({
+  id: 'sl-1',
+  materialId: 'm-1',
+  supplierId: 'v-1',
+  supplierCode: 'TLE-2.5TPS',
+  productName: '2.5mm TPS cable 100M DRUM',
+  sellingUnit: 'drum',
+  createdById: 'sa-1',
+  createdAt: NOW,
+  updatedAt: NOW,
+  supplier: { id: 'v-1', legalName: 'TLE Electrical' },
+  ...over,
+});
+
+const dto = (over: Record<string, unknown> = {}) => ({
+  id: 'sl-1',
+  materialId: 'm-1',
+  supplier: { id: 'v-1', name: 'TLE Electrical' },
+  supplierCode: 'TLE-2.5TPS',
+  productName: '2.5mm TPS cable 100M DRUM',
+  sellingUnit: 'drum',
+  createdAt: NOW.toISOString(),
+  updatedAt: NOW.toISOString(),
+  ...over,
+});
+
+const uniqueViolation = () =>
+  new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+    code: 'P2002',
+    clientVersion: 'test',
+  });
+
+/** findUnique is used for three lookups; answer each by the shape of its `where`. */
+function stubListingLookups(found: {
+  forSupplier?: unknown;
+  byCode?: unknown;
+  byId?: unknown;
+}): void {
+  mockPrisma.supplierListing.findUnique.mockImplementation(
+    ({ where }: { where: Record<string, unknown> }) => {
+      if ('materialId_supplierId' in where) return Promise.resolve(found.forSupplier ?? null);
+      if ('supplierId_supplierCode' in where) return Promise.resolve(found.byCode ?? null);
+      return Promise.resolve(found.byId ?? null);
+    },
+  );
+}
+
+describe('SupplierListingsService', () => {
+  let service: SupplierListingsService;
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    service = new SupplierListingsService(mockPrisma as never);
+    mockPrisma.material.findUnique.mockResolvedValue({ id: 'm-1', companyId: null });
+    mockPrisma.company.findUnique.mockResolvedValue({ id: 'v-1', type: 'VENDOR' });
+    stubListingLookups({});
+  });
+
+  describe('list', () => {
+    it("returns the item's listings ordered by supplier name", async () => {
+      mockPrisma.supplierListing.findMany.mockResolvedValue([row()]);
+
+      await expect(service.list('m-1', superAdmin as never)).resolves.toEqual([dto()]);
+      expect(mockPrisma.supplierListing.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { materialId: 'm-1' },
+          orderBy: [{ supplier: { legalName: 'asc' } }, { id: 'asc' }],
+        }),
+      );
+    });
+
+    it('is refused for anyone but the super admin', async () => {
+      await expect(service.list('m-1', companyAdmin as never)).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.supplierListing.findMany).not.toHaveBeenCalled();
+    });
+
+    it('404s for an unknown material', async () => {
+      mockPrisma.material.findUnique.mockResolvedValue(null);
+      await expect(service.list('nope', superAdmin as never)).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('create', () => {
+    const input = {
+      supplierId: 'v-1',
+      supplierCode: '  TLE-2.5TPS ',
+      productName: ' 2.5mm TPS cable 100M DRUM ',
+      sellingUnit: ' drum ',
+    };
+
+    it('creates a trimmed listing on a Master Catalogue item', async () => {
+      mockPrisma.supplierListing.create.mockResolvedValue(row());
+
+      await expect(service.create('m-1', input, superAdmin as never)).resolves.toEqual(dto());
+      expect(mockPrisma.supplierListing.create.mock.calls[0][0].data).toEqual({
+        materialId: 'm-1',
+        supplierId: 'v-1',
+        supplierCode: 'TLE-2.5TPS',
+        productName: '2.5mm TPS cable 100M DRUM',
+        sellingUnit: 'drum',
+        createdById: 'sa-1',
+      });
+    });
+
+    it('stores a missing name and unit as null', async () => {
+      mockPrisma.supplierListing.create.mockResolvedValue(
+        row({ productName: null, sellingUnit: null }),
+      );
+
+      await service.create(
+        'm-1',
+        { supplierId: 'v-1', supplierCode: 'A1', productName: '  ' },
+        superAdmin as never,
+      );
+      expect(mockPrisma.supplierListing.create.mock.calls[0][0].data).toMatchObject({
+        productName: null,
+        sellingUnit: null,
+      });
+    });
+
+    it('is refused for anyone but the super admin', async () => {
+      await expect(service.create('m-1', input, companyAdmin as never)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(mockPrisma.supplierListing.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses a company's private material", async () => {
+      mockPrisma.material.findUnique.mockResolvedValue({ id: 'm-1', companyId: 'c-1' });
+      await expect(service.create('m-1', input, superAdmin as never)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(mockPrisma.supplierListing.create).not.toHaveBeenCalled();
+    });
+
+    it('404s when the supplier does not exist or is not a vendor', async () => {
+      mockPrisma.company.findUnique.mockResolvedValueOnce(null);
+      await expect(service.create('m-1', input, superAdmin as never)).rejects.toThrow(
+        NotFoundException,
+      );
+
+      mockPrisma.company.findUnique.mockResolvedValueOnce({ id: 'c-9', type: 'CONTRACTOR' });
+      await expect(service.create('m-1', input, superAdmin as never)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockPrisma.supplierListing.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses a blank code', async () => {
+      await expect(
+        service.create('m-1', { supplierId: 'v-1', supplierCode: '   ' }, superAdmin as never),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('refuses a second listing for the same supplier on one item', async () => {
+      stubListingLookups({ forSupplier: { id: 'sl-0' } });
+      await expect(service.create('m-1', input, superAdmin as never)).rejects.toThrow(
+        'This item already has a listing for this supplier',
+      );
+      expect(mockPrisma.supplierListing.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses a code the supplier already uses, naming the item that has it', async () => {
+      stubListingLookups({
+        byCode: { id: 'sl-7', material: { internalId: 'FT-000042', name: 'TPS cable 2.5mm' } },
+      });
+      const attempt = service.create('m-1', input, superAdmin as never);
+      await expect(attempt).rejects.toThrow(ConflictException);
+      await expect(attempt).rejects.toThrow('FT-000042 TPS cable 2.5mm');
+      expect(mockPrisma.supplierListing.create).not.toHaveBeenCalled();
+    });
+
+    it('turns a unique violation from a race into a conflict', async () => {
+      mockPrisma.supplierListing.create.mockRejectedValue(uniqueViolation());
+      await expect(service.create('m-1', input, superAdmin as never)).rejects.toThrow(
+        ConflictException,
+      );
+    });
+  });
+
+  describe('update', () => {
+    it('changes only the supplied fields', async () => {
+      stubListingLookups({ byId: row() });
+      mockPrisma.supplierListing.update.mockResolvedValue(row({ sellingUnit: 'roll' }));
+
+      const result = await service.update(
+        'm-1',
+        'sl-1',
+        { sellingUnit: ' roll ' },
+        superAdmin as never,
+      );
+
+      expect(result).toEqual(dto({ sellingUnit: 'roll' }));
+      expect(mockPrisma.supplierListing.update.mock.calls[0][0]).toMatchObject({
+        where: { id: 'sl-1' },
+        data: { sellingUnit: 'roll' },
+      });
+    });
+
+    it('clears a name sent as an empty string', async () => {
+      stubListingLookups({ byId: row() });
+      mockPrisma.supplierListing.update.mockResolvedValue(row({ productName: null }));
+
+      await service.update('m-1', 'sl-1', { productName: '' }, superAdmin as never);
+      expect(mockPrisma.supplierListing.update.mock.calls[0][0].data).toEqual({
+        productName: null,
+      });
+    });
+
+    it('lets a listing keep its own code', async () => {
+      stubListingLookups({ byId: row(), byCode: { id: 'sl-1', material: { name: 'x' } } });
+      mockPrisma.supplierListing.update.mockResolvedValue(row());
+
+      await expect(
+        service.update('m-1', 'sl-1', { supplierCode: 'TLE-2.5TPS' }, superAdmin as never),
+      ).resolves.toEqual(dto());
+    });
+
+    it("refuses a code another of the supplier's listings uses", async () => {
+      stubListingLookups({
+        byId: row(),
+        byCode: { id: 'sl-7', material: { internalId: null, name: 'Other item' } },
+      });
+      await expect(
+        service.update('m-1', 'sl-1', { supplierCode: 'TAKEN' }, superAdmin as never),
+      ).rejects.toThrow('This supplier already uses this code for Other item');
+      expect(mockPrisma.supplierListing.update).not.toHaveBeenCalled();
+    });
+
+    it('404s for a listing that belongs to another item', async () => {
+      stubListingLookups({ byId: row({ materialId: 'm-2' }) });
+      await expect(
+        service.update('m-1', 'sl-1', { sellingUnit: 'roll' }, superAdmin as never),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('is refused for anyone but the super admin', async () => {
+      await expect(
+        service.update('m-1', 'sl-1', { sellingUnit: 'roll' }, companyAdmin as never),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('turns a unique violation from a race into a conflict', async () => {
+      stubListingLookups({ byId: row() });
+      mockPrisma.supplierListing.update.mockRejectedValue(uniqueViolation());
+      await expect(
+        service.update('m-1', 'sl-1', { supplierCode: 'NEW' }, superAdmin as never),
+      ).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('remove', () => {
+    it('deletes the listing', async () => {
+      stubListingLookups({ byId: row() });
+      mockPrisma.supplierListing.delete.mockResolvedValue(row());
+
+      await expect(service.remove('m-1', 'sl-1', superAdmin as never)).resolves.toEqual({
+        success: true,
+      });
+      expect(mockPrisma.supplierListing.delete).toHaveBeenCalledWith({ where: { id: 'sl-1' } });
+    });
+
+    it('404s for an unknown listing', async () => {
+      await expect(service.remove('m-1', 'nope', superAdmin as never)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockPrisma.supplierListing.delete).not.toHaveBeenCalled();
+    });
+
+    it('is refused for anyone but the super admin', async () => {
+      await expect(service.remove('m-1', 'sl-1', companyAdmin as never)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+  });
+
+  describe('findBySupplierCode', () => {
+    it('finds the listing and its Catalogue Item by supplier and trimmed code', async () => {
+      const material = { id: 'm-1', internalId: 'FT-000042', name: 'TPS cable 2.5mm', uom: 'm' };
+      stubListingLookups({ byCode: { ...row(), material } });
+
+      await expect(service.findBySupplierCode('v-1', ' TLE-2.5TPS ')).resolves.toEqual({
+        ...dto(),
+        material,
+      });
+      expect(mockPrisma.supplierListing.findUnique.mock.calls[0][0].where).toEqual({
+        supplierId_supplierCode: { supplierId: 'v-1', supplierCode: 'TLE-2.5TPS' },
+      });
+    });
+
+    it('returns null when the supplier has no listing under the code', async () => {
+      await expect(service.findBySupplierCode('v-1', 'UNKNOWN')).resolves.toBeNull();
+    });
+
+    it('returns null for a blank code without querying', async () => {
+      await expect(service.findBySupplierCode('v-1', '  ')).resolves.toBeNull();
+      expect(mockPrisma.supplierListing.findUnique).not.toHaveBeenCalled();
+    });
+  });
+});

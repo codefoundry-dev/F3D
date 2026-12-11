@@ -207,6 +207,59 @@
       "weightPerPackage": "Weight per package"
     }
   },
+  "supplierListings": {
+    "title": "Supplier listings",
+    "subtitle": "Each supplier's own code, name and selling unit for this item.",
+    "add": "Add listing",
+    "loading": "Loading supplier listings…",
+    "loadFailed": "The supplier listings could not be loaded.",
+    "empty": "No supplier listings yet.",
+    "columns": {
+      "supplier": "Supplier",
+      "supplierCode": "Supplier code",
+      "productName": "Supplier's name for it",
+      "sellingUnit": "Selling unit",
+      "actions": "Actions"
+    },
+    "edit": "Edit",
+    "remove": "Remove",
+    "editAria": "Edit the {{supplier}} listing",
+    "removeAria": "Remove the {{supplier}} listing",
+    "modal": {
+      "addTitle": "Add supplier listing",
+      "editTitle": "Edit supplier listing",
+      "subtitle": "How this supplier lists {{item}}.",
+      "supplierLabel": "Supplier",
+      "supplierPlaceholder": "Choose a supplier",
+      "supplierSearch": "Search suppliers",
+      "allSuppliersListed": "Every supplier already has a listing on this item.",
+      "codeLabel": "Supplier's product code",
+      "codePlaceholder": "As it appears on the supplier's price list",
+      "productNameLabel": "Supplier's name for the product",
+      "sellingUnitLabel": "Selling unit",
+      "sellingUnitPlaceholder": "e.g. drum, box, each",
+      "save": "Save listing",
+      "create": "Add listing",
+      "cancel": "Cancel"
+    },
+    "removeDialog": {
+      "title": "Remove this listing?",
+      "message": "{{supplier}}'s code {{code}} will no longer lead to this item.",
+      "confirm": "Remove listing",
+      "cancel": "Cancel"
+    },
+    "errors": {
+      "supplierRequired": "Select a supplier",
+      "codeRequired": "Enter the supplier's product code",
+      "saveFailed": "The listing could not be saved.",
+      "removeFailed": "The listing could not be removed."
+    },
+    "toasts": {
+      "created": "Listing added for {{supplier}}",
+      "updated": "Listing for {{supplier}} updated",
+      "removed": "Listing removed"
+    }
+  },
   "form": {
     "coreIdentification": "Core Identification",
     "photo": "Photo",

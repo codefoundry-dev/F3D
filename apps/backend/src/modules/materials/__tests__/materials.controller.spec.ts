@@ -29,6 +29,13 @@ const mockCategoriesService = {
   updateCategory: jest.fn(),
 };
 
+const mockSupplierListingsService = {
+  list: jest.fn(),
+  create: jest.fn(),
+  update: jest.fn(),
+  remove: jest.fn(),
+};
+
 const user = { id: 'u-1', email: 'u@test.com', role: 'COMPANY_ADMIN', companyId: 'c-1' };
 
 describe('MaterialsController', () => {
@@ -40,7 +47,34 @@ describe('MaterialsController', () => {
       mockService as never,
       mockStatusService as never,
       mockCategoriesService as never,
+      mockSupplierListingsService as never,
     );
+  });
+
+  it('supplier listing routes delegate to the supplier listings service (FOR-410)', async () => {
+    const listing = { id: 'sl-1' };
+    mockSupplierListingsService.list.mockResolvedValue([listing]);
+    mockSupplierListingsService.create.mockResolvedValue(listing);
+    mockSupplierListingsService.update.mockResolvedValue(listing);
+    mockSupplierListingsService.remove.mockResolvedValue({ success: true });
+    const createDto = { supplierId: 'v-1', supplierCode: 'ABC' } as never;
+    const updateDto = { supplierCode: 'XYZ' } as never;
+
+    await expect(controller.listSupplierListings('m-1', user as never)).resolves.toEqual([listing]);
+    await expect(controller.createSupplierListing('m-1', createDto, user as never)).resolves.toBe(
+      listing,
+    );
+    await expect(
+      controller.updateSupplierListing('m-1', 'sl-1', updateDto, user as never),
+    ).resolves.toBe(listing);
+    await expect(controller.removeSupplierListing('m-1', 'sl-1', user as never)).resolves.toEqual({
+      success: true,
+    });
+
+    expect(mockSupplierListingsService.list).toHaveBeenCalledWith('m-1', user);
+    expect(mockSupplierListingsService.create).toHaveBeenCalledWith('m-1', createDto, user);
+    expect(mockSupplierListingsService.update).toHaveBeenCalledWith('m-1', 'sl-1', updateDto, user);
+    expect(mockSupplierListingsService.remove).toHaveBeenCalledWith('m-1', 'sl-1', user);
   });
 
   it('listMaterials delegates to service', async () => {

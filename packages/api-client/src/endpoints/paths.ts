@@ -279,6 +279,9 @@ export const MATERIALS_PATHS = {
   archive: (id: string) => `/materials/${id}/archive`,
   restore: (id: string) => `/materials/${id}/restore`,
   favourite: (id: string) => `/materials/${id}/favourite`,
+  supplierListings: (id: string) => `/materials/${id}/supplier-listings`,
+  supplierListingById: (id: string, listingId: string) =>
+    `/materials/${id}/supplier-listings/${listingId}`,
 } as const;
 
 // ── Vendors ─────────────────────────────────────────────────────────────────
