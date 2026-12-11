@@ -35,4 +35,12 @@ TypeScript 5.x (strict mode) — all apps and packages share a: Follow standard 
 - 001-procurement-platform: Added TypeScript 5.x (strict mode) — all apps and packages share a
 
 <!-- MANUAL ADDITIONS START -->
+
+## Jira ticket status
+
+Whenever a Jira ticket (FOR-…) is being worked on:
+
+1. Move it to **In Progress** before starting the work.
+2. Move it to **REVIEW** once the changes are pushed or merged.
+
 <!-- MANUAL ADDITIONS END -->
