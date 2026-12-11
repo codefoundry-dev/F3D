@@ -6,20 +6,21 @@ investigation from Decision 21 in [phase-3-decisions.md](phase-3-decisions.md). 
 
 ## Result
 
-| Supplier             | Finding                                         | Collect from the website?        | File needed from Ayo? |
-| -------------------- | ----------------------------------------------- | -------------------------------- | --------------------- |
-| Sparky Direct        | Open to collection                              | Yes                              | No                    |
-| Uniquip              | Open to collection                              | Yes                              | No                    |
-| WAGO                 | Open to collection                              | Yes                              | No                    |
-| APEC Cables          | Open, but PDF datasheets only                   | Not worth it                     | Yes                   |
-| City Electric Supply | Banned by the site's terms                      | No                               | Yes                   |
-| Lawrence & Hanson    | Behind a trade login, and banned by terms       | No                               | Yes                   |
-| Blackwoods           | Blocks non-browser clients, and banned by terms | No                               | Yes                   |
-| Middy's              | Blocked, in a browser as well                   | No                               | Yes                   |
-| 4Cabling             | Blocks non-browser clients; open in a browser   | Yes, with a browser (Ayo agreed) | No                    |
+| Supplier             | Finding                                         | Collect from the website?        | File needed from Ayo?            |
+| -------------------- | ----------------------------------------------- | -------------------------------- | -------------------------------- |
+| Sparky Direct        | Open to collection                              | Yes                              | No                               |
+| Uniquip              | Open to collection                              | Yes                              | No                               |
+| WAGO                 | Open to collection                              | Yes                              | No                               |
+| APEC Cables          | Open; product data is in PDF datasheets         | Yes, from the datasheets         | For prices and drum lengths only |
+| City Electric Supply | Banned by the site's terms                      | No                               | Yes                              |
+| Lawrence & Hanson    | Behind a trade login, and banned by terms       | No                               | Yes                              |
+| Blackwoods           | Blocks non-browser clients, and banned by terms | No                               | Yes                              |
+| Middy's              | Blocked, in a browser as well                   | No                               | Yes                              |
+| 4Cabling             | Blocks non-browser clients; open in a browser   | Yes, with a browser (Ayo agreed) | No                               |
 
-Four sites can be collected from: three are open, and Ayo agreed on 2026-12-11 to 4Cabling being
-collected with a browser. Five need a product file.
+Five sites can be collected from: three are open websites, APEC Cables is open through its PDF
+datasheets, and Ayo agreed on 2026-12-11 to 4Cabling being collected with a browser. Four need a
+product file.
 
 ## How each site was checked
 
@@ -79,10 +80,18 @@ Two limits on these findings:
 
 - A small static site with no `robots.txt` and no terms of use page.
 - There are no product pages. The products page links to about 45 PDF datasheets, one per cable
-  family, with the sizes in tables inside each PDF.
-- No barcodes, pictures or prices. Part numbers were not confirmed from the one datasheet opened.
-- Collecting from PDFs would be slow and unreliable for the little it gives. A product file from
-  APEC is the better source.
+  family. Three were read in full.
+- Each datasheet is one page of readable text with a table of one row per cable size. Every row has
+  an APEC product code, for example `IVM105` for 1.5 mm² single core building wire. That is roughly
+  400 to 600 products across the site.
+- Fields available: product code, conductor size, insulation and sheath thickness, diameter, mass
+  per 100 m, and for the family the cable type, voltage rating, standard and colours.
+- Not available: a product name per row (it has to be built from the family title and the size), a
+  code for each colour on most rows, drum or coil lengths, barcodes, prices, and a picture per
+  product.
+- The tables differ between datasheets and some rows wrap onto two lines, so each layout needs its
+  own reading rules and the result needs a check by eye.
+- A file from APEC is still the only source for prices and drum lengths.
 
 ## Not open to collection
 
@@ -143,8 +152,11 @@ Two limits on these findings:
 
 ## What Ayo needs to do
 
-Ask these five suppliers for a product file, with prices if they will give them: Lawrence & Hanson,
-Blackwoods, City Electric Supply, Middy's and APEC Cables.
+Ask these four suppliers for a product file, with prices if they will give them: Lawrence & Hanson,
+Blackwoods, City Electric Supply and Middy's.
+
+Ask APEC Cables for a price list with drum lengths. We can build APEC's product list from its
+datasheets, so this one does not hold anything up.
 
 The file is most useful with these columns: the supplier's product code, product name, manufacturer,
 manufacturer part number, barcode, selling unit, pack quantity, price, and a picture link if they
@@ -159,22 +171,25 @@ the content. We do not recommend collecting either without the supplier's permis
 >
 > Thanks for the supplier list. We checked all nine websites.
 >
-> We can collect product data from four of them: Sparky Direct, Uniquip, WAGO and 4Cabling. We are
-> starting on those now.
+> We can collect product data from five of them: Sparky Direct, Uniquip, WAGO, 4Cabling and APEC
+> Cables. We are starting on those now.
 >
-> We cannot collect from the other five, so we need a product file from each:
+> We cannot collect from the other four, so we need a product file from each:
 >
 > - Lawrence & Hanson: the catalogue is behind the eBranch trade login, and the site's terms forbid
 >   copying.
 > - City Electric Supply and Blackwoods: the sites' terms forbid copying or storing their content.
 > - Middy's: the site refused every request we made, in a browser as well. We were outside
 >   Australia, so it may only open there.
-> - APEC Cables: the site has PDF datasheets only, with no product list.
 >
 > Could you ask each of them for a product file, with trade prices if they will share them? CSV or
 > Excel works. The columns we need are: their product code, product name, manufacturer, manufacturer
 > part number, barcode, selling unit, pack quantity (for example 100 m per drum), price, and a
 > picture link if they have one.
+>
+> For APEC Cables we can build the product list from the datasheets on their site, but those have no
+> prices or drum lengths. If APEC will share a price list that shows drum lengths, that would fill
+> the gap.
 >
 > The files take time on the suppliers' side, so the sooner the requests go out the better.
 >
@@ -184,10 +199,11 @@ the content. We do not recommend collecting either without the supplier's permis
 ## What this means for FOR-413
 
 - Start the website collection with Sparky Direct, Uniquip and WAGO, then 4Cabling with a browser at
-  the two-second delay its `robots.txt` asks for.
+  the two-second delay its `robots.txt` asks for. APEC Cables is a separate job: reading tables out
+  of about 45 PDFs.
 - Sparky Direct and WAGO give barcodes and manufacturer part numbers, which are the strongest keys
   for matching listings across suppliers (FOR-414).
-- None of the four sites gives the selling unit or Pack Quantity as its own field. Both will have to
-  be read from the product name or left empty.
-- The file import has to be ready for the five suppliers above. Their files may arrive after the
+- None of the five sources gives the selling unit or Pack Quantity as its own field. Both will have
+  to be read from the product name or left empty.
+- The file import has to be ready for the four suppliers above. Their files may arrive after the
   team's break (21 December to 3 January).
