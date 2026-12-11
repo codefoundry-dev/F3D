@@ -64,7 +64,14 @@ async function fillStep1() {
     target: { value: 'Colorbond Roofing Sheet' },
   });
   await selectDropdownOption('Select category', 'Roofing');
-  await selectDropdownOption('Select UoM', 'sheet');
+  // The super admin adds to the Master Catalogue, so the unit is the item's Base
+  // Unit from the fixed list (FOR-411); a contributor's private material keeps
+  // the plain unit field.
+  if (screen.queryByRole('button', { name: /Select the Base Unit/i })) {
+    await selectDropdownOption('Select the Base Unit', 'Sheet');
+  } else {
+    await selectDropdownOption('Select UoM', 'sheet');
+  }
   await selectDropdownOption('Select country', 'Australia');
 }
 
@@ -93,6 +100,19 @@ describe('CreateMaterialPage', () => {
       expect(screen.getByText('Material name is required')).toBeInTheDocument();
     });
     expect(screen.queryByText('Dimensions')).not.toBeInTheDocument();
+  });
+
+  it('offers the super admin only the fixed unit list for the Base Unit (FOR-411)', async () => {
+    renderPage();
+    await screen.findByRole('heading', { name: 'Core Identification' });
+
+    expect(screen.getByText('Base Unit')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Select the Base Unit/i }));
+    expect(await screen.findByRole('option', { name: 'Metre (m)' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Each (ea)' })).toBeInTheDocument();
+    // Spellings from the old free-form list are not units of their own.
+    expect(screen.queryByRole('option', { name: 'lm' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'each' })).not.toBeInTheDocument();
   });
 
   it('advances through all three steps and submits a mapped create payload', async () => {

@@ -137,6 +137,58 @@ describe('MaterialCataloguePage', () => {
     expect(screen.getByText('$12.50')).toBeInTheDocument();
   });
 
+  describe('units to fix (FOR-411)', () => {
+    const facetsWith = (unitsToFix: number) => ({
+      manufacturers: [],
+      uoms: [],
+      materialTypes: [],
+      countriesOfOrigin: [],
+      unitsToFix,
+    });
+
+    it('tells the super admin how many items have a unit off the list and filters to them', async () => {
+      permissionSet.current = new Set(['material.approve']);
+      mockedGetFacets.mockResolvedValue(facetsWith(2));
+      mockedGetMaterials.mockResolvedValue(page([{ name: 'Portland Cement' }]));
+
+      renderPage();
+
+      const banner = await screen.findByTestId('units-to-fix-banner');
+      expect(banner).toHaveTextContent(
+        '2 Master Catalogue items have a unit that is not in the unit list.',
+      );
+      const listCalls = () =>
+        mockedGetMaterials.mock.calls
+          .map(([params]) => params as apiClient.MaterialListQueryParams)
+          .filter((params) => params.status === 'PUBLIC');
+      expect(listCalls().some((params) => params.unitNotInList)).toBe(false);
+
+      fireEvent.click(screen.getByTestId('units-to-fix-toggle'));
+
+      await waitFor(() => expect(listCalls().some((params) => params.unitNotInList)).toBe(true));
+      expect(screen.getByTestId('units-to-fix-banner')).toHaveTextContent(
+        'Showing only the items whose unit is not in the unit list',
+      );
+      expect(screen.getByTestId('units-to-fix-toggle')).toHaveTextContent('Show all items');
+    });
+
+    it('says nothing when every unit is on the list, or to anyone but the super admin', async () => {
+      permissionSet.current = new Set(['material.approve']);
+      mockedGetFacets.mockResolvedValue(facetsWith(0));
+      mockedGetMaterials.mockResolvedValue(page([{ name: 'Portland Cement' }]));
+      const first = renderPage();
+      await screen.findByText('Portland Cement');
+      expect(screen.queryByTestId('units-to-fix-banner')).not.toBeInTheDocument();
+      first.unmount();
+
+      permissionSet.current = new Set();
+      mockedGetFacets.mockResolvedValue(facetsWith(2));
+      renderPage();
+      await screen.findByText('Portland Cement');
+      expect(screen.queryByTestId('units-to-fix-banner')).not.toBeInTheDocument();
+    });
+  });
+
   it('hides the Pending and Archived tabs without material.approve', async () => {
     mockedGetMaterials.mockResolvedValue(page([{ name: 'Portland Cement' }]));
 

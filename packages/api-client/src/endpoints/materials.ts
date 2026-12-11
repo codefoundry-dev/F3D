@@ -24,6 +24,8 @@ export interface MaterialListQueryParams {
   sortDir?: 'asc' | 'desc';
   /** When true, restricts the list to the current user's favourited materials (US 4.03). */
   favourite?: boolean;
+  /** When true, only Master Catalogue items whose unit is not on the unit list (FOR-411). */
+  unitNotInList?: boolean;
 }
 
 export interface CreateMaterialInput {
@@ -137,6 +139,11 @@ export interface MaterialFacetsDto {
   uoms: string[];
   materialTypes: string[];
   countriesOfOrigin: string[];
+  /**
+   * Master Catalogue items whose unit is not on the fixed unit list (FOR-411).
+   * Counted for the super admin only; 0 for everyone else.
+   */
+  unitsToFix: number;
 }
 
 // ── Detail / update shapes (US 4.01) ──────────────────────────────────────────
@@ -610,7 +617,10 @@ export interface SupplierListingDto {
   supplierCode: string;
   /** The supplier's own name for the product. */
   productName: string | null;
+  /** A code from the fixed unit list. */
   sellingUnit: string | null;
+  /** Pack Quantity: how many of the item's Base Unit one selling unit holds. */
+  packQuantity: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -620,6 +630,8 @@ export interface CreateSupplierListingInput {
   supplierCode: string;
   productName?: string;
   sellingUnit?: string;
+  /** Null clears it. */
+  packQuantity?: number | null;
 }
 
 /** The supplier cannot be changed on an existing listing. */

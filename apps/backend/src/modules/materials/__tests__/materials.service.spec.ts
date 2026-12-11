@@ -29,6 +29,7 @@ const mockPrisma = {
   rfqLineItem: { count: jest.fn() },
   quoteResponseLineItem: { count: jest.fn() },
   bomItem: { count: jest.fn() },
+  supplierListing: { count: jest.fn() },
   materialListItem: { count: jest.fn(), createMany: jest.fn(), deleteMany: jest.fn() },
   materialList: {
     findFirst: jest.fn(),
@@ -351,6 +352,17 @@ describe('MaterialsService', () => {
       expect(orderBy).toEqual({ nameCi: 'asc' });
     });
 
+    it('unitNotInList keeps only Master Catalogue items whose unit is not on the list', async () => {
+      await service.listMaterials(
+        { page: 1, take: 25, skip: 0, unitNotInList: true } as never,
+        superAdmin,
+      );
+
+      const where = mockPrisma.material.findMany.mock.calls[0][0].where;
+      expect(where.companyId).toBeNull();
+      expect(where.uom.notIn).toEqual(expect.arrayContaining(['ea', 'm', 'kg']));
+    });
+
     it('falls back to case-insensitive name sort for unknown sortBy', async () => {
       await service.listMaterials(
         { page: 1, take: 25, skip: 0, sortBy: 'unknown', sortDir: 'desc' } as never,
@@ -385,7 +397,24 @@ describe('MaterialsService', () => {
         uoms: ['bag', 'ton'],
         materialTypes: [],
         countriesOfOrigin: [],
+        unitsToFix: 0,
       });
+      // Only the super admin fixes units, so nobody else is given the count.
+      expect(mockPrisma.material.count).not.toHaveBeenCalled();
+    });
+
+    it('counts, for the super admin, the Master Catalogue items whose unit is not on the list', async () => {
+      mockPrisma.material.findMany.mockResolvedValue([]);
+      mockPrisma.material.count.mockResolvedValue(2);
+
+      const result = await service.getFacets(superAdmin);
+
+      expect(result.unitsToFix).toBe(2);
+      const where = mockPrisma.material.count.mock.calls[0][0].where;
+      expect(where.companyId).toBeNull();
+      expect(where.status).toBe(MaterialStatus.PUBLIC);
+      expect(where.uom.notIn).toEqual(expect.arrayContaining(['ea', 'm', 'drum']));
+      expect(where.uom.notIn).not.toContain('4ft');
     });
 
     it('runs one DISTINCT query per facet, scoped to the user visibility envelope', async () => {
@@ -628,6 +657,47 @@ describe('MaterialsService', () => {
       expect(createData.status).toBe(MaterialStatus.PUBLIC);
       // A SuperAdmin create is a PUBLIC, shared catalogue row (no owning company).
       expect(createData.companyId).toBeNull();
+    });
+
+    const created = (uom: string, companyId: string | null) => ({
+      id: 'm-new',
+      name: 'New Material',
+      category: { id: 'cat-1', name: 'Steel' },
+      uom,
+      status: companyId === null ? MaterialStatus.PUBLIC : MaterialStatus.PRIVATE,
+      companyId,
+      createdAt: new Date('2026-03-01T10:00:00Z'),
+      updatedAt: new Date('2026-03-01T10:00:00Z'),
+    });
+
+    it("stores a Master Catalogue item's Base Unit as its code from the unit list", async () => {
+      mockPrisma.material.findFirst.mockResolvedValue(null);
+      mockPrisma.materialCategory.findUnique.mockResolvedValue({ id: 'cat-1' });
+      mockPrisma.material.create.mockResolvedValue(created('m', null));
+
+      await service.createMaterial({ ...dto, uom: ' Metres ' } as never, superAdmin);
+
+      expect(mockPrisma.material.create.mock.calls[0][0].data.uom).toBe('m');
+    });
+
+    it('refuses a Master Catalogue item whose unit is not on the unit list', async () => {
+      mockPrisma.material.findFirst.mockResolvedValue(null);
+      mockPrisma.materialCategory.findUnique.mockResolvedValue({ id: 'cat-1' });
+
+      const attempt = service.createMaterial({ ...dto, uom: '4ft' } as never, superAdmin);
+      await expect(attempt).rejects.toThrow(BadRequestException);
+      await expect(attempt).rejects.toThrow('"4ft" is not in the unit list');
+      expect(mockPrisma.material.create).not.toHaveBeenCalled();
+    });
+
+    it("leaves a private material's unit as typed", async () => {
+      mockPrisma.material.findFirst.mockResolvedValue(null);
+      mockPrisma.materialCategory.findUnique.mockResolvedValue({ id: 'cat-1' });
+      mockPrisma.material.create.mockResolvedValue(created('4ft', 'comp-1'));
+
+      await service.createMaterial({ ...dto, uom: '4ft' } as never, companyAdmin);
+
+      expect(mockPrisma.material.create.mock.calls[0][0].data.uom).toBe('4ft');
     });
 
     it('creates material with PRIVATE status for non-SuperAdmin', async () => {
@@ -1796,6 +1866,79 @@ describe('MaterialsService', () => {
       createdAt: new Date('2026-03-01T10:00:00Z'),
       updatedAt: new Date('2026-03-02T10:00:00Z'),
     };
+
+    describe('Base Unit (FOR-411)', () => {
+      beforeEach(() => {
+        mockPrisma.supplierListing.count.mockResolvedValue(0);
+        mockPrisma.material.update.mockImplementation(({ data }: { data: object }) =>
+          Promise.resolve({ ...loaded, ...data }),
+        );
+      });
+
+      it('stores a changed Base Unit as its code from the unit list', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue({ ...loaded });
+
+        const result = await service.updateMaterial('m-1', { uom: 'Mtr' }, superAdmin);
+
+        expect(mockPrisma.material.update.mock.calls[0][0].data.uom).toBe('m');
+        expect(result.uom).toBe('m');
+      });
+
+      it('refuses a Base Unit that is not on the unit list', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue({ ...loaded });
+
+        await expect(service.updateMaterial('m-1', { uom: '4ft' }, superAdmin)).rejects.toThrow(
+          '"4ft" is not in the unit list',
+        );
+        expect(mockPrisma.material.update).not.toHaveBeenCalled();
+      });
+
+      it('lets an item keep an old unit that is not on the list while other fields change', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue({ ...loaded, uom: '4ft' });
+
+        await service.updateMaterial('m-1', { uom: '4ft', description: 'Fixed' }, superAdmin);
+
+        expect(mockPrisma.material.update.mock.calls[0][0].data).toMatchObject({
+          uom: '4ft',
+          description: 'Fixed',
+        });
+      });
+
+      it('refuses to change the Base Unit while listings hold a Pack Quantity counted in it', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue({ ...loaded });
+        mockPrisma.supplierListing.count.mockResolvedValue(2);
+
+        const attempt = service.updateMaterial('m-1', { uom: 'ea' }, superAdmin);
+        await expect(attempt).rejects.toThrow(ConflictException);
+        await expect(attempt).rejects.toThrow('2 supplier listing(s)');
+        expect(mockPrisma.supplierListing.count).toHaveBeenCalledWith({
+          where: { materialId: 'm-1', packQuantity: { not: null } },
+        });
+        expect(mockPrisma.material.update).not.toHaveBeenCalled();
+      });
+
+      it('checks a proposed Base Unit before queuing a change request', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue({ ...loaded });
+
+        await expect(service.updateMaterial('m-1', { uom: '4ft' }, companyAdmin)).rejects.toThrow(
+          BadRequestException,
+        );
+        expect(mockPrisma.materialChangeRequest.create).not.toHaveBeenCalled();
+      });
+
+      it("leaves a private material's unit as typed", async () => {
+        mockPrisma.material.findUnique.mockResolvedValue({
+          ...loaded,
+          status: MaterialStatus.PRIVATE,
+          companyId: 'comp-1',
+        });
+
+        await service.updateMaterial('m-1', { uom: '4ft' }, companyAdmin);
+
+        expect(mockPrisma.material.update.mock.calls[0][0].data.uom).toBe('4ft');
+        expect(mockPrisma.supplierListing.count).not.toHaveBeenCalled();
+      });
+    });
 
     it('queues a change request for a non-SuperAdmin instead of mutating the material (Phase 3)', async () => {
       mockPrisma.material.findUnique.mockResolvedValue({ ...loaded });

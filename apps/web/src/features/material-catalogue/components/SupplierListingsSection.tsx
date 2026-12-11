@@ -1,5 +1,6 @@
 import { type SupplierListingDto } from '@forethread/api-client';
 import { useTranslation } from '@forethread/i18n';
+import { listingConversion, unitLabel } from '@forethread/shared-types/client';
 import { Button, ConfirmDialog } from '@forethread/ui-components';
 import { useState } from 'react';
 
@@ -17,18 +18,24 @@ export interface SupplierListingsSectionProps {
    * listing it is offered as the starting code of a new one.
    */
   legacyCode?: string | null;
+  /** The item's Base Unit: what every listing's Pack Quantity is counted in. */
+  baseUnit: string;
   canManage: boolean;
 }
 
+const quantityFormat = new Intl.NumberFormat('en-AU', { maximumFractionDigits: 4 });
+
 /**
  * The Supplier Listings of a Master Catalogue item (FOR-410, ADR-0021): each
- * supplier's own product code, name and selling unit for it. A table on wide
- * screens, stacked cards on a phone.
+ * supplier's own product code, name and selling unit for it, and what a price
+ * from that supplier is a price for, in the item's Base Unit (FOR-411). A table
+ * on wide screens, stacked cards on a phone.
  */
 export function SupplierListingsSection({
   materialId,
   itemName,
   legacyCode,
+  baseUnit,
   canManage,
 }: SupplierListingsSectionProps) {
   const { t } = useTranslation(['materialCatalogue']);
@@ -42,6 +49,37 @@ export function SupplierListingsSection({
   const listings = data ?? [];
   const code = legacyCode?.trim();
   const startingCode = code && !listings.some((l) => l.supplierCode === code) ? code : undefined;
+
+  // What a price from this supplier is a price for. Without a Pack Quantity a
+  // price per drum cannot be read as a price per metre.
+  const priceBasis = (l: SupplierListingDto, idSuffix = '') => {
+    const conversion = listingConversion({
+      baseUnit,
+      sellingUnit: l.sellingUnit,
+      packQuantity: l.packQuantity,
+    });
+    if (!conversion.known) {
+      return (
+        <span
+          className="text-muted-foreground"
+          data-testid={`supplier-listing-basis-${l.id}${idSuffix}`}
+        >
+          {t('supplierListings.priceBasis.unknown')}
+        </span>
+      );
+    }
+    return (
+      <span data-testid={`supplier-listing-basis-${l.id}${idSuffix}`}>
+        {conversion.sameUnit
+          ? t('supplierListings.priceBasis.perBaseUnit', { baseUnit })
+          : t('supplierListings.priceBasis.perPack', {
+              sellingUnit: l.sellingUnit,
+              quantity: quantityFormat.format(conversion.baseUnitsPerSellingUnit),
+              baseUnit,
+            })}
+      </span>
+    );
+  };
 
   // Both layouts are in the DOM (CSS shows one), so the card's ids differ.
   const actions = (l: SupplierListingDto, idSuffix = '') =>
@@ -121,6 +159,9 @@ export function SupplierListingsSection({
                     <th className="py-2 pr-4 font-medium">
                       {t('supplierListings.columns.sellingUnit')}
                     </th>
+                    <th className="py-2 pr-4 font-medium">
+                      {t('supplierListings.columns.priceBasis')}
+                    </th>
                     {canManage && (
                       <th className="py-2 font-medium">
                         <span className="sr-only">{t('supplierListings.columns.actions')}</span>
@@ -134,7 +175,10 @@ export function SupplierListingsSection({
                       <td className="py-2 pr-4 font-medium">{l.supplier.name}</td>
                       <td className="py-2 pr-4">{l.supplierCode}</td>
                       <td className="py-2 pr-4">{l.productName ?? DASH}</td>
-                      <td className="py-2 pr-4">{l.sellingUnit ?? DASH}</td>
+                      <td className="py-2 pr-4">
+                        {l.sellingUnit ? unitLabel(l.sellingUnit) : DASH}
+                      </td>
+                      <td className="py-2 pr-4">{priceBasis(l)}</td>
                       {canManage && (
                         <td className="py-2">
                           <div className="flex justify-end">{actions(l)}</div>
@@ -172,7 +216,15 @@ export function SupplierListingsSection({
                       <dt className="text-muted-foreground">
                         {t('supplierListings.columns.sellingUnit')}
                       </dt>
-                      <dd className="text-right text-foreground">{l.sellingUnit ?? DASH}</dd>
+                      <dd className="text-right text-foreground">
+                        {l.sellingUnit ? unitLabel(l.sellingUnit) : DASH}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">
+                        {t('supplierListings.columns.priceBasis')}
+                      </dt>
+                      <dd className="text-right text-foreground">{priceBasis(l, '-card')}</dd>
                     </div>
                   </dl>
                   {canManage && <div className="mt-3">{actions(l, '-card')}</div>}
@@ -187,6 +239,7 @@ export function SupplierListingsSection({
         <SupplierListingModal
           materialId={materialId}
           itemName={itemName}
+          baseUnit={baseUnit}
           listing={editing}
           listedSupplierIds={listings.map((l) => l.supplier.id)}
           defaults={{ supplierCode: startingCode }}

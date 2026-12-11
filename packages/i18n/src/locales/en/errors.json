@@ -197,7 +197,12 @@
     "supplierNotFound": "Supplier not found",
     "supplierCodeRequired": "The supplier's product code is required",
     "supplierListingExists": "This item already has a listing for this supplier",
-    "supplierCodeTaken": "This supplier already uses this code for {{item}}"
+    "supplierCodeTaken": "This supplier already uses this code for {{item}}",
+    "unitNotInList": "\"{{unit}}\" is not in the unit list. Choose a unit from the list.",
+    "baseUnitHasPackQuantities": "{{count}} supplier listing(s) on this item have a Pack Quantity counted in its Base Unit. Clear those quantities before changing the Base Unit.",
+    "packQuantityNeedsSellingUnit": "A Pack Quantity needs a selling unit",
+    "packQuantityNeedsBaseUnit": "Give the item a Base Unit from the unit list before recording a Pack Quantity",
+    "packQuantitySameUnit": "This listing sells in the item's Base Unit, so its Pack Quantity can only be 1"
   },
   "materialLists": {
     "notFound": "Material list not found",

@@ -1,15 +1,26 @@
 import { type SupplierListingDto } from '@forethread/api-client';
 import { useTranslation } from '@forethread/i18n';
-import { Button, CustomDropdown, GridModal, Input, useDebounce } from '@forethread/ui-components';
+import { isUnitCode } from '@forethread/shared-types/client';
+import {
+  Button,
+  CustomDropdown,
+  GridModal,
+  Input,
+  onDecimalOnly,
+  useDebounce,
+} from '@forethread/ui-components';
 import MaterialCatalogueIcon from '@forethread/ui-components/assets/icons/material-catalogue.svg?react';
 import { type FormEvent, useMemo, useState } from 'react';
 
 import { useSupplierListingMutations, useSupplierOptions } from '../hooks/useSupplierListings';
+import { unitListOptions, withValue } from '../lib/materialFormOptions';
 
 export interface SupplierListingModalProps {
   materialId: string;
   /** The item's name, for the modal's subtitle. */
   itemName: string;
+  /** The item's Base Unit: what the Pack Quantity is counted in. */
+  baseUnit: string;
   /** When provided, the modal edits this listing; otherwise it adds one. */
   listing?: SupplierListingDto | null;
   /** Suppliers that already have a listing on this item (one per supplier). */
@@ -23,10 +34,15 @@ export interface SupplierListingModalProps {
  * Add or edit a Supplier Listing (FOR-410): which supplier, their own product
  * code, the name they use and the unit they sell in. The supplier is fixed
  * once the listing exists.
+ *
+ * The selling unit comes from the fixed unit list, and the Pack Quantity says
+ * how many of the item's Base Unit one selling unit holds (FOR-411). It is
+ * optional: left empty, the listing's conversion is simply not known yet.
  */
 export function SupplierListingModal({
   materialId,
   itemName,
+  baseUnit,
   listing,
   listedSupplierIds = [],
   defaults,
@@ -46,7 +62,16 @@ export function SupplierListingModal({
   const [sellingUnit, setSellingUnit] = useState(
     listing ? (listing.sellingUnit ?? '') : (defaults?.sellingUnit ?? ''),
   );
-  const [fieldError, setFieldError] = useState<{ supplier?: string; code?: string }>({});
+  const [packQuantity, setPackQuantity] = useState(
+    listing?.packQuantity === null || listing?.packQuantity === undefined
+      ? ''
+      : String(listing.packQuantity),
+  );
+  const [fieldError, setFieldError] = useState<{
+    supplier?: string;
+    code?: string;
+    packQuantity?: string;
+  }>({});
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const [supplierSearch, setSupplierSearch] = useState('');
@@ -62,20 +87,49 @@ export function SupplierListingModal({
   const nothingToOffer =
     !isEdit && suppliers.isSuccess && supplierOptions.length === 0 && debouncedSearch === '';
 
+  // A unit an older listing holds that is not on the list stays selectable,
+  // so the listing can be saved without changing it.
+  const sellingUnitOptions = useMemo(
+    () => [
+      { value: '', label: t('supplierListings.modal.sellingUnitNone') },
+      ...withValue(unitListOptions, sellingUnit),
+    ],
+    [sellingUnit, t],
+  );
+
+  // A Pack Quantity counts the Base Unit inside one selling unit, so it needs
+  // both, and there is nothing to convert when they are the same unit.
+  const sameUnit = sellingUnit !== '' && sellingUnit === baseUnit;
+  const baseUnitListed = isUnitCode(baseUnit);
+  const packQuantityOff = sellingUnit === '' || sameUnit || !baseUnitListed;
+  const packQuantityHint = !baseUnitListed
+    ? t('supplierListings.modal.packQuantityNeedsBaseUnit')
+    : sellingUnit === ''
+      ? t('supplierListings.modal.packQuantityNoUnit')
+      : sameUnit
+        ? t('supplierListings.modal.packQuantitySameUnit')
+        : t('supplierListings.modal.packQuantityHint', { baseUnit, sellingUnit });
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const code = supplierCode.trim();
-    const errors: { supplier?: string; code?: string } = {};
+    const typedQuantity = packQuantityOff ? '' : packQuantity.trim();
+    const quantity = typedQuantity === '' ? null : Number(typedQuantity);
+    const errors: { supplier?: string; code?: string; packQuantity?: string } = {};
     if (!isEdit && !supplierId) errors.supplier = t('supplierListings.errors.supplierRequired');
     if (!code) errors.code = t('supplierListings.errors.codeRequired');
+    if (quantity !== null && !(Number.isFinite(quantity) && quantity > 0)) {
+      errors.packQuantity = t('supplierListings.errors.packQuantityInvalid');
+    }
     setFieldError(errors);
-    if (errors.supplier || errors.code) return;
+    if (errors.supplier || errors.code || errors.packQuantity) return;
 
     setSaveError(null);
     const fields = {
       supplierCode: code,
       productName: productName.trim(),
-      sellingUnit: sellingUnit.trim(),
+      sellingUnit,
+      packQuantity: quantity,
     };
     const handlers = {
       onSuccess: onClose,
@@ -171,17 +225,54 @@ export function SupplierListingModal({
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="supplier-listing-unit" className="text-sm font-medium text-foreground">
+          <span className="text-sm font-medium text-foreground">
             {t('supplierListings.modal.sellingUnitLabel')}
+          </span>
+          <div data-testid="supplier-listing-unit">
+            <CustomDropdown
+              options={sellingUnitOptions}
+              value={sellingUnit}
+              onChange={setSellingUnit}
+              placeholder={t('supplierListings.modal.sellingUnitPlaceholder')}
+              searchable
+              searchPlaceholder={t('supplierListings.modal.sellingUnitSearch')}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="supplier-listing-pack-quantity"
+            className="text-sm font-medium text-foreground"
+          >
+            {t('supplierListings.modal.packQuantityLabel')}
           </label>
           <Input
-            id="supplier-listing-unit"
-            value={sellingUnit}
-            onChange={(e) => setSellingUnit(e.target.value)}
-            placeholder={t('supplierListings.modal.sellingUnitPlaceholder')}
-            maxLength={50}
-            data-testid="supplier-listing-unit"
+            id="supplier-listing-pack-quantity"
+            inputMode="decimal"
+            onKeyDown={onDecimalOnly}
+            value={packQuantityOff ? '' : packQuantity}
+            onChange={(e) => {
+              setPackQuantity(e.target.value);
+              setFieldError((f) => ({ ...f, packQuantity: undefined }));
+            }}
+            placeholder={packQuantityOff ? '' : t('supplierListings.modal.packQuantityPlaceholder')}
+            disabled={packQuantityOff}
+            aria-describedby="supplier-listing-pack-quantity-hint"
+            data-testid="supplier-listing-pack-quantity"
           />
+          <p
+            id="supplier-listing-pack-quantity-hint"
+            className="text-xs text-muted-foreground"
+            data-testid="supplier-listing-pack-quantity-hint"
+          >
+            {packQuantityHint}
+          </p>
+          {fieldError.packQuantity && (
+            <p role="alert" className="text-sm text-destructive">
+              {fieldError.packQuantity}
+            </p>
+          )}
         </div>
 
         {saveError && (

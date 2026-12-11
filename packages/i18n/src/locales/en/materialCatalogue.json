@@ -161,6 +161,7 @@
     "changeRejectFailed": "Could not reject the edit request."
   },
   "detail": {
+    "unitNotInList": "Not in the unit list",
     "loading": "Loading material…",
     "notFound": "This material could not be found.",
     "back": "Back to catalogue",
@@ -176,6 +177,7 @@
       "internalId": "Internal ID",
       "materialCode": "Material code",
       "companyCode": "Company code",
+      "baseUnit": "Base Unit",
       "materialName": "Material Name",
       "status": "Status",
       "categories": "Categories",
@@ -207,9 +209,16 @@
       "weightPerPackage": "Weight per package"
     }
   },
+  "unitsToFix": {
+    "banner_one": "{{count}} Master Catalogue item has a unit that is not in the unit list.",
+    "banner_other": "{{count}} Master Catalogue items have a unit that is not in the unit list.",
+    "show": "Show them",
+    "showing": "Showing only the items whose unit is not in the unit list. Open one and choose its Base Unit.",
+    "clear": "Show all items"
+  },
   "supplierListings": {
     "title": "Supplier listings",
-    "subtitle": "Each supplier's own code, name and selling unit for this item.",
+    "subtitle": "Each supplier's own code, name and selling unit for this item, and how that unit converts to the Base Unit.",
     "add": "Add listing",
     "loading": "Loading supplier listings…",
     "loadFailed": "The supplier listings could not be loaded.",
@@ -219,7 +228,13 @@
       "supplierCode": "Supplier code",
       "productName": "Supplier's name for it",
       "sellingUnit": "Selling unit",
+      "priceBasis": "Price basis",
       "actions": "Actions"
+    },
+    "priceBasis": {
+      "perBaseUnit": "Per {{baseUnit}}",
+      "perPack": "Per {{sellingUnit}} of {{quantity}} {{baseUnit}}",
+      "unknown": "Conversion not known"
     },
     "edit": "Edit",
     "remove": "Remove",
@@ -237,7 +252,15 @@
       "codePlaceholder": "As it appears on the supplier's price list",
       "productNameLabel": "Supplier's name for the product",
       "sellingUnitLabel": "Selling unit",
-      "sellingUnitPlaceholder": "e.g. drum, box, each",
+      "sellingUnitPlaceholder": "Choose a unit",
+      "sellingUnitSearch": "Search units",
+      "sellingUnitNone": "No selling unit",
+      "packQuantityLabel": "Pack Quantity",
+      "packQuantityPlaceholder": "e.g. 100",
+      "packQuantityHint": "How many {{baseUnit}} one {{sellingUnit}} holds. Leave it empty if you do not know.",
+      "packQuantityNoUnit": "Choose a selling unit to record how many of the Base Unit it holds.",
+      "packQuantitySameUnit": "This listing sells in the item's Base Unit, so there is nothing to convert.",
+      "packQuantityNeedsBaseUnit": "This item's unit is not in the unit list. Give the item a Base Unit before recording a Pack Quantity.",
       "save": "Save listing",
       "create": "Add listing",
       "cancel": "Cancel"
@@ -251,6 +274,7 @@
     "errors": {
       "supplierRequired": "Select a supplier",
       "codeRequired": "Enter the supplier's product code",
+      "packQuantityInvalid": "Enter a number greater than zero",
       "saveFailed": "The listing could not be saved.",
       "removeFailed": "The listing could not be removed."
     },
@@ -273,6 +297,9 @@
     "selectCategory": "Select category",
     "selectMaterialType": "Select Material type",
     "selectUom": "Select UoM",
+    "selectBaseUnit": "Select the Base Unit",
+    "baseUnitHint": "The one unit this item is counted in. A supplier's own selling unit goes on its listing.",
+    "unitNotInList": "\"{{unit}}\" is not in the unit list. Choose the unit this item is counted in.",
     "selectItemType": "Select Item type",
     "selectCountry": "Select country",
     "selectColour": "Select colour",
@@ -288,6 +315,7 @@
       "category": "Category",
       "materialType": "Material type",
       "unitOfMeasure": "Unit of Measure",
+      "baseUnit": "Base Unit",
       "itemType": "Item type",
       "manufacturer": "Manufacturer / Brand",
       "manufacturerPlaceholder": "e.g., BuildTech",

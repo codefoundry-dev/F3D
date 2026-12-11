@@ -1,3 +1,4 @@
+import { unitLabel, UNITS } from '@forethread/shared-types/client';
 import { type DropdownOption } from '@forethread/ui-components';
 
 /**
@@ -97,6 +98,15 @@ export const uomOptions: DropdownOption[] = toOptions([
   'L',
   'mL',
 ]);
+
+/**
+ * The fixed unit list (FOR-411): the only choices for a Master Catalogue
+ * item's Base Unit and for a Supplier Listing's selling unit.
+ */
+export const unitListOptions: DropdownOption[] = UNITS.map((u) => ({
+  value: u.code,
+  label: unitLabel(u.code),
+}));
 
 /** Length / linear dimensions (Length, Width, Height, Diameter, Thickness). */
 export const lengthUomOptions: DropdownOption[] = toOptions(['mm', 'cm', 'm']);

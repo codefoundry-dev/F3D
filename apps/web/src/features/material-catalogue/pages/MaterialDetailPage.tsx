@@ -1,6 +1,7 @@
 import { type MaterialDetailDto, type MaterialDimensions } from '@forethread/api-client';
 import { useTranslation } from '@forethread/i18n';
 import { usePageTitleStore } from '@forethread/rfq-shared';
+import { isUnitCode, unitLabel } from '@forethread/shared-types/client';
 import { Button } from '@forethread/ui-components';
 import BackArrowIcon from '@forethread/ui-components/assets/icons/back-arrow.svg?react';
 import EditIcon from '@forethread/ui-components/assets/icons/edit.svg?react';
@@ -215,9 +216,26 @@ export default function MaterialDetailPage() {
             <Field label={t('detail.fields.materialType')} field="materialType">
               {val(material.materialType)}
             </Field>
-            <Field label={t('detail.fields.unitOfMeasure')} field="uom">
-              {val(material.uom)}
-            </Field>
+            {material.companyId ? (
+              <Field label={t('detail.fields.unitOfMeasure')} field="uom">
+                {val(material.uom)}
+              </Field>
+            ) : (
+              // A Master Catalogue item is counted in one Base Unit (FOR-411).
+              <Field label={t('detail.fields.baseUnit')} field="uom">
+                <span data-testid="material-detail-base-unit">
+                  {isUnitCode(material.uom) ? unitLabel(material.uom) : val(material.uom)}
+                </span>
+                {!isUnitCode(material.uom) && (
+                  <span
+                    className="ml-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive"
+                    data-testid="material-detail-unit-not-in-list"
+                  >
+                    {t('detail.unitNotInList')}
+                  </span>
+                )}
+              </Field>
+            )}
             <Field label={t('detail.fields.itemType')} field="itemType">
               {val(material.itemType)}
             </Field>
@@ -279,6 +297,7 @@ export default function MaterialDetailPage() {
           materialId={material.id}
           itemName={material.name}
           legacyCode={material.sku}
+          baseUnit={material.uom}
           canManage={has('material.manageSupplierListings')}
         />
       )}

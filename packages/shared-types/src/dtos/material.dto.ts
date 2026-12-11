@@ -8,8 +8,10 @@ import {
   IsNumber,
   IsObject,
   IsOptional,
+  IsPositive,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
@@ -117,6 +119,15 @@ export class MaterialListQueryDto extends BasePaginationQueryDto {
   // Arrives as the query string "true"/"false"; coerce explicitly so that any
   // value other than the literal "true" (or a real boolean true) reads as false
   // (plain Boolean("false") would be truthy).
+  // ── Units to fix (FOR-411) ───────────────────────────────────────────────
+  // When true, only Master Catalogue items whose unit is not on the fixed unit
+  // list: the ones the super admin still has to give a Base Unit.
+  @ApiPropertyOptional({ description: 'Only Master Catalogue items whose unit is not on the list' })
+  @Transform(({ value }: { value: unknown }) => value === true || value === 'true')
+  @IsBoolean()
+  @IsOptional()
+  unitNotInList?: boolean;
+
   @ApiPropertyOptional({ description: "Only the current user's favourites" })
   @Transform(({ value }: { value: unknown }) => value === true || value === 'true')
   @IsBoolean()
@@ -599,7 +610,13 @@ export interface SupplierListingDto {
   supplierCode: string;
   /** The supplier's own name for the product. */
   productName: string | null;
+  /** A code from the fixed unit list (`units.ts`). */
   sellingUnit: string | null;
+  /**
+   * Pack Quantity: how many of the item's Base Unit one selling unit holds.
+   * Null when it has not been recorded.
+   */
+  packQuantity: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -630,6 +647,17 @@ export class CreateSupplierListingDto {
   @MaxLength(50)
   @IsOptional()
   sellingUnit?: string;
+
+  /**
+   * Pack Quantity: how many of the item's Base Unit one selling unit holds.
+   * Null clears it (the conversion is then not known).
+   */
+  @ApiPropertyOptional({ nullable: true })
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @IsPositive()
+  @Max(999_999_999)
+  @IsOptional()
+  packQuantity?: number | null;
 }
 
 /**
@@ -655,6 +683,17 @@ export class UpdateSupplierListingDto {
   @MaxLength(50)
   @IsOptional()
   sellingUnit?: string;
+
+  /**
+   * Pack Quantity: how many of the item's Base Unit one selling unit holds.
+   * Null clears it (the conversion is then not known).
+   */
+  @ApiPropertyOptional({ nullable: true })
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @IsPositive()
+  @Max(999_999_999)
+  @IsOptional()
+  packQuantity?: number | null;
 }
 
 /**
@@ -669,6 +708,11 @@ export interface MaterialFacetsDto {
   uoms: string[];
   materialTypes: string[];
   countriesOfOrigin: string[];
+  /**
+   * Master Catalogue items whose unit is not on the fixed unit list (FOR-411).
+   * Counted for the super admin, who fixes them; 0 for everyone else.
+   */
+  unitsToFix: number;
 }
 
 /** The material list a company catalogue upload landed in. */

@@ -203,4 +203,40 @@ describe('MaterialDetailPage', () => {
     expect(await screen.findByText('Material code')).toBeInTheDocument();
     expect(screen.queryByText('Company code')).not.toBeInTheDocument();
   });
+
+  describe('Base Unit (FOR-411)', () => {
+    it("shows a Master Catalogue item's unit as its Base Unit, by name", async () => {
+      mockedGetMaterial.mockResolvedValue(detail({ companyId: null, uom: 'm' }));
+
+      renderDetail();
+
+      expect(await screen.findByText('Base Unit')).toBeInTheDocument();
+      expect(screen.getByTestId('material-detail-base-unit')).toHaveTextContent('Metre (m)');
+      expect(screen.queryByTestId('material-detail-unit-not-in-list')).not.toBeInTheDocument();
+      expect(screen.queryByText('Unit of Measure')).not.toBeInTheDocument();
+    });
+
+    it('keeps and flags a unit that is not in the unit list', async () => {
+      mockedGetMaterial.mockResolvedValue(detail({ companyId: null, uom: '4ft' }));
+
+      renderDetail();
+
+      expect(await screen.findByTestId('material-detail-base-unit')).toHaveTextContent('4ft');
+      expect(screen.getByTestId('material-detail-unit-not-in-list')).toHaveTextContent(
+        'Not in the unit list',
+      );
+    });
+
+    it("leaves a private material's unit as a plain Unit of Measure", async () => {
+      mockedGetMaterial.mockResolvedValue(
+        detail({ companyId: 'comp-1', status: 'PRIVATE', uom: '4ft' }),
+      );
+
+      renderDetail();
+
+      expect(await screen.findByText('Unit of Measure')).toBeInTheDocument();
+      expect(screen.queryByText('Base Unit')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('material-detail-unit-not-in-list')).not.toBeInTheDocument();
+    });
+  });
 });

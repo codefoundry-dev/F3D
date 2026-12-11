@@ -16,12 +16,16 @@ import {
   type MaterialProperties,
   type MaterialSuggestionDto,
   type MaterialSuggestionsResponseDto,
+  type UnitCode,
   CreateMaterialDto,
   DetectMaterialDuplicatesDto,
   MaterialListQueryDto,
   ResolveMaterialChangeDto,
+  UNIT_CODES,
   UpdateMaterialDto,
   buildPaginationMeta,
+  isUnitCode,
+  normalizeUnit,
 } from '@forethread/shared-types';
 import {
   BadRequestException,
@@ -115,6 +119,19 @@ function catalogueRichFields(item: CatalogueLineItem): CatalogueRichFields {
     costCode: nullableTrim(item.costCode),
     taxCode: nullableTrim(item.taxCode),
   };
+}
+
+/** Master Catalogue items whose unit is not on the fixed unit list (FOR-411). */
+const UNIT_NOT_IN_LIST_WHERE = {
+  companyId: null,
+  uom: { notIn: [...UNIT_CODES] },
+} satisfies Prisma.MaterialWhereInput;
+
+/** The unit's code from the fixed list ("Mtr" is `m`), or a 400 naming what was typed. */
+function requireListedUnit(raw: string): UnitCode {
+  const unit = normalizeUnit(raw);
+  if (!unit) throw new BadRequestException(ERR.materials.unitNotInList(raw.trim()));
+  return unit;
 }
 
 /** Drop null-valued keys, so a Prisma update leaves those columns untouched. */
@@ -240,7 +257,7 @@ export class MaterialsService {
         a.localeCompare(b),
       );
 
-    const [manufacturers, uoms, materialTypes, countriesOfOrigin] = await Promise.all([
+    const [manufacturers, uoms, materialTypes, countriesOfOrigin, unitsToFix] = await Promise.all([
       this.prisma.material.findMany({
         where,
         select: { manufacturer: true },
@@ -265,6 +282,12 @@ export class MaterialsService {
         distinct: ['countryOfOrigin'],
         orderBy: { countryOfOrigin: 'asc' },
       }),
+      // The super admin fixes units that are not on the list (FOR-411).
+      user.role === UserRole.SUPER_ADMIN
+        ? this.prisma.material.count({
+            where: { ...UNIT_NOT_IN_LIST_WHERE, status: MaterialStatus.PUBLIC },
+          })
+        : 0,
     ]);
 
     return {
@@ -272,6 +295,7 @@ export class MaterialsService {
       uoms: cleanSort(uoms.map((m) => m.uom)),
       materialTypes: cleanSort(materialTypes.map((m) => m.materialType)),
       countriesOfOrigin: cleanSort(countriesOfOrigin.map((m) => m.countryOfOrigin)),
+      unitsToFix,
     };
   }
 
@@ -478,6 +502,10 @@ export class MaterialsService {
       await this.assertCompanyCodeUsable(sku, companyId);
     }
 
+    // A Master Catalogue item is counted in a Base Unit from the fixed list
+    // (FOR-411). A private material's unit stays as typed.
+    const uom = companyId === null ? requireListedUnit(dto.uom) : dto.uom;
+
     const material = await this.prisma.material.create({
       // Persist the full Core-identification + Additional-properties payload from
       // the "Add new material item" wizard (US 4.01 Phase 2). Optional string
@@ -486,7 +514,7 @@ export class MaterialsService {
       data: {
         name: dto.name,
         categoryId,
-        uom: dto.uom,
+        uom,
         upc: dto.upc ?? null,
         manufacturer: dto.manufacturer ?? null,
         description: dto.description ?? null,
@@ -888,6 +916,8 @@ export class MaterialsService {
       )`;
     });
 
+    const unitCodes = [...UNIT_CODES];
+
     // Must name the partial unique index of the importer's own scope.
     const conflictTarget =
       companyId === null
@@ -906,7 +936,15 @@ export class MaterialsService {
         ON CONFLICT ${conflictTarget} DO UPDATE SET
           name = EXCLUDED.name,
           category_id = EXCLUDED.category_id,
-          uom = EXCLUDED.uom,
+          -- A Master Catalogue item that already has a Base Unit from the unit
+          -- list keeps it when the file's unit is not on the list (FOR-411).
+          uom = CASE
+            WHEN materials.company_id IS NULL
+              AND materials.uom = ANY(${unitCodes}::text[])
+              AND NOT (EXCLUDED.uom = ANY(${unitCodes}::text[]))
+            THEN materials.uom
+            ELSE EXCLUDED.uom
+          END,
           upc = EXCLUDED.upc,
           manufacturer = EXCLUDED.manufacturer,
           description = EXCLUDED.description,
@@ -976,15 +1014,17 @@ export class MaterialsService {
     // its own private rows, never a PUBLIC or another company's row (US 4.02).
     const existing = await this.prisma.material.findFirst({
       where: { name: { equals: name, mode: 'insensitive' }, status, companyId },
-      select: { id: true },
+      select: { id: true, uom: true },
     });
 
     if (existing) {
+      // As in upsertSkuBatch: a listed Base Unit is not replaced by an unlisted one.
+      const keepUnit = companyId === null && isUnitCode(existing.uom) && !isUnitCode(data.uom);
       await this.prisma.material.update({
         where: { id: existing.id },
         // Mirrors the COALESCE in upsertSkuBatch: a null rich field means "the
         // file didn't say", so leave whatever the row already carries.
-        data: { ...data, ...dropNullValues(rich) },
+        data: { ...data, ...(keepUnit ? { uom: existing.uom } : {}), ...dropNullValues(rich) },
       });
       return { id: existing.id, wasUpdated: true };
     }
@@ -1119,6 +1159,11 @@ export class MaterialsService {
 
     if (query.uom) {
       where.uom = query.uom;
+    }
+
+    // Master Catalogue items still waiting for a Base Unit from the list (FOR-411).
+    if (query.unitNotInList === true) {
+      Object.assign(where, UNIT_NOT_IN_LIST_WHERE);
     }
 
     if (query.materialType) {
@@ -1312,7 +1357,7 @@ export class MaterialsService {
    * paths; re-run at approval time since catalogue state may have drifted.
    */
   private async validateMaterialEdit(
-    existing: Pick<Material, 'name' | 'companyId' | 'status' | 'categoryId' | 'sku'>,
+    existing: Pick<Material, 'name' | 'companyId' | 'status' | 'categoryId' | 'sku' | 'uom'>,
     dto: UpdateMaterialDto,
     id: string,
   ): Promise<void> {
@@ -1336,6 +1381,23 @@ export class MaterialsService {
       });
       if (duplicate) {
         throw new ConflictException(ERR.materials.duplicateName);
+      }
+    }
+
+    // A Master Catalogue item's unit is its Base Unit (FOR-411): it must come
+    // from the fixed list. Sending back the unit it already has is not a change,
+    // so an item whose old unit is not on the list can still have its other
+    // fields edited.
+    if (existing.companyId === null && dto.uom !== undefined && dto.uom !== existing.uom) {
+      const unit = requireListedUnit(dto.uom);
+      if (unit !== existing.uom) {
+        // Every Pack Quantity on the item's listings counts the current Base Unit.
+        const counted = await this.prisma.supplierListing.count({
+          where: { materialId: id, packQuantity: { not: null } },
+        });
+        if (counted > 0) {
+          throw new ConflictException(ERR.materials.baseUnitHasPackQuantities(counted));
+        }
       }
     }
 
@@ -1375,7 +1437,10 @@ export class MaterialsService {
       data.category = { connect: { id: dto.categoryId } };
     }
     assign('name', 'name');
-    assign('uom', 'uom');
+    if (dto.uom !== undefined) {
+      // A Base Unit is stored as its code from the list ("Metre" becomes "m").
+      data.uom = current.companyId === null ? (normalizeUnit(dto.uom) ?? dto.uom) : dto.uom;
+    }
     assign('upc', 'upc');
     assign('manufacturer', 'manufacturer');
     assign('description', 'description');

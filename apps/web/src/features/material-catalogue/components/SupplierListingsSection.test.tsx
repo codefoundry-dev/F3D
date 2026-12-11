@@ -38,6 +38,7 @@ function listing(over: Partial<apiClient.SupplierListingDto> = {}): apiClient.Su
     supplierCode: 'TLE-2.5TPS',
     productName: '2.5mm TPS cable 100M DRUM',
     sellingUnit: 'drum',
+    packQuantity: null,
     createdAt: '2026-12-11T00:00:00.000Z',
     updatedAt: '2026-12-11T00:00:00.000Z',
     ...over,
@@ -63,6 +64,12 @@ function conflict(message: string) {
   });
 }
 
+/** Pick a unit in the modal's selling-unit dropdown by its label. */
+async function chooseSellingUnit(label: string) {
+  fireEvent.click(within(screen.getByTestId('supplier-listing-unit')).getByRole('button'));
+  fireEvent.click(await screen.findByRole('option', { name: label }));
+}
+
 function renderSection(props: Partial<Parameters<typeof SupplierListingsSection>[0]> = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -73,6 +80,7 @@ function renderSection(props: Partial<Parameters<typeof SupplierListingsSection>
         materialId="mat-1"
         itemName="TPS cable 2.5mm"
         legacyCode={null}
+        baseUnit="m"
         canManage
         {...props}
       />
@@ -94,8 +102,44 @@ describe('SupplierListingsSection', () => {
     expect(row).toHaveTextContent('TLE Electrical');
     expect(row).toHaveTextContent('TLE-2.5TPS');
     expect(row).toHaveTextContent('2.5mm TPS cable 100M DRUM');
-    expect(row).toHaveTextContent('drum');
+    expect(row).toHaveTextContent('Drum');
     expect(mockedList).toHaveBeenCalledWith('mat-1');
+  });
+
+  it('shows the price basis in the Base Unit when the Pack Quantity is known', async () => {
+    mockedList.mockResolvedValue([
+      listing({ packQuantity: 100 }),
+      listing({ id: 'sl-2', supplier: { id: 'v-mmem', name: 'Middy’s' }, sellingUnit: 'm' }),
+    ]);
+    renderSection();
+
+    expect(await screen.findByTestId('supplier-listing-basis-sl-1')).toHaveTextContent(
+      'Per drum of 100 m',
+    );
+    // Sold in the Base Unit itself: nothing to convert.
+    expect(screen.getByTestId('supplier-listing-basis-sl-2')).toHaveTextContent('Per m');
+  });
+
+  it('says the conversion is not known for a listing with no Pack Quantity', async () => {
+    renderSection();
+
+    expect(await screen.findByTestId('supplier-listing-basis-sl-1')).toHaveTextContent(
+      'Conversion not known',
+    );
+  });
+
+  it("does not convert while the item's own unit is not in the unit list", async () => {
+    mockedList.mockResolvedValue([listing({ packQuantity: 100 })]);
+    renderSection({ baseUnit: '4ft' });
+
+    expect(await screen.findByTestId('supplier-listing-basis-sl-1')).toHaveTextContent(
+      'Conversion not known',
+    );
+    fireEvent.click(screen.getByTestId('supplier-listing-edit-sl-1'));
+    expect(screen.getByTestId('supplier-listing-pack-quantity')).toBeDisabled();
+    expect(screen.getByTestId('supplier-listing-pack-quantity-hint')).toHaveTextContent(
+      'Give the item a Base Unit',
+    );
   });
 
   it('says so when the item has no listings', async () => {
@@ -130,13 +174,27 @@ describe('SupplierListingsSection', () => {
     fireEvent.click(option);
 
     fireEvent.change(screen.getByTestId('supplier-listing-code'), { target: { value: ' M-778 ' } });
-    fireEvent.change(screen.getByTestId('supplier-listing-unit'), { target: { value: 'box' } });
+    // No unit yet, so there is nothing for a Pack Quantity to count.
+    expect(screen.getByTestId('supplier-listing-pack-quantity')).toBeDisabled();
+    await chooseSellingUnit('Box');
+    expect(screen.getByTestId('supplier-listing-pack-quantity-hint')).toHaveTextContent(
+      'How many m one box holds',
+    );
+    fireEvent.change(screen.getByTestId('supplier-listing-pack-quantity'), {
+      target: { value: '250' },
+    });
     fireEvent.click(screen.getByTestId('supplier-listing-submit'));
 
     await waitFor(() => expect(mockedCreate).toHaveBeenCalled());
     expect(mockedCreate.mock.calls[0].slice(0, 2)).toEqual([
       'mat-1',
-      { supplierId: 'v-mmem', supplierCode: 'M-778', productName: '', sellingUnit: 'box' },
+      {
+        supplierId: 'v-mmem',
+        supplierCode: 'M-778',
+        productName: '',
+        sellingUnit: 'box',
+        packQuantity: 250,
+      },
     ]);
     await waitFor(() =>
       expect(screen.queryByTestId('supplier-listing-form')).not.toBeInTheDocument(),
@@ -182,7 +240,7 @@ describe('SupplierListingsSection', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByTestId('supplier-listing-code')).toHaveValue('TLE-2.5TPS');
 
-    fireEvent.change(screen.getByTestId('supplier-listing-unit'), { target: { value: 'roll' } });
+    await chooseSellingUnit('Roll');
     fireEvent.click(screen.getByTestId('supplier-listing-submit'));
 
     await waitFor(() => expect(mockedUpdate).toHaveBeenCalled());
@@ -193,8 +251,39 @@ describe('SupplierListingsSection', () => {
         supplierCode: 'TLE-2.5TPS',
         productName: '2.5mm TPS cable 100M DRUM',
         sellingUnit: 'roll',
+        packQuantity: null,
       },
     ]);
+  });
+
+  it('refuses a Pack Quantity that is not more than zero', async () => {
+    renderSection();
+    await screen.findByTestId('supplier-listing-row-sl-1');
+
+    fireEvent.click(screen.getByTestId('supplier-listing-edit-sl-1'));
+    fireEvent.change(screen.getByTestId('supplier-listing-pack-quantity'), {
+      target: { value: '0' },
+    });
+    fireEvent.click(screen.getByTestId('supplier-listing-submit'));
+
+    expect(screen.getByText('Enter a number greater than zero')).toBeInTheDocument();
+    expect(mockedUpdate).not.toHaveBeenCalled();
+  });
+
+  it('sends no Pack Quantity for a listing that sells in the Base Unit', async () => {
+    mockedList.mockResolvedValue([listing({ packQuantity: 100 })]);
+    mockedUpdate.mockResolvedValue(listing({ sellingUnit: 'm' }));
+    renderSection();
+    await screen.findByTestId('supplier-listing-row-sl-1');
+
+    fireEvent.click(screen.getByTestId('supplier-listing-edit-sl-1'));
+    expect(screen.getByTestId('supplier-listing-pack-quantity')).toHaveValue('100');
+    await chooseSellingUnit('Metre (m)');
+    expect(screen.getByTestId('supplier-listing-pack-quantity')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('supplier-listing-submit'));
+
+    await waitFor(() => expect(mockedUpdate).toHaveBeenCalled());
+    expect(mockedUpdate.mock.calls[0][2]).toMatchObject({ sellingUnit: 'm', packQuantity: null });
   });
 
   it('shows why a save was refused and keeps the form open', async () => {

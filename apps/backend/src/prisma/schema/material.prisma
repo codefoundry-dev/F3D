@@ -49,6 +49,11 @@ model Material {
   // column). It is optional only so it is never required on create.
   nameCi                 String?        @map("name_ci")
   categoryId             String         @map("category_id")
+  // On a Master Catalogue item (company_id NULL) this is its Base Unit
+  // (FOR-411, ADR-0021): a code from the fixed unit list in shared-types
+  // `units.ts`. A value from before the list that no known spelling explains is
+  // kept as it was until the super admin fixes it. On a private material it is
+  // still free text.
   uom                    String         @db.VarChar(50)
   upc                    String?        @db.VarChar(100)
   manufacturer           String?        @db.VarChar(255)
@@ -142,7 +147,11 @@ model SupplierListing {
   supplierCode String   @map("supplier_code") @db.VarChar(100)
   // The supplier's own name for the product.
   productName  String?  @map("product_name") @db.VarChar(255)
+  // A code from the fixed unit list (FOR-411).
   sellingUnit  String?  @map("selling_unit") @db.VarChar(50)
+  // Pack Quantity: how many of the item's Base Unit one selling unit holds (one
+  // drum = 100 metres). NULL means the conversion is not known.
+  packQuantity Decimal? @map("pack_quantity") @db.Decimal(18, 4)
   createdById  String?  @map("created_by_id")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")

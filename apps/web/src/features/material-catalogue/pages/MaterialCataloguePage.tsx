@@ -131,6 +131,9 @@ export default function MaterialCataloguePage() {
   const [uom, setUom] = useState('');
   const [materialType, setMaterialType] = useState('');
   const [countryOfOrigin, setCountryOfOrigin] = useState('');
+  // Super admin: only the Master Catalogue items still to be given a Base Unit
+  // from the unit list (FOR-411).
+  const [unitsToFixOnly, setUnitsToFixOnly] = useState(false);
   const [sortBy, setSortBy] = useState<MaterialSortKey | undefined>(undefined);
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
@@ -200,6 +203,7 @@ export default function MaterialCataloguePage() {
       uom: uom || undefined,
       materialType: materialType || undefined,
       countryOfOrigin: countryOfOrigin || undefined,
+      unitNotInList: (unitsToFixOnly && activeTab === 'public') || undefined,
       sortBy,
       sortDir: sortBy ? sortDir : undefined,
     }),
@@ -212,6 +216,8 @@ export default function MaterialCataloguePage() {
       uom,
       materialType,
       countryOfOrigin,
+      unitsToFixOnly,
+      activeTab,
       sortBy,
       sortDir,
     ],
@@ -590,6 +596,33 @@ export default function MaterialCataloguePage() {
                   );
                 })}
               </div>
+            </div>
+          )}
+
+          {/* Units that the migration to the fixed list could not place: the
+              super admin opens each item and chooses its Base Unit (FOR-411). */}
+          {activeTab === 'public' && canApprove && (facets.unitsToFix > 0 || unitsToFixOnly) && (
+            <div
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+              role="status"
+              data-testid="units-to-fix-banner"
+            >
+              <span>
+                {unitsToFixOnly
+                  ? t('unitsToFix.showing')
+                  : t('unitsToFix.banner', { count: facets.unitsToFix })}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setUnitsToFixOnly((v) => !v);
+                  setPage(1);
+                }}
+                data-testid="units-to-fix-toggle"
+              >
+                {unitsToFixOnly ? t('unitsToFix.clear') : t('unitsToFix.show')}
+              </Button>
             </div>
           )}
 

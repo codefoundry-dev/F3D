@@ -32,6 +32,7 @@ export * from './dtos/invoice-match.dto';
 // Validation utils
 export * from './validation';
 export * from './sender-label';
+export * from './units';
 
 // Zod schemas (client-side validation)
 export * from './schemas/auth.schema';

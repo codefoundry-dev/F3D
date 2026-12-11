@@ -262,6 +262,12 @@ export const ERR = {
     supplierCodeRequired: errors.materials.supplierCodeRequired,
     supplierListingExists: errors.materials.supplierListingExists,
     supplierCodeTaken: (item: string) => t(errors.materials.supplierCodeTaken, { item }),
+    unitNotInList: (unit: string) => t(errors.materials.unitNotInList, { unit }),
+    baseUnitHasPackQuantities: (count: number) =>
+      t(errors.materials.baseUnitHasPackQuantities, { count }),
+    packQuantityNeedsSellingUnit: errors.materials.packQuantityNeedsSellingUnit,
+    packQuantityNeedsBaseUnit: errors.materials.packQuantityNeedsBaseUnit,
+    packQuantitySameUnit: errors.materials.packQuantitySameUnit,
   },
 
   // ── Material lists (US 5.05) ───────────────────────────────

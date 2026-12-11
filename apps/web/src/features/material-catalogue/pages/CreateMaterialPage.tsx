@@ -202,6 +202,7 @@ export default function CreateMaterialPage() {
               // Only the catalogue's Super-Admin adds to the Master Catalogue;
               // everyone else creates a private material with a Company Code.
               companyCode={!has('material.approve')}
+              baseUnit={has('material.approve')}
             />
           )}
           {step === 2 && <AdditionalPropertiesFields categories={categories} />}

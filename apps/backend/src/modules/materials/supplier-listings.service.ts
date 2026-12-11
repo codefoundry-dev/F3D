@@ -2,6 +2,8 @@ import {
   type SupplierListingDto,
   type SupplierListingMatchDto,
   CreateSupplierListingDto,
+  isUnitCode,
+  normalizeUnit,
   UpdateSupplierListingDto,
 } from '@forethread/shared-types';
 import {
@@ -27,6 +29,10 @@ type ListingWithSupplier = Prisma.SupplierListingGetPayload<{
  * Supplier Listings (FOR-410, ADR-0021): one supplier's own record of a
  * Catalogue Item. A Master Catalogue item has many, at most one per supplier,
  * and a supplier's code belongs to one listing. The super admin curates them.
+ *
+ * A listing's selling unit comes from the fixed unit list, and its Pack
+ * Quantity says how many of the item's Base Unit one selling unit holds
+ * (FOR-411).
  */
 @Injectable()
 export class SupplierListingsService {
@@ -64,6 +70,9 @@ export class SupplierListingsService {
     }
 
     const supplierCode = requireCode(dto.supplierCode);
+    const sellingUnit = resolveSellingUnit(dto.sellingUnit);
+    const packQuantity = dto.packQuantity ?? null;
+    assertPackQuantity(material.uom, sellingUnit, packQuantity);
 
     const existing = await this.prisma.supplierListing.findUnique({
       where: { materialId_supplierId: { materialId, supplierId: supplier.id } },
@@ -81,7 +90,8 @@ export class SupplierListingsService {
           supplierId: supplier.id,
           supplierCode,
           productName: nullableTrim(dto.productName),
-          sellingUnit: nullableTrim(dto.sellingUnit),
+          sellingUnit,
+          packQuantity,
           createdById: user.id,
         },
         include: { supplier: { select: SUPPLIER_SELECT } },
@@ -114,7 +124,24 @@ export class SupplierListingsService {
       data.supplierCode = supplierCode;
     }
     if (dto.productName !== undefined) data.productName = nullableTrim(dto.productName);
-    if (dto.sellingUnit !== undefined) data.sellingUnit = nullableTrim(dto.sellingUnit);
+
+    // The unit and the quantity are checked together, as they will be stored.
+    if (dto.sellingUnit !== undefined || dto.packQuantity !== undefined) {
+      const sellingUnit =
+        dto.sellingUnit !== undefined
+          ? resolveSellingUnit(dto.sellingUnit, listing.sellingUnit)
+          : listing.sellingUnit;
+      const packQuantity =
+        dto.packQuantity !== undefined
+          ? dto.packQuantity
+          : listing.packQuantity === null
+            ? null
+            : Number(listing.packQuantity);
+      const material = await this.loadMaterial(materialId);
+      assertPackQuantity(material.uom, sellingUnit, packQuantity);
+      data.sellingUnit = sellingUnit;
+      data.packQuantity = packQuantity;
+    }
 
     try {
       const updated = await this.prisma.supplierListing.update({
@@ -166,10 +193,12 @@ export class SupplierListingsService {
     return { ...toDto(listing), material: listing.material };
   }
 
-  private async loadMaterial(id: string): Promise<{ id: string; companyId: string | null }> {
+  private async loadMaterial(
+    id: string,
+  ): Promise<{ id: string; companyId: string | null; uom: string }> {
     const material = await this.prisma.material.findUnique({
       where: { id },
-      select: { id: true, companyId: true },
+      select: { id: true, companyId: true, uom: true },
     });
     if (!material) throw new NotFoundException(ERR.materials.notFound);
     return material;
@@ -219,6 +248,49 @@ function requireCode(raw: string): string {
   return code;
 }
 
+/**
+ * The selling unit as it is stored: a code from the fixed unit list, or null
+ * when none is given. "Drums" is read as `drum`. Anything the list does not
+ * know is refused, except the value an older listing already holds, so that
+ * listing can still be edited.
+ */
+function resolveSellingUnit(
+  raw: string | null | undefined,
+  current?: string | null,
+): string | null {
+  const typed = nullableTrim(raw);
+  if (typed === null) return null;
+  const unit = normalizeUnit(typed);
+  if (unit) return unit;
+  if (current !== null && current !== undefined && typed === current) return current;
+  throw new BadRequestException(ERR.materials.unitNotInList(typed));
+}
+
+/**
+ * A Pack Quantity counts the item's Base Unit inside one selling unit, so it
+ * needs both units to be on the list. A listing that sells in the Base Unit
+ * itself holds exactly one.
+ */
+function assertPackQuantity(
+  baseUnit: string,
+  sellingUnit: string | null,
+  packQuantity: number | null,
+): void {
+  if (packQuantity === null) return;
+  if (sellingUnit === null) {
+    throw new BadRequestException(ERR.materials.packQuantityNeedsSellingUnit);
+  }
+  if (!isUnitCode(sellingUnit)) {
+    throw new BadRequestException(ERR.materials.unitNotInList(sellingUnit));
+  }
+  if (!isUnitCode(baseUnit)) {
+    throw new BadRequestException(ERR.materials.packQuantityNeedsBaseUnit);
+  }
+  if (sellingUnit === baseUnit && packQuantity !== 1) {
+    throw new BadRequestException(ERR.materials.packQuantitySameUnit);
+  }
+}
+
 function nullableTrim(raw: string | null | undefined): string | null {
   const trimmed = (raw ?? '').trim();
   return trimmed.length === 0 ? null : trimmed;
@@ -236,6 +308,7 @@ function toDto(l: ListingWithSupplier): SupplierListingDto {
     supplierCode: l.supplierCode,
     productName: l.productName,
     sellingUnit: l.sellingUnit,
+    packQuantity: l.packQuantity === null ? null : Number(l.packQuantity),
     createdAt: l.createdAt.toISOString(),
     updatedAt: l.updatedAt.toISOString(),
   };

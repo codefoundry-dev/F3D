@@ -32,6 +32,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   supplierCode: 'TLE-2.5TPS',
   productName: '2.5mm TPS cable 100M DRUM',
   sellingUnit: 'drum',
+  packQuantity: null as Prisma.Decimal | null,
   createdById: 'sa-1',
   createdAt: NOW,
   updatedAt: NOW,
@@ -46,6 +47,7 @@ const dto = (over: Record<string, unknown> = {}) => ({
   supplierCode: 'TLE-2.5TPS',
   productName: '2.5mm TPS cable 100M DRUM',
   sellingUnit: 'drum',
+  packQuantity: null as number | null,
   createdAt: NOW.toISOString(),
   updatedAt: NOW.toISOString(),
   ...over,
@@ -78,7 +80,7 @@ describe('SupplierListingsService', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     service = new SupplierListingsService(mockPrisma as never);
-    mockPrisma.material.findUnique.mockResolvedValue({ id: 'm-1', companyId: null });
+    mockPrisma.material.findUnique.mockResolvedValue({ id: 'm-1', companyId: null, uom: 'm' });
     mockPrisma.company.findUnique.mockResolvedValue({ id: 'v-1', type: 'VENDOR' });
     stubListingLookups({});
   });
@@ -125,8 +127,67 @@ describe('SupplierListingsService', () => {
         supplierCode: 'TLE-2.5TPS',
         productName: '2.5mm TPS cable 100M DRUM',
         sellingUnit: 'drum',
+        packQuantity: null,
         createdById: 'sa-1',
       });
+    });
+
+    it('stores the selling unit as its code from the unit list, with the Pack Quantity', async () => {
+      mockPrisma.supplierListing.create.mockResolvedValue(
+        row({ packQuantity: new Prisma.Decimal('100') }),
+      );
+
+      const result = await service.create(
+        'm-1',
+        { ...input, sellingUnit: 'Drums', packQuantity: 100 },
+        superAdmin as never,
+      );
+
+      expect(result).toEqual(dto({ packQuantity: 100 }));
+      expect(mockPrisma.supplierListing.create.mock.calls[0][0].data).toMatchObject({
+        sellingUnit: 'drum',
+        packQuantity: 100,
+      });
+    });
+
+    it('refuses a selling unit that is not on the unit list, naming it', async () => {
+      await expect(
+        service.create('m-1', { ...input, sellingUnit: 'hogshead' }, superAdmin as never),
+      ).rejects.toThrow('"hogshead" is not in the unit list');
+      expect(mockPrisma.supplierListing.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses a Pack Quantity without a selling unit', async () => {
+      await expect(
+        service.create(
+          'm-1',
+          { supplierId: 'v-1', supplierCode: 'A1', packQuantity: 100 },
+          superAdmin as never,
+        ),
+      ).rejects.toThrow('A Pack Quantity needs a selling unit');
+    });
+
+    it("refuses a Pack Quantity while the item's own unit is not on the list", async () => {
+      mockPrisma.material.findUnique.mockResolvedValue({ id: 'm-1', companyId: null, uom: '4ft' });
+      await expect(
+        service.create('m-1', { ...input, packQuantity: 100 }, superAdmin as never),
+      ).rejects.toThrow('Give the item a Base Unit from the unit list');
+      expect(mockPrisma.supplierListing.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses a Pack Quantity other than 1 when the listing sells in the Base Unit', async () => {
+      await expect(
+        service.create(
+          'm-1',
+          { ...input, sellingUnit: 'm', packQuantity: 100 },
+          superAdmin as never,
+        ),
+      ).rejects.toThrow('its Pack Quantity can only be 1');
+
+      mockPrisma.supplierListing.create.mockResolvedValue(row({ sellingUnit: 'm' }));
+      await expect(
+        service.create('m-1', { ...input, sellingUnit: 'm', packQuantity: 1 }, superAdmin as never),
+      ).resolves.toBeDefined();
     });
 
     it('stores a missing name and unit as null', async () => {
@@ -153,7 +214,7 @@ describe('SupplierListingsService', () => {
     });
 
     it("refuses a company's private material", async () => {
-      mockPrisma.material.findUnique.mockResolvedValue({ id: 'm-1', companyId: 'c-1' });
+      mockPrisma.material.findUnique.mockResolvedValue({ id: 'm-1', companyId: 'c-1', uom: 'm' });
       await expect(service.create('m-1', input, superAdmin as never)).rejects.toThrow(
         BadRequestException,
       );
@@ -220,8 +281,76 @@ describe('SupplierListingsService', () => {
       expect(result).toEqual(dto({ sellingUnit: 'roll' }));
       expect(mockPrisma.supplierListing.update.mock.calls[0][0]).toMatchObject({
         where: { id: 'sl-1' },
-        data: { sellingUnit: 'roll' },
+        data: { sellingUnit: 'roll', packQuantity: null },
       });
+    });
+
+    it('sets a Pack Quantity against the unit the listing already has', async () => {
+      stubListingLookups({ byId: row() });
+      mockPrisma.supplierListing.update.mockResolvedValue(
+        row({ packQuantity: new Prisma.Decimal('100.5') }),
+      );
+
+      const result = await service.update(
+        'm-1',
+        'sl-1',
+        { packQuantity: 100.5 },
+        superAdmin as never,
+      );
+
+      expect(result).toEqual(dto({ packQuantity: 100.5 }));
+      expect(mockPrisma.supplierListing.update.mock.calls[0][0].data).toEqual({
+        sellingUnit: 'drum',
+        packQuantity: 100.5,
+      });
+    });
+
+    it('clears a Pack Quantity sent as null', async () => {
+      stubListingLookups({ byId: row({ packQuantity: new Prisma.Decimal('100') }) });
+      mockPrisma.supplierListing.update.mockResolvedValue(row());
+
+      await service.update('m-1', 'sl-1', { packQuantity: null }, superAdmin as never);
+      expect(mockPrisma.supplierListing.update.mock.calls[0][0].data).toEqual({
+        sellingUnit: 'drum',
+        packQuantity: null,
+      });
+    });
+
+    it('refuses to clear the selling unit while a Pack Quantity is kept', async () => {
+      stubListingLookups({ byId: row({ packQuantity: new Prisma.Decimal('100') }) });
+      await expect(
+        service.update('m-1', 'sl-1', { sellingUnit: '' }, superAdmin as never),
+      ).rejects.toThrow('A Pack Quantity needs a selling unit');
+      expect(mockPrisma.supplierListing.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses a kept Pack Quantity when the unit is changed to the Base Unit', async () => {
+      stubListingLookups({ byId: row({ packQuantity: new Prisma.Decimal('100') }) });
+      await expect(
+        service.update('m-1', 'sl-1', { sellingUnit: 'm' }, superAdmin as never),
+      ).rejects.toThrow('its Pack Quantity can only be 1');
+    });
+
+    it('lets an older listing keep a unit that is not on the list, but not gain a new one', async () => {
+      stubListingLookups({ byId: row({ sellingUnit: 'hogshead' }) });
+      mockPrisma.supplierListing.update.mockResolvedValue(row({ sellingUnit: 'hogshead' }));
+
+      await service.update(
+        'm-1',
+        'sl-1',
+        { sellingUnit: 'hogshead', productName: 'Renamed' },
+        superAdmin as never,
+      );
+      expect(mockPrisma.supplierListing.update.mock.calls[0][0].data).toMatchObject({
+        sellingUnit: 'hogshead',
+      });
+
+      await expect(
+        service.update('m-1', 'sl-1', { sellingUnit: 'firkin' }, superAdmin as never),
+      ).rejects.toThrow('"firkin" is not in the unit list');
+      await expect(
+        service.update('m-1', 'sl-1', { packQuantity: 5 }, superAdmin as never),
+      ).rejects.toThrow('"hogshead" is not in the unit list');
     });
 
     it('clears a name sent as an empty string', async () => {

@@ -1,6 +1,6 @@
 import { type MaterialCategoryDto } from '@forethread/api-client';
 import { useTranslation } from '@forethread/i18n';
-import { type MaterialFormValues } from '@forethread/shared-types/client';
+import { isUnitCode, type MaterialFormValues } from '@forethread/shared-types/client';
 import {
   Button,
   CustomDropdown,
@@ -23,6 +23,7 @@ import {
   itemTypeOptions,
   materialTypeOptions,
   standardNormOptions,
+  unitListOptions,
   uomOptions,
   withValue,
 } from '../../lib/materialFormOptions';
@@ -35,6 +36,9 @@ export interface CoreIdentificationFieldsProps {
   /** The material is a company's private one, so its code is the Company Code
    *  (FOR-409): labelled as such, and generated when left empty. */
   companyCode?: boolean;
+  /** The material is a Master Catalogue item, so its unit is its Base Unit
+   *  (FOR-411): labelled as such and chosen from the fixed unit list only. */
+  baseUnit?: boolean;
 }
 
 /**
@@ -50,6 +54,7 @@ export function CoreIdentificationFields({
   categories,
   heading = true,
   companyCode = false,
+  baseUnit = false,
 }: CoreIdentificationFieldsProps) {
   const { t } = useTranslation(['materialCatalogue']);
   const {
@@ -156,20 +161,43 @@ export function CoreIdentificationFields({
               />
             </FormField>
 
-            <FormField label={f('unitOfMeasure')} required error={errors.uom?.message}>
+            <FormField
+              label={f(baseUnit ? 'baseUnit' : 'unitOfMeasure')}
+              required
+              error={errors.uom?.message}
+            >
               <Controller
                 name="uom"
                 control={control}
-                render={({ field }) => (
-                  <CustomDropdown
-                    leftIcon={<FieldIcon field="uom" />}
-                    options={withValue(uomOptions, field.value)}
-                    value={field.value}
-                    onChange={field.onChange}
-                    placeholder={t('form.selectUom')}
-                    error={Boolean(errors.uom)}
-                  />
-                )}
+                render={({ field }) => {
+                  // An item from before the unit list may hold a unit that is
+                  // not on it. It is not offered again: the list is the only choice.
+                  const notInList = baseUnit && Boolean(field.value) && !isUnitCode(field.value);
+                  return (
+                    <>
+                      <CustomDropdown
+                        leftIcon={<FieldIcon field="uom" />}
+                        options={baseUnit ? unitListOptions : withValue(uomOptions, field.value)}
+                        value={notInList ? '' : field.value}
+                        onChange={field.onChange}
+                        placeholder={t(baseUnit ? 'form.selectBaseUnit' : 'form.selectUom')}
+                        error={Boolean(errors.uom) || notInList}
+                        searchable={baseUnit}
+                      />
+                      {baseUnit && (
+                        <p
+                          className={`mt-1.5 text-xs ${notInList ? 'text-destructive' : 'text-muted-foreground'}`}
+                          role={notInList ? 'alert' : undefined}
+                          data-testid="material-form-base-unit-hint"
+                        >
+                          {notInList
+                            ? t('form.unitNotInList', { unit: field.value })
+                            : t('form.baseUnitHint')}
+                        </p>
+                      )}
+                    </>
+                  );
+                }}
               />
             </FormField>
 
