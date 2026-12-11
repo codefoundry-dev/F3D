@@ -437,6 +437,15 @@ export default function MaterialCataloguePage() {
               {t('actions.upload')}
             </Button>
           )}
+          {has('material.manageSupplierListings') && (
+            <Button
+              variant="outline"
+              onClick={() => void navigate(ROUTES.materialCatalogueSupplierListings)}
+              data-testid="material-load-supplier-listings"
+            >
+              {t('actions.loadSupplierListings')}
+            </Button>
+          )}
           {has('material.manageCategories') && (
             <Button
               variant="outline"

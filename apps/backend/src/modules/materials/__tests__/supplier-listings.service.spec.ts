@@ -31,6 +31,10 @@ const row = (over: Record<string, unknown> = {}) => ({
   supplierId: 'v-1',
   supplierCode: 'TLE-2.5TPS',
   productName: '2.5mm TPS cable 100M DRUM',
+  manufacturer: null as string | null,
+  manufacturerPartNumber: null as string | null,
+  barcode: null as string | null,
+  imageUrl: null as string | null,
   sellingUnit: 'drum',
   packQuantity: null as Prisma.Decimal | null,
   createdById: 'sa-1',
@@ -46,6 +50,10 @@ const dto = (over: Record<string, unknown> = {}) => ({
   supplier: { id: 'v-1', name: 'TLE Electrical' },
   supplierCode: 'TLE-2.5TPS',
   productName: '2.5mm TPS cable 100M DRUM',
+  manufacturer: null as string | null,
+  manufacturerPartNumber: null as string | null,
+  barcode: null as string | null,
+  imageUrl: null as string | null,
   sellingUnit: 'drum',
   packQuantity: null as number | null,
   createdAt: NOW.toISOString(),
@@ -258,6 +266,28 @@ describe('SupplierListingsService', () => {
       expect(mockPrisma.supplierListing.create).not.toHaveBeenCalled();
     });
 
+    it('attaches an unmatched listing that already holds the code, keeping its loaded data', async () => {
+      stubListingLookups({ byCode: { id: 'sl-9', materialId: null } });
+      mockPrisma.supplierListing.update.mockResolvedValue(
+        row({ id: 'sl-9', barcode: '9336700010645', productName: 'Loaded name' }),
+      );
+
+      const result = await service.create(
+        'm-1',
+        { supplierId: 'v-1', supplierCode: 'TLE-2.5TPS', sellingUnit: 'Drums', packQuantity: 100 },
+        superAdmin as never,
+      );
+
+      expect(mockPrisma.supplierListing.create).not.toHaveBeenCalled();
+      expect(mockPrisma.supplierListing.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'sl-9' },
+          data: { materialId: 'm-1', sellingUnit: 'drum', packQuantity: 100 },
+        }),
+      );
+      expect(result.barcode).toBe('9336700010645');
+    });
+
     it('turns a unique violation from a race into a conflict', async () => {
       mockPrisma.supplierListing.create.mockRejectedValue(uniqueViolation());
       await expect(service.create('m-1', input, superAdmin as never)).rejects.toThrow(
@@ -396,6 +426,17 @@ describe('SupplierListingsService', () => {
       ).rejects.toThrow(ForbiddenException);
     });
 
+    it("refuses a code held by one of the supplier's unmatched listings", async () => {
+      stubListingLookups({
+        byId: row(),
+        byCode: { id: 'sl-9', material: null },
+      });
+
+      await expect(
+        service.update('m-1', 'sl-1', { supplierCode: 'OTHER' }, superAdmin as never),
+      ).rejects.toThrow(/unmatched listing/);
+    });
+
     it('turns a unique violation from a race into a conflict', async () => {
       stubListingLookups({ byId: row() });
       mockPrisma.supplierListing.update.mockRejectedValue(uniqueViolation());
@@ -441,6 +482,15 @@ describe('SupplierListingsService', () => {
       });
       expect(mockPrisma.supplierListing.findUnique.mock.calls[0][0].where).toEqual({
         supplierId_supplierCode: { supplierId: 'v-1', supplierCode: 'TLE-2.5TPS' },
+      });
+    });
+
+    it('returns an unmatched listing with no item', async () => {
+      stubListingLookups({ byCode: { ...row({ materialId: null }), material: null } });
+
+      await expect(service.findBySupplierCode('v-1', 'TLE-2.5TPS')).resolves.toEqual({
+        ...dto({ materialId: null }),
+        material: null,
       });
     });
 

@@ -81,6 +81,28 @@ export class SupplierListingsService {
     if (existing) {
       throw new ConflictException(ERR.materials.supplierListingExists);
     }
+
+    // The supplier's code may already be held by an unmatched listing from a
+    // load. Adding it here is the match: that listing is attached to this item
+    // and keeps what the load recorded.
+    const unmatched = await this.prisma.supplierListing.findUnique({
+      where: { supplierId_supplierCode: { supplierId: supplier.id, supplierCode } },
+      select: { id: true, materialId: true },
+    });
+    if (unmatched?.materialId === null) {
+      const productName = nullableTrim(dto.productName);
+      const attached = await this.prisma.supplierListing.update({
+        where: { id: unmatched.id },
+        data: {
+          materialId,
+          ...(productName !== null && { productName }),
+          ...(sellingUnit !== null && { sellingUnit }),
+          packQuantity,
+        },
+        include: { supplier: { select: SUPPLIER_SELECT } },
+      });
+      return toDto(attached);
+    }
     await this.assertCodeFree(supplier.id, supplierCode);
 
     try {
@@ -224,6 +246,7 @@ export class SupplierListingsService {
       select: { id: true, material: { select: { internalId: true, name: true } } },
     });
     if (taken && taken.id !== exceptListingId) {
+      if (!taken.material) throw new ConflictException(ERR.materials.supplierCodeUnmatched);
       const item = taken.material.internalId
         ? `${taken.material.internalId} ${taken.material.name}`
         : taken.material.name;
@@ -307,6 +330,10 @@ function toDto(l: ListingWithSupplier): SupplierListingDto {
     supplier: { id: l.supplier.id, name: l.supplier.legalName },
     supplierCode: l.supplierCode,
     productName: l.productName,
+    manufacturer: l.manufacturer,
+    manufacturerPartNumber: l.manufacturerPartNumber,
+    barcode: l.barcode,
+    imageUrl: l.imageUrl,
     sellingUnit: l.sellingUnit,
     packQuantity: l.packQuantity === null ? null : Number(l.packQuantity),
     createdAt: l.createdAt.toISOString(),

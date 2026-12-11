@@ -282,6 +282,8 @@ export const MATERIALS_PATHS = {
   supplierListings: (id: string) => `/materials/${id}/supplier-listings`,
   supplierListingById: (id: string, listingId: string) =>
     `/materials/${id}/supplier-listings/${listingId}`,
+  SUPPLIER_LISTING_LOADS: '/supplier-listing-loads',
+  SUPPLIER_LISTING_LOADS_PREVIEW: '/supplier-listing-loads/preview',
 } as const;
 
 // ── Vendors ─────────────────────────────────────────────────────────────────

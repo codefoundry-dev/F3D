@@ -141,28 +141,64 @@ model Material {
 /// listing, which is how a price list keyed by supplier codes finds our item.
 model SupplierListing {
   id           String   @id @default(uuid())
-  materialId   String   @map("material_id")
+  // NULL while the listing is unmatched: loaded from a supplier's file or
+  // website (FOR-413) and not yet attached to a Catalogue Item.
+  materialId   String?  @map("material_id")
   // The supplier: a platform-wide VENDOR company.
   supplierId   String   @map("supplier_id")
   supplierCode String   @map("supplier_code") @db.VarChar(100)
   // The supplier's own name for the product.
-  productName  String?  @map("product_name") @db.VarChar(255)
+  productName  String?  @map("product_name") @db.VarChar(500)
   // A code from the fixed unit list (FOR-411).
   sellingUnit  String?  @map("selling_unit") @db.VarChar(50)
   // Pack Quantity: how many of the item's Base Unit one selling unit holds (one
   // drum = 100 metres). NULL means the conversion is not known.
   packQuantity Decimal? @map("pack_quantity") @db.Decimal(18, 4)
+  // What the supplier's file or website says about the product (FOR-413).
+  // Matching reads these; they are the supplier's data, not the item's.
+  manufacturer           String? @db.VarChar(255)
+  manufacturerPartNumber String? @map("manufacturer_part_number") @db.VarChar(100)
+  barcode                String? @db.VarChar(50)
+  imageUrl               String? @map("image_url") @db.VarChar(1000)
   createdById  String?  @map("created_by_id")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  material  Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  material  Material? @relation(fields: [materialId], references: [id], onDelete: Cascade)
   supplier  Company  @relation("SupplierListingSupplier", fields: [supplierId], references: [id])
   createdBy User?    @relation("SupplierListingCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@unique([materialId, supplierId], map: "idx_supplier_listings_material_supplier")
   @@unique([supplierId, supplierCode], map: "idx_supplier_listings_supplier_code")
   @@map("supplier_listings")
+}
+
+/// One run that loaded a supplier's products into Supplier Listings (FOR-413):
+/// from the supplier's own file, or from a file collected from its website.
+/// The counts and the skipped rows are the run's report.
+model SupplierListingLoad {
+  id             String   @id @default(uuid())
+  supplierId     String   @map("supplier_id")
+  // FILE (the supplier's own file) or WEBSITE (collected from its website).
+  source         String   @db.VarChar(20)
+  fileName       String?  @map("file_name") @db.VarChar(255)
+  rowCount       Int      @map("row_count")
+  createdCount   Int      @map("created_count")
+  updatedCount   Int      @map("updated_count")
+  unchangedCount Int      @map("unchanged_count")
+  skippedCount   Int      @map("skipped_count")
+  // Rows loaded without a selling unit because the file's unit is not in the list.
+  unitNotRecognisedCount Int @map("unit_not_recognised_count")
+  // [{ row, supplierCode, reason }], capped; skippedCount is the full number.
+  skippedRows    Json     @map("skipped_rows")
+  createdById    String?  @map("created_by_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  supplier  Company @relation("SupplierListingLoadSupplier", fields: [supplierId], references: [id])
+  createdBy User?   @relation("SupplierListingLoadCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([createdAt], map: "idx_supplier_listing_loads_created_at")
+  @@map("supplier_listing_loads")
 }
 
 /// A proposed edit to a PUBLIC catalogue material (US 4.01 Phase 3). A

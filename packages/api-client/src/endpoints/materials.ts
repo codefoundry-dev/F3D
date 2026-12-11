@@ -612,11 +612,16 @@ export async function rejectMaterialChangeRequest(
  */
 export interface SupplierListingDto {
   id: string;
-  materialId: string;
+  /** Null while the listing is unmatched (not yet attached to a Catalogue Item). */
+  materialId: string | null;
   supplier: { id: string; name: string };
   supplierCode: string;
   /** The supplier's own name for the product. */
   productName: string | null;
+  manufacturer: string | null;
+  manufacturerPartNumber: string | null;
+  barcode: string | null;
+  imageUrl: string | null;
   /** A code from the fixed unit list. */
   sellingUnit: string | null;
   /** Pack Quantity: how many of the item's Base Unit one selling unit holds. */
@@ -684,6 +689,127 @@ export async function deleteSupplierListing(
   const { data } = await getApiClient().delete<{ data: { success: true } }>(
     MATERIALS_PATHS.supplierListingById(materialId, listingId),
     config,
+  );
+  return data.data;
+}
+
+// ── Supplier Listing loads (FOR-413) ──────────────────────────────────────────
+
+export type SupplierListingLoadField =
+  | 'supplierCode'
+  | 'productName'
+  | 'sellingUnit'
+  | 'manufacturer'
+  | 'manufacturerPartNumber'
+  | 'barcode'
+  | 'imageUrl';
+
+/** Field → the header of the file column it is read from, or null for none. */
+export type SupplierListingLoadMapping = Record<SupplierListingLoadField, string | null>;
+
+export type SupplierListingLoadSource = 'FILE' | 'WEBSITE';
+
+export type SupplierListingSkipReason = 'NO_CODE' | 'NO_NAME' | 'CODE_TOO_LONG' | 'DUPLICATE_CODE';
+
+export interface SupplierListingLoadPreviewDto {
+  fileName: string;
+  headers: string[];
+  sampleRows: string[][];
+  rowCount: number;
+  suggestedMapping: SupplierListingLoadMapping;
+}
+
+/** One load run and its report. */
+export interface SupplierListingLoadDto {
+  id: string;
+  supplier: { id: string; name: string };
+  source: SupplierListingLoadSource;
+  fileName: string | null;
+  rowCount: number;
+  created: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+  /** Rows loaded without a selling unit because the file's unit is not in the list. */
+  unitNotRecognised: number;
+  /** The skipped rows, up to a cap; `skipped` is the full number. */
+  skippedRows: Array<{
+    row: number;
+    supplierCode: string | null;
+    reason: SupplierListingSkipReason;
+  }>;
+  createdAt: string;
+}
+
+export interface SupplierListingLoadsOverviewDto {
+  loads: SupplierListingLoadDto[];
+  suppliers: Array<{
+    supplier: { id: string; name: string };
+    listings: number;
+    /** Listings not yet attached to a Catalogue Item. */
+    unmatched: number;
+  }>;
+}
+
+// A supplier's file can hold tens of thousands of rows.
+const LISTING_LOAD_TIMEOUT_MS = 300_000;
+
+/** Recent load runs and each supplier's listing counts (super admin). */
+export async function getSupplierListingLoads(
+  config?: AxiosRequestConfig,
+): Promise<SupplierListingLoadsOverviewDto> {
+  const { data } = await getApiClient().get<{ data: SupplierListingLoadsOverviewDto }>(
+    MATERIALS_PATHS.SUPPLIER_LISTING_LOADS,
+    config,
+  );
+  return data.data;
+}
+
+/** Read a supplier file's columns and get a suggested mapping. Nothing is saved. */
+export async function previewSupplierListingLoad(
+  file: File,
+  config?: AxiosRequestConfig,
+): Promise<SupplierListingLoadPreviewDto> {
+  const form = new FormData();
+  form.append('file', file);
+  const { data } = await getApiClient().post<{ data: SupplierListingLoadPreviewDto }>(
+    MATERIALS_PATHS.SUPPLIER_LISTING_LOADS_PREVIEW,
+    form,
+    {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: LISTING_LOAD_TIMEOUT_MS,
+      ...config,
+    },
+  );
+  return data.data;
+}
+
+export interface RunSupplierListingLoadInput {
+  file: File;
+  supplierId: string;
+  source: SupplierListingLoadSource;
+  mapping: SupplierListingLoadMapping;
+}
+
+/** Load the file into the supplier's listings and return the run's report. */
+export async function runSupplierListingLoad(
+  input: RunSupplierListingLoadInput,
+  config?: AxiosRequestConfig,
+): Promise<SupplierListingLoadDto> {
+  const form = new FormData();
+  form.append('file', input.file);
+  form.append('supplierId', input.supplierId);
+  form.append('source', input.source);
+  // Sent as one JSON string so it survives the multipart boundary as a value.
+  form.append('mapping', JSON.stringify(input.mapping));
+  const { data } = await getApiClient().post<{ data: SupplierListingLoadDto }>(
+    MATERIALS_PATHS.SUPPLIER_LISTING_LOADS,
+    form,
+    {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: LISTING_LOAD_TIMEOUT_MS,
+      ...config,
+    },
   );
   return data.data;
 }

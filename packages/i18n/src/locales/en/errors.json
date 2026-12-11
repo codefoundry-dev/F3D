@@ -202,7 +202,16 @@
     "baseUnitHasPackQuantities": "{{count}} supplier listing(s) on this item have a Pack Quantity counted in its Base Unit. Clear those quantities before changing the Base Unit.",
     "packQuantityNeedsSellingUnit": "A Pack Quantity needs a selling unit",
     "packQuantityNeedsBaseUnit": "Give the item a Base Unit from the unit list before recording a Pack Quantity",
-    "packQuantitySameUnit": "This listing sells in the item's Base Unit, so its Pack Quantity can only be 1"
+    "packQuantitySameUnit": "This listing sells in the item's Base Unit, so its Pack Quantity can only be 1",
+    "supplierCodeUnmatched": "This supplier already has an unmatched listing with this code. Add the listing on the item it belongs to.",
+    "listingFileRequired": "Choose a file to load",
+    "listingFileUnreadable": "This file could not be read. Upload a CSV or Excel (.xlsx) file.",
+    "listingFileEmpty": "This file has no rows under its header",
+    "listingMappingInvalid": "The column mapping is not valid",
+    "listingMappingNeedsCode": "Choose the column that holds the supplier's product code",
+    "listingMappingNeedsName": "Choose the column that holds the product name",
+    "listingMappingUnknownColumn": "The file has no column named \"{{column}}\"",
+    "listingLoadSourceInvalid": "Choose where the file came from"
   },
   "materialLists": {
     "notFound": "Material list not found",

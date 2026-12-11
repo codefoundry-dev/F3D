@@ -86,6 +86,7 @@ export const queryKeys = {
     detail: (id: string) => [...queryKeys.materials.all(), 'detail', id] as const,
     supplierListings: (id: string) =>
       [...queryKeys.materials.all(), 'supplier-listings', id] as const,
+    supplierListingLoads: () => [...queryKeys.materials.all(), 'supplier-listing-loads'] as const,
     facets: () => [...queryKeys.materials.all(), 'facets'] as const,
     suggestions: (query: string) => [...queryKeys.materials.all(), 'suggestions', query] as const,
     changeRequests: (params?: Record<string, unknown>) =>

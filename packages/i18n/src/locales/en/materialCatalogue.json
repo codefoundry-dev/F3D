@@ -32,7 +32,8 @@
     "edit": "Edit material",
     "archive": "Archive",
     "restore": "Restore",
-    "delete": "Delete"
+    "delete": "Delete",
+    "loadSupplierListings": "Load supplier listings"
   },
   "filters": {
     "allCategories": "All Categories",
@@ -712,5 +713,107 @@
       "nameRequired": "Enter a category name",
       "saveFailed": "Couldn't save the category. Try again."
     }
+  },
+  "listingLoads": {
+    "title": "Load supplier listings",
+    "subtitle": "Bring a supplier's products in as Supplier Listings, from the supplier's own file or from a file collected from its website. Loading the same file again updates the listings and does not duplicate them.",
+    "back": "Back to the catalogue",
+    "notAllowed": "Only the super admin can load supplier listings.",
+    "steps": {
+      "file": "1. Supplier and file",
+      "mapping": "2. Match the columns",
+      "report": "3. Result"
+    },
+    "supplierLabel": "Supplier",
+    "supplierPlaceholder": "Choose a supplier",
+    "supplierSearch": "Search suppliers",
+    "supplierHint": "The supplier must already exist as a vendor.",
+    "sourceLabel": "Where the file came from",
+    "sources": {
+      "FILE": "The supplier's own file",
+      "WEBSITE": "Collected from the supplier's website"
+    },
+    "fileLabel": "File",
+    "fileHint": "CSV or Excel (.xlsx). The first row must hold the column names.",
+    "readFile": "Read the file",
+    "reading": "Reading the file…",
+    "mappingIntro_one": "{{fileName}} has {{count}} row. Choose the column that holds each field.",
+    "mappingIntro_other": "{{fileName}} has {{count}} rows. Choose the column that holds each field.",
+    "noColumn": "Not in this file",
+    "required": "Required",
+    "fields": {
+      "supplierCode": "Supplier's product code",
+      "productName": "Product name",
+      "sellingUnit": "Selling unit",
+      "manufacturer": "Manufacturer",
+      "manufacturerPartNumber": "Manufacturer part number",
+      "barcode": "Barcode",
+      "imageUrl": "Picture link"
+    },
+    "sampleTitle": "First rows of the file",
+    "changeFile": "Choose another file",
+    "load": "Load listings",
+    "loading": "Loading the listings…",
+    "errors": {
+      "supplier": "Choose a supplier",
+      "file": "Choose a file",
+      "code": "Choose the column that holds the supplier's product code",
+      "name": "Choose the column that holds the product name",
+      "previewFailed": "The file could not be read",
+      "loadFailed": "The listings could not be loaded"
+    },
+    "report": {
+      "title": "{{supplier}}: load finished",
+      "created": "Created",
+      "updated": "Updated",
+      "unchanged": "Unchanged",
+      "skipped": "Skipped",
+      "unmatchedNote_one": "{{count}} new listing is unmatched: it is not attached to a Catalogue Item yet.",
+      "unmatchedNote_other": "{{count}} new listings are unmatched: they are not attached to a Catalogue Item yet.",
+      "unitNote_one": "{{count}} row was loaded without a selling unit, because its unit is not in the unit list.",
+      "unitNote_other": "{{count}} rows were loaded without a selling unit, because their unit is not in the unit list.",
+      "skippedTitle": "Skipped rows",
+      "skippedMore": "Showing the first {{shown}} of {{count}} skipped rows.",
+      "columns": {
+        "row": "Row",
+        "supplierCode": "Supplier code",
+        "reason": "Reason"
+      },
+      "reasons": {
+        "NO_CODE": "No product code",
+        "NO_NAME": "No product name",
+        "CODE_TOO_LONG": "Product code longer than 100 characters",
+        "DUPLICATE_CODE": "Same code as an earlier row in this file"
+      },
+      "loadAnother": "Load another file"
+    },
+    "suppliers": {
+      "title": "Listings by supplier",
+      "empty": "No supplier listings yet.",
+      "columns": {
+        "supplier": "Supplier",
+        "listings": "Listings",
+        "unmatched": "Unmatched"
+      }
+    },
+    "history": {
+      "title": "Recent loads",
+      "empty": "No loads yet.",
+      "columns": {
+        "date": "Date",
+        "supplier": "Supplier",
+        "source": "Source",
+        "file": "File",
+        "created": "Created",
+        "updated": "Updated",
+        "unchanged": "Unchanged",
+        "skipped": "Skipped"
+      },
+      "sources": {
+        "FILE": "Supplier file",
+        "WEBSITE": "Website"
+      }
+    },
+    "loadFailedOverview": "The loads could not be shown."
   }
 }

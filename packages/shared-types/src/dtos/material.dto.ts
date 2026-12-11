@@ -604,12 +604,21 @@ export class UpdateMaterialCategoryDto {
  */
 export interface SupplierListingDto {
   id: string;
-  /** The Catalogue Item (a Master Catalogue material) the listing belongs to. */
-  materialId: string;
+  /**
+   * The Catalogue Item (a Master Catalogue material) the listing belongs to.
+   * Null while the listing is unmatched: loaded from a supplier's file or
+   * website and not yet attached to an item.
+   */
+  materialId: string | null;
   supplier: { id: string; name: string };
   supplierCode: string;
   /** The supplier's own name for the product. */
   productName: string | null;
+  /** What the supplier's file or website says about the product. */
+  manufacturer: string | null;
+  manufacturerPartNumber: string | null;
+  barcode: string | null;
+  imageUrl: string | null;
   /** A code from the fixed unit list (`units.ts`). */
   sellingUnit: string | null;
   /**
@@ -623,7 +632,84 @@ export interface SupplierListingDto {
 
 /** A listing found by supplier and supplier code, with the item it leads to. */
 export interface SupplierListingMatchDto extends SupplierListingDto {
-  material: { id: string; internalId: string | null; name: string; uom: string };
+  /** Null while the listing is unmatched. */
+  material: { id: string; internalId: string | null; name: string; uom: string } | null;
+}
+
+// ── Supplier Listing loads (FOR-413) ──────────────────────────────────────────
+
+/** The listing fields a column of a supplier's file can be mapped to. */
+export const SUPPLIER_LISTING_LOAD_FIELDS = [
+  'supplierCode',
+  'productName',
+  'sellingUnit',
+  'manufacturer',
+  'manufacturerPartNumber',
+  'barcode',
+  'imageUrl',
+] as const;
+export type SupplierListingLoadField = (typeof SUPPLIER_LISTING_LOAD_FIELDS)[number];
+
+/** Field → the header of the file column it is read from, or null for none. */
+export type SupplierListingLoadMapping = Record<SupplierListingLoadField, string | null>;
+
+/** Where a load's file came from. */
+export const SUPPLIER_LISTING_LOAD_SOURCES = ['FILE', 'WEBSITE'] as const;
+export type SupplierListingLoadSource = (typeof SUPPLIER_LISTING_LOAD_SOURCES)[number];
+
+/** Why a row of the file was not loaded. */
+export const SUPPLIER_LISTING_SKIP_REASONS = [
+  'NO_CODE',
+  'NO_NAME',
+  'CODE_TOO_LONG',
+  'DUPLICATE_CODE',
+] as const;
+export type SupplierListingSkipReason = (typeof SUPPLIER_LISTING_SKIP_REASONS)[number];
+
+export interface SupplierListingSkippedRowDto {
+  /** The row's number in the file, counting the header as row 1. */
+  row: number;
+  supplierCode: string | null;
+  reason: SupplierListingSkipReason;
+}
+
+/** POST /v1/supplier-listing-loads/preview: what the file holds, before loading. */
+export interface SupplierListingLoadPreviewDto {
+  fileName: string;
+  headers: string[];
+  /** The first rows of data, in header order. */
+  sampleRows: string[][];
+  rowCount: number;
+  suggestedMapping: SupplierListingLoadMapping;
+}
+
+/** One load run and its report. */
+export interface SupplierListingLoadDto {
+  id: string;
+  supplier: { id: string; name: string };
+  source: SupplierListingLoadSource;
+  fileName: string | null;
+  rowCount: number;
+  created: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+  /** Rows loaded without a selling unit because the file's unit is not in the list. */
+  unitNotRecognised: number;
+  /** The skipped rows, up to a cap; `skipped` is the full number. */
+  skippedRows: SupplierListingSkippedRowDto[];
+  createdAt: string;
+}
+
+/** GET /v1/supplier-listing-loads: recent runs, and each supplier's listings. */
+export interface SupplierListingLoadsOverviewDto {
+  loads: SupplierListingLoadDto[];
+  suppliers: Array<{
+    supplier: { id: string; name: string };
+    listings: number;
+    /** Listings not yet attached to a Catalogue Item. */
+    unmatched: number;
+  }>;
 }
 
 /** POST /v1/materials/:id/supplier-listings (super admin). */
