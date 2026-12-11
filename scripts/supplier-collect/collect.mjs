@@ -4,12 +4,15 @@
  * "Load supplier listings" page reads (FOR-413).
  *
  *   node scripts/supplier-collect/collect.mjs --site uniquip --out uniquip.csv
- *   node scripts/supplier-collect/collect.mjs --site wago --out wago.csv --limit 200
+ *   node scripts/supplier-collect/collect.mjs --site wago --section plcs-controllers --out wago.csv
  *
  * Options:
  *   --site    uniquip | sparkydirect | wago
  *   --out     the CSV to write. An existing file is continued, not restarted:
  *             pages already in it are not fetched again.
+ *   --section only the products in this section of the site: the first part of
+ *             the product page's address after the country, such as
+ *             plcs-controllers on WAGO. Left out, the whole site is read.
  *   --limit   stop after this many product pages (for a trial run)
  *   --delay   milliseconds between requests (default: the site's own setting)
  *
@@ -167,7 +170,7 @@ function args() {
 }
 
 async function main() {
-  const { site: siteName, out, limit, delay } = args();
+  const { site: siteName, out, limit, delay, section } = args();
   const site = SITES[siteName];
   if (!site || !out) {
     console.error(`Usage: collect.mjs --site ${Object.keys(SITES).join('|')} --out file.csv`);
@@ -189,7 +192,13 @@ async function main() {
 
   const urls = [];
   for (const sitemap of site.sitemaps) urls.push(...(await sitemapUrls(sitemap, delayMs)));
-  const pages = [...new Set(urls.filter(site.isProduct))].filter((u) => !done.has(u));
+  const inSection = (u) => !section || new URL(u).pathname.split('/')[2] === section;
+  const wanted = [...new Set(urls.filter(site.isProduct))].filter(inSection);
+  if (section && wanted.length === 0) {
+    console.error(`${siteName}: no product pages in section "${section}"`);
+    process.exit(1);
+  }
+  const pages = wanted.filter((u) => !done.has(u));
   console.log(`${siteName}: ${pages.length} product pages to read, ${done.size} already in ${out}`);
 
   let collected = 0;
