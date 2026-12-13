@@ -57,6 +57,11 @@ Two limits on these findings:
   there is no stated ban on automated collection.
 - In the browser the site once showed an automatic visitor check before the page loaded. The plain
   client was not checked. A collector should go slowly and expect that check to appear.
+- Update, 13 December: the collection stopped at 3,181 of about 7,350 products. After about 4,000
+  page requests in one evening, at one every 1.5 seconds, the site began answering "429 Too Many
+  Requests". It still did so the next day at one request every 4 seconds. We stopped there. The
+  3,181 products are kept for loading. **To do: ask Ayo for a Sparky Direct product file for the
+  rest.** A file would also give selling units, which the website does not.
 
 ### Uniquip (uniquip.net.au)
 
