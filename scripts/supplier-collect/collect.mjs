@@ -151,8 +151,11 @@ export function readProduct(html, site = {}) {
       site.manufacturer ||
       '',
     manufacturerPartNumber: text(product.mpn),
+    // Some pages put a part number in the barcode field: keep digits only.
     barcode:
-      text(product.gtin13) || text(product.gtin) || text(product.gtin14) || text(product.gtin12),
+      [product.gtin13, product.gtin, product.gtin14, product.gtin12]
+        .map(text)
+        .find((v) => /^\d{8,14}$/.test(v)) ?? '',
     imageUrl: text(typeof image === 'object' ? (image?.url ?? image?.contentUrl) : image),
   };
 }
