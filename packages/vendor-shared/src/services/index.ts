@@ -13,4 +13,7 @@ export {
   useAddVendorRepresentative,
   useVendorLogoUrl,
   useUploadVendorLogo,
+  useVendorBranches,
+  useSaveVendorBranch,
+  useDeleteVendorBranch,
 } from './vendors.service';

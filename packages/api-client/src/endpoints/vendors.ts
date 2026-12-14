@@ -353,6 +353,87 @@ export async function deleteWarehouse(vendorId: string, warehouseId: string): Pr
   await getApiClient().delete(VENDORS_PATHS.warehouse(vendorId, warehouseId));
 }
 
+// ── Vendor Branches (ADR-0022, FOR-417) ──────────────────────────────────────
+
+/** A Sales Rep assigned to a Vendor Branch. */
+export interface VendorBranchContact {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  position: string | null;
+  status: VendorRepresentativeStatus;
+}
+
+/**
+ * A trading location of a vendor as the *viewing contractor* records it. Each
+ * contractor keeps its own branches; another company's are never returned.
+ */
+export interface VendorBranch {
+  id: string;
+  name: string;
+  code: string;
+  address: string;
+  region: string | null;
+  bankAccountName: string | null;
+  bankBsb: string | null;
+  bankAccountNumber: string | null;
+  contacts: VendorBranchContact[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Creates or edits a branch. An edit replaces every field; `contactIds`
+ *  becomes the whole set of reps assigned to the branch. */
+export interface VendorBranchInput {
+  name: string;
+  code: string;
+  address: string;
+  region?: string;
+  bankAccountName?: string;
+  bankBsb?: string;
+  bankAccountNumber?: string;
+  contactIds?: string[];
+}
+
+export async function getVendorBranches(vendorId: string): Promise<VendorBranch[]> {
+  const { data } = await getApiClient().get<{ data: VendorBranch[] }>(
+    VENDORS_PATHS.branches(vendorId),
+  );
+  return data.data;
+}
+
+export async function createVendorBranch(
+  vendorId: string,
+  input: VendorBranchInput,
+  config?: AxiosRequestConfig,
+): Promise<VendorBranch> {
+  const { data } = await getApiClient().post<{ data: VendorBranch }>(
+    VENDORS_PATHS.branches(vendorId),
+    input,
+    config,
+  );
+  return data.data;
+}
+
+export async function updateVendorBranch(
+  vendorId: string,
+  branchId: string,
+  input: VendorBranchInput,
+  config?: AxiosRequestConfig,
+): Promise<VendorBranch> {
+  const { data } = await getApiClient().patch<{ data: VendorBranch }>(
+    VENDORS_PATHS.branch(vendorId, branchId),
+    input,
+    config,
+  );
+  return data.data;
+}
+
+export async function deleteVendorBranch(vendorId: string, branchId: string): Promise<void> {
+  await getApiClient().delete(VENDORS_PATHS.branch(vendorId, branchId));
+}
+
 // ── Representatives ──────────────────────────────────────────────────────────
 
 export async function getRepresentatives(vendorId: string): Promise<VendorRepresentative[]> {

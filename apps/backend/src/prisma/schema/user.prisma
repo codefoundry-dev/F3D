@@ -115,6 +115,9 @@ model User {
   // Vendor reps chosen as RFQ recipients (US 5.05)
   rfqVendorContacts RfqVendorContact[]
 
+  // Vendor Branches this rep is assigned to, per contractor (FOR-417)
+  vendorBranchContacts VendorBranchContact[]
+
   @@index([customRoleId], map: "idx_users_custom_role")
   @@index([companyId, status], map: "idx_users_company_status")
   @@index([companyId, role], map: "idx_users_company_role")

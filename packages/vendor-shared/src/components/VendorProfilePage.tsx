@@ -24,6 +24,7 @@ import { useAddressSearch } from '../hooks/useAddressSearch';
 import { useVendorProfileForm } from '../hooks/useVendorProfileForm';
 
 import { InfoItem } from './InfoItem';
+import { VendorBranchesSection } from './VendorBranchesSection';
 import { VendorCategoriesCard } from './VendorCategoriesCard';
 import { RepresentativesSection } from './RepresentativesSection';
 import { WarehouseCard } from './WarehouseCard';
@@ -53,6 +54,13 @@ interface VendorProfilePageProps {
    * or should even see (ADR-0018). The vendor's own page leaves this false.
    */
   canManageCategories?: boolean;
+  /**
+   * Show the Vendor Branches section (ADR-0022). Buyer-only, like categories:
+   * a branch is the contractor's own record of this vendor. `read` lists them,
+   * `manage` also adds, edits and removes. The vendor's own page leaves this
+   * unset.
+   */
+  branchAccess?: 'read' | 'manage';
 }
 
 export default function VendorProfilePage({
@@ -60,6 +68,7 @@ export default function VendorProfilePage({
   initialEdit,
   onViewRepresentative,
   canManageCategories = false,
+  branchAccess,
 }: VendorProfilePageProps) {
   const { t } = useTranslation(['vendors', 'common']);
   const handleAddressSearch = useAddressSearch();
@@ -371,6 +380,14 @@ export default function VendorProfilePage({
           />
           <hr className="border-border mt-6" />
         </section>
+
+        {branchAccess && (
+          <VendorBranchesSection
+            vendorId={vendorId}
+            representatives={profile.representatives ?? []}
+            canManage={branchAccess === 'manage'}
+          />
+        )}
 
         {/* ── Warehouse locations ── */}
         <section>

@@ -328,6 +328,10 @@ export const ERR = {
     cannotRemoveDeactivatedRepresentative: errors.vendors.cannotRemoveDeactivatedRepresentative,
     representativeReferencedByRfqs: errors.vendors.representativeReferencedByRfqs,
     categoriesNeedContractor: errors.vendors.categoriesNeedContractor,
+    branchesNeedContractor: errors.vendors.branchesNeedContractor,
+    branchNotFound: errors.vendors.branchNotFound,
+    branchCodeInUse: errors.vendors.branchCodeInUse,
+    branchContactNotRepresentative: errors.vendors.branchContactNotRepresentative,
   },
 
   // ── Messages ───────────────────────────────────────────

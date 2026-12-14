@@ -19,15 +19,18 @@ import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-
 import { RequirePermissions } from '../../common/permissions';
 import { CompanyLogoService } from '../storage/company-logo.service';
 
+import { VendorBranchesService } from './vendor-branches.service';
 import { VendorInviteService } from './vendor-invite.service';
 import { VendorUserInviteService } from './vendor-user-invite.service';
 import {
   CreateOneOffVendorDto,
+  CreateVendorBranchDto,
   CreateVendorRepresentativeDto,
   CreateWarehouseDto,
   InviteVendorDto,
   InviteVendorUserDto,
   ResolveVendorSelectionDto,
+  UpdateVendorBranchDto,
   UpdateVendorCategoriesDto,
   UpdateVendorProfileDto,
   UpdateWarehouseDto,
@@ -44,6 +47,7 @@ export class VendorsController {
     private readonly vendorInviteService: VendorInviteService,
     private readonly vendorUserInviteService: VendorUserInviteService,
     private readonly companyLogo: CompanyLogoService,
+    private readonly vendorBranches: VendorBranchesService,
   ) {}
 
   @Post('invite')
@@ -125,6 +129,61 @@ export class VendorsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.vendorsService.updateVendorCategories(id, dto, user);
+  }
+
+  // ── Vendor Branches (ADR-0022, FOR-417) ───────────────────────────────────
+  // Each contractor keeps its own branches of a vendor. Every route is scoped
+  // to the caller's own assignment; vendor users hold neither permission.
+
+  @Get(':id/branches')
+  @RequirePermissions('vendor.branch.read')
+  @ApiOperation({ summary: "List the caller's company's branches of a vendor" })
+  @ApiResponse({ status: 200, description: 'Branches, with their contacts and payment details' })
+  @ApiResponse({ status: 403, description: 'Vendor not assigned to the caller' })
+  listBranches(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.vendorBranches.listBranches(id, user);
+  }
+
+  @Post(':id/branches')
+  @RequirePermissions('vendor.branch.manage')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Add a branch under a vendor' })
+  @ApiResponse({ status: 201, description: 'Branch created' })
+  @ApiResponse({ status: 409, description: 'Branch code already used for this vendor' })
+  createBranch(
+    @Param('id') id: string,
+    @Body() dto: CreateVendorBranchDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.vendorBranches.createBranch(id, dto, user);
+  }
+
+  @Patch(':id/branches/:branchId')
+  @RequirePermissions('vendor.branch.manage')
+  @ApiOperation({ summary: 'Edit a branch (replaces every field and the contact set)' })
+  @ApiResponse({ status: 200, description: 'Branch updated' })
+  @ApiResponse({ status: 404, description: "Not a branch of the caller's company" })
+  @ApiResponse({ status: 409, description: 'Branch code already used for this vendor' })
+  updateBranch(
+    @Param('id') id: string,
+    @Param('branchId') branchId: string,
+    @Body() dto: UpdateVendorBranchDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.vendorBranches.updateBranch(id, branchId, dto, user);
+  }
+
+  @Delete(':id/branches/:branchId')
+  @RequirePermissions('vendor.branch.manage')
+  @ApiOperation({ summary: 'Remove a branch' })
+  @ApiResponse({ status: 200, description: 'Branch removed' })
+  @ApiResponse({ status: 404, description: "Not a branch of the caller's company" })
+  deleteBranch(
+    @Param('id') id: string,
+    @Param('branchId') branchId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.vendorBranches.deleteBranch(id, branchId, user);
   }
 
   // ── Vendor Profile (US-3.07) ──────────────────────────────────────────────

@@ -255,7 +255,11 @@
     "cannotRemoveActiveRepresentative": "An activated representative cannot be removed; the vendor manages their own active accounts",
     "cannotRemoveDeactivatedRepresentative": "A deactivated representative can only be removed by the vendor",
     "representativeReferencedByRfqs": "This representative is a selected contact on one or more RFQs and cannot be removed",
-    "categoriesNeedContractor": "Vendor categories record how your company classifies this vendor, so they can only be set by a contractor"
+    "categoriesNeedContractor": "Vendor categories record how your company classifies this vendor, so they can only be set by a contractor",
+    "branchesNeedContractor": "Vendor branches belong to your company's own record of this vendor, so only a contractor can see or change them",
+    "branchNotFound": "Vendor branch not found",
+    "branchCodeInUse": "Your company already has a branch of this vendor with that code",
+    "branchContactNotRepresentative": "A branch contact must be a representative of this vendor"
   },
   "messages": {
     "threadNotFound": "Message thread not found",

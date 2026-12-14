@@ -303,5 +303,50 @@
     "selected_other": "{{count}} categories",
     "uncategorised": "Uncategorised — this vendor will not appear in any category send",
     "error": "Could not update categories. Please try again."
+  },
+  "branches": {
+    "title": "Branches",
+    "subtitle": "The branches of this vendor your company buys from. Only your company sees these.",
+    "add": "Add branch",
+    "empty": "No branches. Orders go to the vendor as a whole.",
+    "loadError": "Could not load branches.",
+    "code": "Branch code",
+    "name": "Branch name",
+    "address": "Address",
+    "region": "Region",
+    "contacts": "Sales reps",
+    "noContacts": "No sales rep assigned",
+    "paymentDetails": "Payment details",
+    "noPaymentDetails": "No payment details",
+    "bankAccountName": "Account name",
+    "bankBsb": "BSB",
+    "bankAccountNumber": "Account number",
+    "edit": "Edit branch",
+    "remove": "Remove branch",
+    "modal": {
+      "addTitle": "Add branch",
+      "editTitle": "Edit branch",
+      "description": "A branch has its own code, address, sales reps and payment details.",
+      "namePlaceholder": "e.g. Brisbane",
+      "codePlaceholder": "e.g. BNE",
+      "regionPlaceholder": "e.g. QLD",
+      "optional": "(optional)",
+      "contactsPlaceholder": "Select sales reps",
+      "contactsSelected_one": "{{count}} sales rep",
+      "contactsSelected_other": "{{count}} sales reps",
+      "noReps": "This vendor has no sales reps yet. Add one under Representatives, then assign them here.",
+      "paymentHint": "Check new or changed bank details with the vendor by phone before you save them.",
+      "save": "Save branch",
+      "nameRequired": "Enter the branch name",
+      "codeRequired": "Enter the branch code",
+      "addressRequired": "Enter the branch address",
+      "codeInUse": "Your company already has a branch of this vendor with that code",
+      "error": "Could not save the branch. Please try again."
+    },
+    "removeConfirm": {
+      "title": "Remove branch",
+      "message": "Remove {{name}} ({{code}})? Its payment details and sales rep assignments are removed with it. The sales reps themselves stay on the vendor.",
+      "confirm": "Remove"
+    }
   }
 }

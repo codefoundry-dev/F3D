@@ -112,6 +112,8 @@ export const PERMISSIONS = {
   'vendor.readProfile': 'Read a vendor profile',
   'vendor.updateProfile': 'Update a vendor profile',
   'vendor.updateCategories': 'Set the vendor categories your company applies to a vendor',
+  'vendor.branch.read': 'See the branches your company has recorded for a vendor',
+  'vendor.branch.manage': "Add, edit and remove your company's branches of a vendor",
   'vendor.warehouse.create': 'Add a vendor warehouse',
   'vendor.warehouse.update': 'Update a vendor warehouse',
   'vendor.warehouse.delete': 'Delete a vendor warehouse',
@@ -330,6 +332,8 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     'vendor.readProfile',
     'vendor.updateProfile',
     'vendor.updateCategories',
+    'vendor.branch.read',
+    'vendor.branch.manage',
     'vendor.warehouse.create',
     'vendor.warehouse.update',
     'vendor.warehouse.delete',
@@ -498,6 +502,8 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     'vendor.readProfile',
     'vendor.updateProfile',
     'vendor.updateCategories',
+    'vendor.branch.read',
+    'vendor.branch.manage',
     'vendor.warehouse.create',
     'vendor.warehouse.update',
     'vendor.warehouse.delete',
@@ -722,6 +728,8 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     // contractor's classification of this vendor, held on their assignment and
     // invisible to the vendor itself (ADR-0018). The vendor's own claim about
     // what it supplies is `Company.specialisations`, set via updateProfile.
+    // Nor 'vendor.branch.*': a Vendor Branch is the contractor's own record of
+    // this vendor (ADR-0022). A vendor does not manage "its" branches.
     'vendor.warehouse.create',
     'vendor.warehouse.update',
     'vendor.warehouse.delete',

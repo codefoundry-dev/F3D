@@ -302,6 +302,8 @@ export const VENDORS_PATHS = {
   ONE_OFF: '/vendors/one-off',
   promote: (id: string) => `/vendors/${id}/promote`,
   categories: (id: string) => `/vendors/${id}/categories`,
+  branches: (id: string) => `/vendors/${id}/branches`,
+  branch: (id: string, branchId: string) => `/vendors/${id}/branches/${branchId}`,
   profile: (id: string) => `/vendors/${id}/profile`,
   logo: (id: string) => `/vendors/${id}/logo`,
   warehouses: (id: string) => `/vendors/${id}/warehouses`,
