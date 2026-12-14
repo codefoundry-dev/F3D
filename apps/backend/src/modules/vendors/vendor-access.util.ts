@@ -60,3 +60,28 @@ export async function assertVendorUsableOnProject(
     throw new BadRequestException(ERR.vendors.oneOffWrongProject);
   }
 }
+
+/**
+ * A document (RFQ invitation, PO) may only name a Vendor Branch that the
+ * contractor itself recorded for that vendor (ADR-0022, FOR-418). Anything
+ * else is a 400 with one message: a branch of another vendor, and a branch
+ * another company recorded, are told apart for nobody. No branch id passes.
+ */
+export async function assertBranchOfVendor(
+  prisma: PrismaService,
+  branchId: string | null | undefined,
+  vendorCompanyId: string,
+  contractorId: string,
+): Promise<void> {
+  if (!branchId) return;
+  const branch = await prisma.vendorBranch.findFirst({
+    where: { id: branchId, assignment: { vendorId: vendorCompanyId, contractorId } },
+    select: { id: true },
+  });
+  if (!branch) {
+    throw new BadRequestException(ERR.vendors.branchNotOfVendor);
+  }
+}
+
+/** What a document shows of the Vendor Branch it is addressed to. */
+export const BRANCH_LABEL_SELECT = { id: true, name: true, code: true, address: true } as const;

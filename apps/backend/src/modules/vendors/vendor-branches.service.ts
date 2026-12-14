@@ -219,14 +219,23 @@ export class VendorBranchesService {
   async deleteBranch(vendorCompanyId: string, branchId: string, user: AuthenticatedUser) {
     const { assignmentId, vendor } = await this.ownAssignment(vendorCompanyId, user);
 
-    // Scoped delete: a branch id under another company's assignment matches
+    // Scoped lookup: a branch id under another company's assignment matches
     // nothing.
-    const { count } = await this.prisma.vendorBranch.deleteMany({
+    const branch = await this.prisma.vendorBranch.findFirst({
       where: { id: branchId, assignmentId },
+      select: { _count: { select: { rfqVendors: true, purchaseOrders: true } } },
     });
-    if (count === 0) {
+    if (!branch) {
       throw new NotFoundException(ERR.vendors.branchNotFound);
     }
+
+    // An RFQ or PO that names the branch keeps naming it: its emails, PDF and
+    // invoices show the branch, so the branch cannot disappear under them.
+    if (branch._count.rfqVendors > 0 || branch._count.purchaseOrders > 0) {
+      throw new ConflictException(ERR.vendors.branchInUse);
+    }
+
+    await this.prisma.vendorBranch.deleteMany({ where: { id: branchId, assignmentId } });
 
     await this.auditService.log({
       action: AuditAction.VENDOR_BRANCH_DELETED,

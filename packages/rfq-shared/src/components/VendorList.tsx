@@ -55,6 +55,14 @@ export function VendorList({ vendors, compact = false }: VendorListProps) {
                     >
                       {vendor.name}
                     </span>
+                    {vendor.branch && (
+                      <span
+                        className="text-muted-foreground whitespace-nowrap"
+                        data-testid={`vendor-branch-${vendor.id}`}
+                      >
+                        {vendor.branch.name} ({vendor.branch.code})
+                      </span>
+                    )}
                   </div>
                 </td>
                 <td className="py-2.5 px-3">

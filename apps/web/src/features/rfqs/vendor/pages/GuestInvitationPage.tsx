@@ -115,6 +115,11 @@ function GuestResponseContent({ rfq, token }: { rfq: GuestRfqDetail; token: stri
                 vendor: rfq.vendorName,
               })}
             </p>
+            {rfq.vendorBranch && (
+              <p className="text-sm text-muted-foreground" data-testid="guest-rfq-branch">
+                {t('guest.branch', { name: rfq.vendorBranch.name, code: rfq.vendorBranch.code })}
+              </p>
+            )}
           </div>
           {/* Inline on desktop; the fixed footer bar on phones (B7). */}
           <PageActions

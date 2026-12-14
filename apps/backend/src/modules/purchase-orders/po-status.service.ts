@@ -1249,7 +1249,19 @@ export class PoStatusService {
     // sales-rep selection on the source RFQ.
     const po = await this.prisma.purchaseOrder.findUnique({
       where: { id: poId },
-      select: { companyId: true, rfqId: true, vendorId: true },
+      select: {
+        companyId: true,
+        rfqId: true,
+        vendorId: true,
+        // The branch the PO is addressed to (FOR-418) and the reps assigned to it.
+        vendorBranch: {
+          select: {
+            name: true,
+            code: true,
+            contacts: { select: { user: { select: { email: true, status: true } } } },
+          },
+        },
+      },
     });
 
     // The sales reps selected on the source RFQ govern the whole RFQ→PO thread
@@ -1257,7 +1269,7 @@ export class PoStatusService {
     // selection fixed on the RFQ before issue changes who receives the PO. A
     // manual PO (no rfqId) or an empty selection falls back to the vendor's
     // user accounts, then the company contact email (US-3.01 quick-add).
-    const selectedReps =
+    const rfqReps =
       po?.rfqId && po.vendorId
         ? (
             await this.prisma.rfqVendorContact.findMany({
@@ -1266,6 +1278,10 @@ export class PoStatusService {
             })
           ).map((c) => c.user)
         : [];
+    // With no selection from an RFQ, a PO addressed to a branch goes to the
+    // reps assigned to that branch (FOR-418) before falling back to the vendor.
+    const selectedReps =
+      rfqReps.length > 0 ? rfqReps : (po?.vendorBranch?.contacts ?? []).map((c) => c.user);
 
     const recipients = resolveVendorRecipientsWithState(
       selectedReps,
@@ -1299,6 +1315,11 @@ export class PoStatusService {
     // The issuing company's logo, shown atop the PO email (FOR-267).
     const brand = po ? await this.branding.getEmailBrand(po.companyId) : undefined;
 
+    // The email names the branch only when the PO is addressed to one (FOR-418).
+    const branchArg = po?.vendorBranch
+      ? ([{ name: po.vendorBranch.name, code: po.vendorBranch.code }] as const)
+      : ([] as const);
+
     await Promise.all(
       recipients.map((r) =>
         this.emailService.sendPoIssuedEmail(
@@ -1308,6 +1329,7 @@ export class PoStatusService {
           pdfBuffer,
           log,
           brand,
+          ...branchArg,
         ),
       ),
     );

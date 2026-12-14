@@ -1683,6 +1683,44 @@ describe('PoStatusService', () => {
       );
     });
 
+    it('sends a PO addressed to a branch to that branch’s contacts and names the branch (FOR-418)', async () => {
+      mockPrisma.purchaseOrder.findUnique.mockResolvedValue({
+        id: 'po-1',
+        status: 'DRAFT',
+        companyId: 'comp-1',
+        totalAmount: { toString: () => '5000' },
+        currency: 'AUD',
+        rfqId: null,
+        vendorId: 'vendor-co-1',
+        vendorBranch: {
+          name: 'Rexel Brisbane',
+          code: 'BNE',
+          contacts: [{ user: { email: 'brisbane-rep@vendor.com', status: 'ACTIVE' } }],
+        },
+      });
+      mockPrisma.rfqVendorContact.findMany.mockResolvedValue([]);
+      mockPrisma.purchaseOrder.update.mockResolvedValue({
+        poNumber: 'PO-1',
+        vendor: { users: [{ email: 'head-office@vendor.com', status: 'ACTIVE' }] },
+      });
+      mockPoExportService.generatePoPdfBuffer.mockResolvedValue(Buffer.from('pdf'));
+      mockEmailService.sendPoIssuedEmail.mockResolvedValue(undefined);
+
+      await service.issuePurchaseOrder('po-1', companyAdmin);
+      await new Promise((r) => setTimeout(r, 10));
+
+      expect(mockEmailService.sendPoIssuedEmail).toHaveBeenCalledTimes(1);
+      expect(mockEmailService.sendPoIssuedEmail).toHaveBeenCalledWith(
+        'brisbane-rep@vendor.com',
+        'PO-1',
+        'http://localhost:5179/purchase-orders/po-1',
+        expect.any(Buffer),
+        expect.anything(),
+        undefined,
+        { name: 'Rexel Brisbane', code: 'BNE' },
+      );
+    });
+
     it('sends nothing to INACTIVE (deactivated) users', async () => {
       // A deactivated rep must receive neither a dead authenticated link nor a
       // tokenised link that would restore their authority login-free.

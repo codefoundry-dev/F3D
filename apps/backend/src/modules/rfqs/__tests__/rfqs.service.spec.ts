@@ -132,10 +132,12 @@ const mockPrisma = {
     delete: jest.fn(),
     createMany: jest.fn(),
   },
+  vendorBranch: { findMany: jest.fn().mockResolvedValue([]) },
   rfqVendor: {
     deleteMany: jest.fn(),
     createMany: jest.fn(),
     create: jest.fn(),
+    findMany: jest.fn().mockResolvedValue([]),
     findUnique: jest.fn(),
     findFirst: jest.fn(),
     update: jest.fn(),
@@ -1645,6 +1647,30 @@ describe('RfqsService', () => {
       expect(poData.status).toBe('DRAFT');
     });
 
+    it('addresses the awarded PO to the branch the quote was asked of (FOR-418)', async () => {
+      mockPrisma.quoteResponse.findUnique.mockResolvedValue(awardableQuote);
+      mockPrisma.rfqVendor.findMany.mockResolvedValueOnce([
+        { vendorId: awardableQuote.vendorId, branchId: 'br-1' },
+      ]);
+      primeAwardTransaction();
+
+      await service.awardQuote('rfq-1', 'quote-1', companyAdmin);
+
+      expect(mockPrisma.rfqVendor.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { rfqId: 'rfq-1', branchId: { not: null } } }),
+      );
+      expect(mockPrisma.purchaseOrder.create.mock.calls[0][0].data.vendorBranchId).toBe('br-1');
+    });
+
+    it('leaves the awarded PO without a branch when the vendor was asked as a whole', async () => {
+      mockPrisma.quoteResponse.findUnique.mockResolvedValue(awardableQuote);
+      primeAwardTransaction();
+
+      await service.awardQuote('rfq-1', 'quote-1', companyAdmin);
+
+      expect(mockPrisma.purchaseOrder.create.mock.calls[0][0].data.vendorBranchId).toBeNull();
+    });
+
     it("carries the RFQ's need-by date and per-line delivery time onto the awarded PO", async () => {
       mockPrisma.quoteResponse.findUnique.mockResolvedValue(awardableQuote);
       primeAwardTransaction();
@@ -2869,10 +2895,71 @@ describe('RfqsService', () => {
         create: [
           {
             vendorId: 'vendor-1',
+            branchId: null,
             contacts: { create: [{ userId: 'rep-1' }, { userId: 'rep-2' }] },
           },
-          { vendorId: 'vendor-2', contacts: { create: [{ userId: 'rep-3' }] } },
+          { vendorId: 'vendor-2', branchId: null, contacts: { create: [{ userId: 'rep-3' }] } },
         ],
+      });
+    });
+
+    describe('vendor branches (FOR-418)', () => {
+      const create = async (vendorBranches: { vendorId: string; branchId: string }[]) => {
+        setupCreateSuccess();
+        const rfqCreate = jest.fn().mockResolvedValue({ id: 'rfq-new' });
+        mockPrisma.$transaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) =>
+          cb({ rfq: { create: rfqCreate }, rfqDocument: { createMany: jest.fn() } }),
+        );
+        await service.createRfq({ ...createDto, vendorBranches } as never, procOfficer);
+        return (
+          rfqCreate.mock.calls[0][0] as {
+            data: { invitedVendors: { create: { vendorId: string; branchId: string | null }[] } };
+          }
+        ).data.invitedVendors.create;
+      };
+
+      afterEach(() => mockPrisma.vendorBranch.findMany.mockResolvedValue([]));
+
+      it('addresses a vendor at the chosen branch and leaves the others whole', async () => {
+        mockPrisma.vendorBranch.findMany.mockResolvedValue([
+          { id: 'br-1', assignment: { vendorId: createDto.vendorIds[0] } },
+        ]);
+
+        const invited = await create([{ vendorId: createDto.vendorIds[0], branchId: 'br-1' }]);
+
+        expect(invited[0]).toMatchObject({ vendorId: createDto.vendorIds[0], branchId: 'br-1' });
+        for (const other of invited.slice(1)) expect(other.branchId).toBeNull();
+        // Only the caller's own branches are looked at.
+        expect(mockPrisma.vendorBranch.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: { in: ['br-1'] }, assignment: { contractorId: procOfficer.companyId } },
+          }),
+        );
+      });
+
+      it('refuses a branch another company recorded (it is not found among the caller’s)', async () => {
+        mockPrisma.vendorBranch.findMany.mockResolvedValue([]);
+        await expect(
+          create([{ vendorId: createDto.vendorIds[0], branchId: 'theirs' }]),
+        ).rejects.toThrow(BadRequestException);
+      });
+
+      it('refuses a branch of a different vendor', async () => {
+        mockPrisma.vendorBranch.findMany.mockResolvedValue([
+          { id: 'br-1', assignment: { vendorId: 'some-other-vendor' } },
+        ]);
+        await expect(
+          create([{ vendorId: createDto.vendorIds[0], branchId: 'br-1' }]),
+        ).rejects.toThrow(BadRequestException);
+      });
+
+      it('refuses a branch for a vendor that is not on the RFQ', async () => {
+        mockPrisma.vendorBranch.findMany.mockResolvedValue([
+          { id: 'br-1', assignment: { vendorId: 'not-invited' } },
+        ]);
+        await expect(create([{ vendorId: 'not-invited', branchId: 'br-1' }])).rejects.toThrow(
+          BadRequestException,
+        );
       });
     });
 
@@ -3440,6 +3527,7 @@ describe('RfqsService', () => {
             supplierCompanyName: 'Steelco',
             projectName: 'Harbour View',
             deadline: new Date('2026-11-20T00:00:00.000Z'),
+            branch: null,
           },
         }),
       );
@@ -4353,6 +4441,40 @@ describe('RfqsService', () => {
         procOfficer,
       );
       expect(mockPrisma.$transaction).toHaveBeenCalled();
+    });
+
+    it('keeps each remaining vendor’s branch when the vendor list is replaced without branches (FOR-418)', async () => {
+      mockPrisma.rfq.findUnique.mockResolvedValueOnce(draftRfq).mockResolvedValueOnce(getRfqResult);
+      mockPrisma.companyVendorAssignment.findMany.mockResolvedValue([
+        { vendorId: 'v-1' },
+        { vendorId: 'v-2' },
+      ]);
+      mockPrisma.rfqVendor.findMany.mockResolvedValueOnce([{ vendorId: 'v-1', branchId: 'br-1' }]);
+      mockPrisma.$transaction.mockResolvedValue([]);
+
+      await service.updateRfq('rfq-1', { vendorIds: ['v-1', 'v-2'] } as never, procOfficer);
+
+      const created = mockPrisma.rfqVendor.create.mock.calls.map(
+        (c: [{ data: { vendorId: string; branchId: string | null } }]) => c[0].data,
+      );
+      expect(created).toEqual([
+        expect.objectContaining({ vendorId: 'v-1', branchId: 'br-1' }),
+        expect.objectContaining({ vendorId: 'v-2', branchId: null }),
+      ]);
+    });
+
+    it('replaces the branches when the caller sends them (FOR-418)', async () => {
+      mockPrisma.rfq.findUnique.mockResolvedValueOnce(draftRfq).mockResolvedValueOnce(getRfqResult);
+      mockPrisma.companyVendorAssignment.findMany.mockResolvedValue([{ vendorId: 'v-1' }]);
+      mockPrisma.$transaction.mockResolvedValue([]);
+
+      await service.updateRfq(
+        'rfq-1',
+        { vendorIds: ['v-1'], vendorBranches: [] } as never,
+        procOfficer,
+      );
+
+      expect(mockPrisma.rfqVendor.create.mock.calls[0][0].data.branchId).toBeNull();
     });
 
     it('clears needByDate and earliestDeliveryDate when null', async () => {

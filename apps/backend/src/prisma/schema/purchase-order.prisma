@@ -70,6 +70,8 @@ model PurchaseOrder {
   projectId           String            @map("project_id")
   companyId           String            @map("company_id")
   vendorId            String?           @map("vendor_id")
+  // The Vendor Branch this PO is addressed to (FOR-418). Null = the vendor as a whole.
+  vendorBranchId      String?           @map("vendor_branch_id")
   rfqId               String?           @map("rfq_id")
   parentPoId          String?           @map("parent_po_id")
 
@@ -142,6 +144,7 @@ model PurchaseOrder {
   project          Project          @relation(fields: [projectId], references: [id])
   company          Company          @relation("PoCompany", fields: [companyId], references: [id])
   vendor           Company?         @relation("PoVendor", fields: [vendorId], references: [id])
+  vendorBranch     VendorBranch?    @relation("PoVendorBranch", fields: [vendorBranchId], references: [id], onDelete: SetNull)
   rfq              Rfq?             @relation("PoSourceRfq", fields: [rfqId], references: [id])
   parentPo         PurchaseOrder?   @relation("PoParentChild", fields: [parentPoId], references: [id])
   childPos         PurchaseOrder[]  @relation("PoParentChild")
@@ -166,6 +169,7 @@ model PurchaseOrder {
   @@index([companyId], map: "idx_pos_company")
   @@index([projectId], map: "idx_pos_project")
   @@index([vendorId], map: "idx_pos_vendor")
+  @@index([vendorBranchId], map: "idx_pos_vendor_branch")
   @@index([status], map: "idx_pos_status")
   @@index([parentPoId], map: "idx_pos_parent")
   @@index([rfqId], map: "idx_pos_rfq")

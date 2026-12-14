@@ -47,7 +47,18 @@ export interface RfqInvitationDetails {
   projectName?: string | null;
   /** Response deadline (`Rfq.deadlineEnd`) — a calendar date. */
   deadline?: Date | null;
+  /** The Vendor Branch the RFQ is addressed to (FOR-418), if any. */
+  branch?: EmailBranch | null;
 }
+
+/** The Vendor Branch a document is addressed to, as an email names it. */
+export interface EmailBranch {
+  name: string;
+  code: string;
+}
+
+/** "Brisbane (BNE)": how a branch is written in an email. */
+const branchText = (branch: EmailBranch) => `${branch.name} (${branch.code})`;
 
 /** Context for the material-request pending-approval copy. */
 export interface MaterialRequestEmailDetails {
@@ -515,6 +526,7 @@ export class EmailService implements OnModuleInit {
           nonBlank([senderFullName, contractorCompanyName].filter(Boolean).join(', ')) ??
           NOT_SPECIFIED,
       },
+      ...(d?.branch ? [{ label: t.branchLabel, value: branchText(d.branch) }] : []),
       { label: t.deadlineLabel, value: formatEmailDate(d?.deadline) },
     ];
 
@@ -548,8 +560,11 @@ export class EmailService implements OnModuleInit {
     pdfBuffer?: Buffer,
     log?: EmailLogContext,
     brand?: EmailBrand,
+    /** The Vendor Branch the PO is addressed to (FOR-418), if any. */
+    branch?: EmailBranch | null,
   ): Promise<void> {
     const t = this.getTranslations('poIssued', { poNumber });
+    const branchName = branch ? branchText(branch) : null;
 
     try {
       const attachments = pdfBuffer ? [{ filename: `PO-${poNumber}.pdf`, content: pdfBuffer }] : [];
@@ -557,7 +572,7 @@ export class EmailService implements OnModuleInit {
       await this.dispatch({
         to,
         subject: t.subject,
-        html: this.renderEmail(EMAIL_TEMPLATES.PO_ISSUED, t, { viewUrl }, brand),
+        html: this.renderEmail(EMAIL_TEMPLATES.PO_ISSUED, t, { viewUrl, branchName }, brand),
         ...this.brandSender(brand),
         attachments,
         template: EMAIL_TEMPLATES.PO_ISSUED,

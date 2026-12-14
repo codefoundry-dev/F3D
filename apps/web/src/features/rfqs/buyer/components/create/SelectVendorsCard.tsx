@@ -1,4 +1,9 @@
-import { UNCATEGORISED, type ResolvedVendor, type VendorListItem } from '@forethread/api-client';
+import {
+  UNCATEGORISED,
+  type ResolvedVendor,
+  type VendorBranch,
+  type VendorListItem,
+} from '@forethread/api-client';
 import { useTranslation } from '@forethread/i18n';
 import { VendorCategory } from '@forethread/shared-types/client';
 import { Button, Checkbox, Spinner, cn, formatEnum, ScrollTable } from '@forethread/ui-components';
@@ -13,6 +18,7 @@ import { useMemo, useState } from 'react';
 import { resolvedToListItem } from '../../hooks/useVendorPicker';
 
 import { TABLE_BODY_ROW, TABLE_HEADER_ROW, TABLE_TH } from './tableStyles';
+import { VendorBranchPicker } from './VendorBranchPicker';
 
 /** The selection is rep-aware (US 5.05): `vendorIds` are the companies on the
  *  RFQ; `repIds` are the chosen sales-rep user ids. A vendor with reps is on the
@@ -46,6 +52,11 @@ interface SelectVendorsCardProps {
    *  beyond the loaded page, or hidden by the current filter. Keeps the
    *  Selected panel honest instead of silently dropping them. */
   extraSelected?: ResolvedVendor[];
+  /** The branch each selected vendor is addressed at (FOR-418): vendorId → branch id. */
+  branchByVendor?: Record<string, string | undefined>;
+  /** Given, each selected vendor with branches gets a branch picker. `null` =
+   *  the vendor as a whole. */
+  onBranchChange?: (vendorId: string, branch: VendorBranch | null) => void;
 }
 
 /** Every category, from the enum — never derived from the loaded page, or a
@@ -99,6 +110,8 @@ export function SelectVendorsCard({
   onAddAll,
   isAddingAll = false,
   extraSelected = [],
+  branchByVendor = {},
+  onBranchChange,
 }: SelectVendorsCardProps) {
   const { t } = useTranslation('rfqs');
   const [filterOpen, setFilterOpen] = useState(false);
@@ -178,6 +191,21 @@ export function SelectVendorsCard({
   };
 
   const removeAll = () => onChange({ vendorIds: [], repIds: [] });
+
+  /** Picking a branch offers that branch's sales reps as the recipients
+   *  (FOR-418): they replace this vendor's chosen reps. A branch with no reps the
+   *  RFQ can go to leaves the current choice alone. */
+  const pickBranch = (vendor: VendorListItem, branch: VendorBranch | null) => {
+    onBranchChange?.(vendor.companyId, branch);
+    if (!branch) return;
+    const ofVendor = new Set(repIdsOf(vendor));
+    const branchReps = branch.contacts.map((c) => c.id).filter((id) => ofVendor.has(id));
+    if (branchReps.length === 0) return;
+    onChange({
+      vendorIds: selectedVendorIds,
+      repIds: [...selectedRepIds.filter((id) => !ofVendor.has(id)), ...branchReps],
+    });
+  };
 
   return (
     <div className="flex flex-col lg:flex-row gap-4">
@@ -499,6 +527,15 @@ export function SelectVendorsCard({
                       <CrossIcon className="w-3 h-3" />
                     </button>
                   </div>
+
+                  {onBranchChange && (
+                    <VendorBranchPicker
+                      vendorId={vendor.companyId}
+                      vendorName={vendor.companyName}
+                      value={branchByVendor[vendor.companyId]}
+                      onChange={(branch) => pickBranch(vendor, branch)}
+                    />
+                  )}
 
                   <div className="mt-2 pl-11 space-y-1">
                     {selectedReps.length > 0 ? (

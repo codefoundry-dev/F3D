@@ -115,14 +115,18 @@ model RfqVendor {
   vendorId        String   @map("vendor_id")
   invitedAt       DateTime @default(now()) @map("invited_at")
   invitationToken String?  @unique @map("invitation_token") @db.VarChar(16)
+  // The Vendor Branch this invitation is addressed to (FOR-418). Null = the vendor as a whole.
+  branchId        String?  @map("branch_id")
 
   rfq      Rfq                @relation(fields: [rfqId], references: [id], onDelete: Cascade)
   vendor   Company            @relation("RfqInvitedVendor", fields: [vendorId], references: [id])
+  branch   VendorBranch?      @relation("RfqVendorBranch", fields: [branchId], references: [id], onDelete: SetNull)
   contacts RfqVendorContact[]
 
   @@unique([rfqId, vendorId], map: "idx_rfq_vendor_unique")
   @@index([rfqId], map: "idx_rfq_vendors_rfq")
   @@index([vendorId], map: "idx_rfq_vendors_vendor")
+  @@index([branchId], map: "idx_rfq_vendors_branch")
   @@map("rfq_vendors")
 }
 

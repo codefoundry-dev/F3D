@@ -809,6 +809,8 @@ export class QuoteResponseService {
       },
     },
     vendor: { select: { id: true, legalName: true } },
+    // The Vendor Branch the invitation is addressed to (FOR-418), if any.
+    branch: { select: { name: true, code: true } },
   } as const;
 
   /**
@@ -890,6 +892,7 @@ export class QuoteResponseService {
       attachments,
       vendorName: rfqVendor.vendor.legalName,
       vendorId: rfqVendor.vendorId,
+      vendorBranch: rfqVendor.branch ?? null,
     };
   }
 

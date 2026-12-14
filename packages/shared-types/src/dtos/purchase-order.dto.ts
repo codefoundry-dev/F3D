@@ -187,6 +187,15 @@ export class CreatePurchaseOrderDto {
   vendorId?: string;
 
   /**
+   * The Vendor Branch the PO is addressed to (FOR-418): one of the company's
+   * own branches of `vendorId`. Omitted on a PO raised from an RFQ, the branch
+   * that vendor was asked at is used; `null` means no branch.
+   */
+  @IsOptional()
+  @IsUUID()
+  vendorBranchId?: string | null;
+
+  /**
    * The source bulk order for a drawdown PO (US 5.09). When present together
    * with `sourceOfCreation === BULK_DRAWDOWN`, the create endpoint draws each
    * line item with a `bulkOrderLineItemId` down against the bulk order and
@@ -314,6 +323,14 @@ export class UpdatePurchaseOrderDto {
   @IsUUID()
   @IsOptional()
   vendorId?: string;
+
+  /**
+   * The Vendor Branch the PO is addressed to (FOR-418). `null` clears it.
+   * Changing `vendorId` without sending this clears it too.
+   */
+  @IsUUID()
+  @IsOptional()
+  vendorBranchId?: string | null;
 
   @IsUUID()
   @IsOptional()

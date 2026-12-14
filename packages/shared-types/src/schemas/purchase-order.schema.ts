@@ -47,6 +47,8 @@ export const createPoDeliverySchema = z
 export const createPurchaseOrderSchema = z.object({
   projectId: z.string().uuid(),
   vendorId: z.string().uuid(),
+  /** The Vendor Branch the PO is addressed to (FOR-418). */
+  vendorBranchId: z.string().uuid().nullable().optional(),
   // Optional at create: a draft PO (e.g. from an approved RFQ quote) fills these
   // in the wizard before issue. Mirrors CreatePurchaseOrderDto.
   deliveryLocationId: z.string().uuid().optional(),

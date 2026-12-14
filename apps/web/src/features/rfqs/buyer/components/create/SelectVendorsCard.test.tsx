@@ -7,6 +7,16 @@ vi.mock('@forethread/i18n', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
+// The company's own branches of each vendor (FOR-418): Acme has two, the
+// other vendors none.
+const ACME_BRANCHES = [
+  { id: 'b-bne', name: 'Brisbane', code: 'BNE', contacts: [{ id: 'r2' }] },
+  { id: 'b-syd', name: 'Sydney', code: 'SYD', contacts: [] },
+];
+vi.mock('@forethread/vendor-shared', () => ({
+  useVendorBranches: (vendorId: string) => ({ data: vendorId === 'c1' ? ACME_BRANCHES : [] }),
+}));
+
 function makeVendor(over: { companyId: string } & Record<string, unknown>) {
   return {
     id: `rv-${over.companyId}`,
@@ -61,7 +71,9 @@ function Harness({
   onChange,
   vendors = VENDORS,
   onAddAll = vi.fn(),
+  onBranchChange,
 }: {
+  onBranchChange?: (vendorId: string, branch: { id: string } | null) => void;
   initial?: VendorSelection;
   onChange: (n: VendorSelection) => void;
   vendors?: never[];
@@ -70,6 +82,7 @@ function Harness({
   const [sel, setSel] = useState<VendorSelection>(initial ?? { vendorIds: [], repIds: [] });
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<string | null>(null);
+  const [branches, setBranches] = useState<Record<string, string | undefined>>({});
   return (
     <SelectVendorsCard
       vendors={vendors}
@@ -84,6 +97,14 @@ function Harness({
       categoryFilter={category}
       onCategoryFilterChange={setCategory}
       onAddAll={onAddAll}
+      branchByVendor={branches}
+      onBranchChange={
+        onBranchChange &&
+        ((vendorId, branch) => {
+          setBranches((prev) => ({ ...prev, [vendorId]: branch?.id }));
+          onBranchChange(vendorId, branch);
+        })
+      }
     />
   );
 }
@@ -184,5 +205,51 @@ describe('SelectVendorsCard', () => {
     // The card must not resolve the selection itself — a page-local loop is
     // exactly the silent truncation this replaces.
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  describe('vendor branch (FOR-418)', () => {
+    const selected = { vendorIds: ['c1', 'c2'], repIds: ['r1'] };
+
+    it('offers a branch picker only for a selected vendor that has branches', () => {
+      render(<Harness initial={selected} onChange={vi.fn()} onBranchChange={vi.fn()} />);
+      expect(screen.getByTestId('vendor-branch-c1')).toBeInTheDocument();
+      expect(screen.queryByTestId('vendor-branch-c2')).not.toBeInTheDocument();
+    });
+
+    it('shows no picker when the buyer cannot choose branches', () => {
+      render(<Harness initial={selected} onChange={vi.fn()} />);
+      expect(screen.queryByTestId('vendor-branch-c1')).not.toBeInTheDocument();
+    });
+
+    it("picking a branch reports it and swaps in that branch's reps", () => {
+      const onChange = vi.fn();
+      const onBranchChange = vi.fn();
+      render(<Harness initial={selected} onChange={onChange} onBranchChange={onBranchChange} />);
+
+      fireEvent.change(screen.getByTestId('vendor-branch-c1'), { target: { value: 'b-bne' } });
+
+      expect(onBranchChange).toHaveBeenLastCalledWith('c1', ACME_BRANCHES[0]);
+      expect(onChange).toHaveBeenLastCalledWith({ vendorIds: ['c1', 'c2'], repIds: ['r2'] });
+      expect(screen.getByTestId('vendor-branch-c1')).toHaveValue('b-bne');
+    });
+
+    it('keeps the chosen reps when the branch has none assigned', () => {
+      const onChange = vi.fn();
+      render(<Harness initial={selected} onChange={onChange} onBranchChange={vi.fn()} />);
+
+      fireEvent.change(screen.getByTestId('vendor-branch-c1'), { target: { value: 'b-syd' } });
+
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('"No branch" puts the vendor back to being asked as a whole', () => {
+      const onBranchChange = vi.fn();
+      render(<Harness initial={selected} onChange={vi.fn()} onBranchChange={onBranchChange} />);
+
+      fireEvent.change(screen.getByTestId('vendor-branch-c1'), { target: { value: 'b-bne' } });
+      fireEvent.change(screen.getByTestId('vendor-branch-c1'), { target: { value: '' } });
+
+      expect(onBranchChange).toHaveBeenLastCalledWith('c1', null);
+    });
   });
 });

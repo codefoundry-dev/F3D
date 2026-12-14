@@ -27,6 +27,8 @@ interface PoBasicInfoStepProps {
   control: Control<FormValues>;
   errors: FieldErrors<FormValues>;
   vendorOptions: { value: string; label: string }[];
+  /** The chosen vendor's branches (FOR-418); the field is hidden when empty. */
+  branchOptions?: { value: string; label: string }[];
   projectOptions: { value: string; label: string }[];
   locationOptions: { value: string; label: string }[];
   watchedProjectId: string;
@@ -42,6 +44,7 @@ export function PoBasicInfoStep({
   control,
   errors,
   vendorOptions,
+  branchOptions = [],
   projectOptions,
   locationOptions,
   watchedProjectId,
@@ -116,6 +119,25 @@ export function PoBasicInfoStep({
                   )}
                 />
               </FormField>
+              {branchOptions.length > 0 && (
+                <div className="mt-4" data-testid="po-branch-field">
+                  <FormField label={t('create.branch')} optional>
+                    <Controller
+                      name="vendorBranchId"
+                      control={control}
+                      render={({ field }) => (
+                        <CustomDropdown
+                          options={[{ value: '', label: t('create.noBranch') }, ...branchOptions]}
+                          value={field.value ?? ''}
+                          onChange={field.onChange}
+                          placeholder={t('create.noBranch')}
+                        />
+                      )}
+                    />
+                  </FormField>
+                  <p className="text-xs text-muted-foreground mt-2">{t('create.branchHint')}</p>
+                </div>
+              )}
             </div>
           </div>
 

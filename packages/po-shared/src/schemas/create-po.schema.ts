@@ -75,6 +75,8 @@ export const formSchema = z.object({
   documentName: z.string().min(1, 'Required'),
   projectId: z.string().min(1, 'Required'),
   vendorId: z.string().optional(),
+  /** The Vendor Branch the PO is addressed to (FOR-418); '' = the vendor as a whole. */
+  vendorBranchId: z.string().optional(),
   paymentTermsDays: z.preprocess(
     (val) => (val === '' || val === undefined || val === null ? undefined : val),
     z.coerce.number().int().min(0, 'Must be >= 0').max(365, 'Must be <= 365').optional(),

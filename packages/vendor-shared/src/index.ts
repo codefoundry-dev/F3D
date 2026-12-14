@@ -11,6 +11,7 @@ export {
   useAddWarehouse,
   useUpdateWarehouse,
   useDeleteWarehouse,
+  useVendorBranches,
 } from './services';
 
 // State

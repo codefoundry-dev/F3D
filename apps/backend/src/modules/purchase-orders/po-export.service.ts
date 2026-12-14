@@ -413,6 +413,10 @@ export class PoExportService {
         label: 'Vendor',
         lines: [
           vendorName,
+          // The branch the PO is addressed to (FOR-418).
+          ...(po.vendorBranch
+            ? [`Branch: ${po.vendorBranch.name} (${po.vendorBranch.code})`, po.vendorBranch.address]
+            : []),
           ...(po.paymentTermsDays ? [`Payment: Net ${po.paymentTermsDays} days`] : []),
           ...(po.deliveryLocationName ? [`Deliver to: ${po.deliveryLocationName}`] : []),
         ],

@@ -3,6 +3,7 @@ import {
   type PreviewInvoicePoMatchDto,
   type InvoiceLineMatchFlag,
   type InvoiceMatchedPo,
+  type InvoicePoBranch,
   type InvoicePoDelivery,
   type InvoicePoDeliveryReport,
   type InvoicePoInfoResult,
@@ -39,6 +40,7 @@ type PoWithLines = {
   plannedDeliveryDate: Date | null;
   totalAmount: { toNumber(): number } | null;
   vendor: { legalName: string } | null;
+  vendorBranch: InvoicePoBranch | null;
   project: { name: string } | null;
   lineItems: {
     id: string;
@@ -69,6 +71,17 @@ const PO_SELECT = {
   plannedDeliveryDate: true,
   totalAmount: true,
   vendor: { select: { legalName: true } },
+  // The branch the PO is addressed to, with where it is paid (FOR-418). An
+  // invoice takes its branch from its Related PO, as it does its vendor.
+  vendorBranch: {
+    select: {
+      name: true,
+      code: true,
+      bankAccountName: true,
+      bankBsb: true,
+      bankAccountNumber: true,
+    },
+  },
   project: { select: { name: true } },
   lineItems: {
     orderBy: { lineNumber: 'asc' as const },
@@ -477,6 +490,7 @@ function toPoDto(po: PoWithLines): InvoiceMatchedPo {
     status: po.status,
     vendorId: po.vendorId,
     vendorName: po.vendor?.legalName ?? null,
+    vendorBranch: po.vendorBranch ?? null,
     projectId: po.projectId,
     projectName: po.project?.name ?? null,
     currency: po.currency,

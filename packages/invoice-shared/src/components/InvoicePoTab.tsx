@@ -121,6 +121,36 @@ export function InvoicePoTab({ invoice, previewPoId }: InvoicePoTabProps) {
           </p>
         )}
 
+        {po?.vendorBranch && (
+          <dl
+            className="mb-3 grid grid-cols-2 gap-x-6 gap-y-2 rounded-lg border border-border p-4 text-sm md:grid-cols-4"
+            data-testid="invoice-po-tab-branch"
+          >
+            <div>
+              <dt className="text-muted-foreground">{t('poTab.branch')}</dt>
+              <dd className="font-medium text-foreground">
+                {po.vendorBranch.name} ({po.vendorBranch.code})
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t('poTab.bankAccountName')}</dt>
+              <dd className="font-medium text-foreground">
+                {po.vendorBranch.bankAccountName ?? '-'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t('poTab.bankBsb')}</dt>
+              <dd className="font-medium text-foreground">{po.vendorBranch.bankBsb ?? '-'}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t('poTab.bankAccountNumber')}</dt>
+              <dd className="font-medium text-foreground">
+                {po.vendorBranch.bankAccountNumber ?? '-'}
+              </dd>
+            </div>
+          </dl>
+        )}
+
         {po ? (
           <InvoicePoComparison match={data.match} />
         ) : (
