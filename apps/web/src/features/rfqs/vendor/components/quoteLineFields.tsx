@@ -3,6 +3,7 @@ import { DeliveryVarianceBadge, deliveryVarianceDays } from '@forethread/rfq-sha
 import {
   cn,
   DatePicker,
+  formatCurrency,
   formatDate,
   Input,
   onDecimalOnly,
@@ -15,6 +16,14 @@ import {
 
 import { availBelowRequested, quotedQty } from '../hooks/quoteQty';
 import type { LineItemFormState } from '../hooks/useRfqResponse';
+
+/** The rep typed a price other than the Price Book's (FOR-423), to 4 decimal places. */
+function differsFromPriceBook(item: LineItemFormState): boolean {
+  if (item.priceBookPrice === null || item.priceBookPrice === undefined) return false;
+  const typed = parseFloat(item.unitPrice);
+  if (!Number.isFinite(typed)) return true;
+  return Math.round(typed * 1e4) !== Math.round(item.priceBookPrice * 1e4);
+}
 
 const NAKED_INPUT_CLASS = '!bg-transparent !rounded-none !border-0 !shadow-none';
 
@@ -110,6 +119,21 @@ export function useQuoteLineFields({
           aria-label={t('response.unitPrice')}
         />
       ),
+      // FOR-423: the price started at the buyer's Price Book price. A different
+      // number is simply the quote: no change request, no approval.
+      hint: (item) =>
+        item.priceBookPrice !== null && item.priceBookPrice !== undefined && item.included ? (
+          <span
+            className={cn(
+              'text-muted-foreground',
+              cell ? 'text-[10px] leading-tight' : 'text-xs leading-snug',
+            )}
+          >
+            {differsFromPriceBook(item)
+              ? t('response.priceBookDiffers', { price: formatCurrency(item.priceBookPrice) })
+              : t('response.priceBookPrice')}
+          </span>
+        ) : null,
     },
     {
       key: 'discount',

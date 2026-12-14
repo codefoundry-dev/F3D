@@ -73,6 +73,9 @@ const baseSubmitDto = {
   lineItems: [baseLineItemDto],
 };
 
+/** FOR-423: the Price Book price each RFQ line starts from. */
+const mockRfqPriceBook = { forInvitation: jest.fn() };
+
 describe('QuoteResponseService', () => {
   let service: QuoteResponseService;
 
@@ -87,7 +90,9 @@ describe('QuoteResponseService', () => {
       // Real visibility service on the same prisma mocks — the FOR-351 defaults
       // below make reads pass; 403 tests override them with null.
       new RfqVisibilityService(mockPrisma as never),
+      mockRfqPriceBook as never,
     );
+    mockRfqPriceBook.forInvitation.mockResolvedValue(new Map());
     mockPrisma.projectMember.findFirst.mockResolvedValue({ id: 'pm-1' });
     mockPrisma.rfqVendor.findFirst.mockResolvedValue({ id: 'rv-1' });
     // Default: a valid QUOTE_SUBMIT token for RFQ rfq-1 / vendor vendor-co-1.
@@ -240,6 +245,52 @@ describe('QuoteResponseService', () => {
       await service.submitQuote('rfq-1', { lineItems: [baseLineItemDto] } as never, vendorUser);
 
       expect(persisted.map((li) => li.lineNumber)).toEqual([0, 1]);
+    });
+
+    // FOR-423: the Price Book price each line started from is read on the
+    // server and kept on the line; the form's own figure is never trusted.
+    it('keeps the Price Book price of each line, read for the quoting vendor', async () => {
+      mockPrisma.rfq.findUnique.mockResolvedValue(baseRfq);
+      mockPrisma.quoteResponse.findFirst.mockResolvedValue(null);
+      mockRfqPriceBook.forInvitation.mockResolvedValue(new Map([['li-1', 95]]));
+
+      let persisted: Array<{ rfqLineItemId: string; priceBookPrice: number | null }> = [];
+      mockPrisma.$transaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
+        const create = jest.fn().mockImplementation(
+          (args: {
+            data: {
+              lineItems: {
+                createMany: {
+                  data: Array<{ rfqLineItemId: string; priceBookPrice: number | null }>;
+                };
+              };
+            };
+          }) => {
+            persisted = args.data.lineItems.createMany.data;
+            return {
+              id: 'quote-1',
+              rfqId: 'rfq-1',
+              vendorId: 'vendor-co-1',
+              lineItems: persisted,
+              vendor: { id: 'vendor-co-1', legalName: 'VendorCo' },
+            };
+          },
+        );
+        return fn(txWith(create));
+      });
+      mockAuditService.log.mockResolvedValue(undefined);
+
+      await service.submitQuote(
+        'rfq-1',
+        { lineItems: [{ ...baseLineItemDto, priceBookPrice: 1 }] } as never,
+        vendorUser,
+      );
+
+      expect(mockRfqPriceBook.forInvitation).toHaveBeenCalledWith('rfq-1', 'vendor-co-1');
+      expect(persisted.map((li) => [li.rfqLineItemId, li.priceBookPrice])).toEqual([
+        ['li-1', 95],
+        ['li-2', null],
+      ]);
     });
   });
 

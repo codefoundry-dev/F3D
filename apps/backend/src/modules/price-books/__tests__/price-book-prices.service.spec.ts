@@ -1,7 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
 
-import { PriceBookPricesService, priceFor } from '../price-book-prices.service';
+import { PriceBookPricesService, priceFor, pricePerUnit } from '../price-book-prices.service';
 
 const mockPrisma = {
   priceBook: { findMany: jest.fn() },
@@ -210,5 +210,58 @@ describe('priceFor', () => {
         row,
       }).status,
     ).toBe('UNIT_UNKNOWN');
+  });
+});
+
+describe('pricePerUnit (FOR-423)', () => {
+  const drum = {
+    status: 'PRICED' as const,
+    price: '100',
+    sellingUnit: 'drum',
+    baseUnit: 'm',
+    packQuantity: '100',
+  };
+
+  it('is the price as it stands when the line is in the unit the price is per', () => {
+    expect(pricePerUnit(drum, 'drum')).toBe(100);
+    expect(pricePerUnit(drum, 'Drums')).toBe(100);
+  });
+
+  it('divides by the Pack Quantity when the line is in the Base Unit', () => {
+    expect(pricePerUnit(drum, 'm')).toBe(1);
+    expect(pricePerUnit({ ...drum, price: '10', packQuantity: '3' }, 'm')).toBe(3.3333);
+  });
+
+  it('is null for a line in a third unit, an unknown unit, or no price', () => {
+    expect(pricePerUnit(drum, 'kg')).toBeNull();
+    expect(pricePerUnit(drum, 'thingamajig')).toBeNull();
+    expect(pricePerUnit(drum, null)).toBeNull();
+    expect(pricePerUnit({ ...drum, status: 'NO_PRICE', price: null }, 'drum')).toBeNull();
+    expect(pricePerUnit({ ...drum, status: 'NO_PACK_QUANTITY' }, 'drum')).toBeNull();
+  });
+
+  it('is null in the Base Unit when there is no Pack Quantity', () => {
+    expect(pricePerUnit({ ...drum, packQuantity: null }, 'm')).toBeNull();
+  });
+});
+
+describe('PriceBookPricesService.pricesFor (FOR-423)', () => {
+  const service = new PriceBookPricesService(mockPrisma as never, mockPermissions as never);
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    mockPrisma.priceBook.findMany.mockResolvedValue([]);
+    mockPrisma.material.findMany.mockResolvedValue([]);
+  });
+
+  it("reads the named company's books with no permission check", async () => {
+    await service.pricesFor('buyer-co', {
+      targets: [{ vendorId: 'v-1', branchId: null }],
+      materialIds: ['m-1'],
+    });
+    expect(mockPermissions.getPermissionsForUser).not.toHaveBeenCalled();
+    expect(mockPrisma.priceBook.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ companyId: 'buyer-co' }) }),
+    );
   });
 });

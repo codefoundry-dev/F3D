@@ -147,6 +147,24 @@ describe('useRfqResponse', () => {
     expect(result.current.lineItems[1].description).toBe('Special grade');
   });
 
+  // FOR-423: the quote form starts each line at the buyer's Price Book price.
+  it('starts each line at its Price Book price, and empty where there is none', () => {
+    const rfq = {
+      id: 'rfq-pb',
+      name: 'RFQ-PB',
+      lineItems: [
+        { ...sampleLineItems[0], priceBookPrice: 12.5 },
+        { ...sampleLineItems[1], priceBookPrice: null },
+      ],
+      createdBy: { name: 'Admin' },
+    } as never;
+    const { result } = renderHook(() => useRfqResponse(rfq, 'vendor-1'));
+    expect(result.current.lineItems.map((li) => [li.unitPrice, li.priceBookPrice])).toEqual([
+      ['12.5', 12.5],
+      ['', null],
+    ]);
+  });
+
   it('initializes bulk defaults as empty and expanded', () => {
     const { result } = renderHook(() => useRfqResponse(rfqEmpty, 'vendor-1'));
     expect(result.current.bulkDefaults.bulkAvailability).toBe('');

@@ -308,6 +308,10 @@ model QuoteResponseLineItem {
   // and looked like the action had hit the neighbouring line.
   lineNumber        Int                       @default(0) @map("line_number")
   unitPrice         Decimal                   @map("unit_price") @db.Decimal(18, 4)
+  // FOR-423: the buying company's Price Book price for this line, per the RFQ
+  // line's unit, when the quote was written. The vendor's form starts from it;
+  // the buyer sees a quoted price that differs. Null: no Price Book price.
+  priceBookPrice    Decimal?                  @map("price_book_price") @db.Decimal(18, 4)
   quotedQuantity    Int                       @map("quoted_quantity")
   availability      QuoteLineItemAvailability @default(AVAILABLE)
   deliveryDate      DateTime                  @map("delivery_date")

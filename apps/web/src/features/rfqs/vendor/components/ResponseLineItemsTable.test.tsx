@@ -21,6 +21,7 @@ vi.mock('@forethread/ui-components', () => ({
   ),
   Textarea: () => <textarea />,
   todayIso: () => new Date().toISOString().slice(0, 10),
+  formatCurrency: (value: number) => `$${value.toFixed(2)}`,
   Checkbox: ({
     checked,
     onChange,
@@ -308,6 +309,18 @@ describe('ResponseLineItemsTable', () => {
     const item = makeItem({ requestedQty: 100, availQty: '80' });
     render(<ResponseLineItemsTable {...baseProps} lineItems={[item]} />);
     expect(screen.getByText('response.availBelowReq')).toBeInTheDocument();
+  });
+
+  // FOR-423: the unit price started at the buyer's Price Book price.
+  it('says a price is from the Price Book, and names the book price once it is changed', () => {
+    const items = [
+      makeItem({ rfqLineItemId: 'li-same', unitPrice: '10', priceBookPrice: 10 }),
+      makeItem({ rfqLineItemId: 'li-diff', unitPrice: '12', priceBookPrice: 10 }),
+      makeItem({ rfqLineItemId: 'li-none', unitPrice: '12', priceBookPrice: null }),
+    ];
+    render(<ResponseLineItemsTable {...baseProps} lineItems={items} />);
+    expect(screen.getAllByText('response.priceBookPrice')).toHaveLength(1);
+    expect(screen.getAllByText('response.priceBookDiffers')).toHaveLength(1);
   });
 
   it('does not flag the avail qty cell when availQty meets or exceeds requestedQty', () => {

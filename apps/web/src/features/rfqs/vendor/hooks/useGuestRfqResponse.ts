@@ -15,6 +15,7 @@ import {
   allTaxIncluded,
   applyBulkDefaultToLines,
   type BulkDefaults,
+  priceBookStart,
   type LineItemFormState,
   type QuoteTotals,
 } from './useRfqResponse';
@@ -76,7 +77,9 @@ function initGuestLineItems(lineItems: GuestRfqDetail['lineItems']): LineItemFor
     unit: item.unit,
     requestedQty: item.quantity,
     availQty: '',
-    unitPrice: '',
+    // FOR-423: start at the Price Book price; the rep confirms it or types another.
+    unitPrice: priceBookStart(item.priceBookPrice),
+    priceBookPrice: item.priceBookPrice ?? null,
     discount: '',
     discountType: 'PERCENT' as const,
     gst: '',

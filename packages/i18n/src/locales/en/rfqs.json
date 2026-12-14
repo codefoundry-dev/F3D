@@ -471,6 +471,8 @@
     "validationDiscountMax": "Discount cannot exceed 100%",
     "validationGstMax": "GST cannot exceed 100%",
     "availBelowReq": "Below required qty ({{requested}})",
+    "priceBookPrice": "From the Price Book",
+    "priceBookDiffers": "Price Book: {{price}}",
     "gstTotal": "GST:"
   },
   "responsesTab": {
@@ -526,6 +528,7 @@
     "deliveryDate": "Delivery date",
     "actions": "Actions",
     "notQuoted": "Not quoted",
+    "priceBookDiffers": "Price Book: {{price}}",
     "bestPrice": "Best price",
     "substituteFor": "Substitute for {{name}}",
     "total": "Total",

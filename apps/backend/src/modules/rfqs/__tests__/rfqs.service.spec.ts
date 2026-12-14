@@ -178,6 +178,9 @@ const mockPrisma = {
   $transaction: jest.fn(),
 };
 
+/** FOR-423: the Price Book price a vendor's quote form starts from. */
+const mockRfqPriceBook = { forInvitation: jest.fn() };
+
 describe('RfqsService', () => {
   let service: RfqsService;
 
@@ -196,7 +199,9 @@ describe('RfqsService', () => {
       new RfqVisibilityService(mockPrisma as never),
       mockPermissions as never,
       mockAudit as never,
+      mockRfqPriceBook as never,
     );
+    mockRfqPriceBook.forInvitation.mockResolvedValue(new Map());
     mockAccessTokens.issueToken.mockResolvedValue({
       token: 'issued-token-xyz',
       record: { id: 'tok-1' },

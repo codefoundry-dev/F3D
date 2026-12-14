@@ -1021,6 +1021,17 @@ export function QuoteComparisonTable({
                   <TagIcon className="w-[18px] h-[18px] text-[#00A63E]" />
                 )}
               </span>
+              {/* FOR-423: a quoted price other than the Price Book's, with both. */}
+              {cell.differsFromPriceBook && cell.priceBookPrice != null && (
+                <span
+                  className="mt-0.5 block text-xs text-warning"
+                  data-testid="price-book-differs"
+                >
+                  {t('reviewTable.priceBookDiffers', {
+                    price: formatCurrency(cell.priceBookPrice, data!.currency),
+                  })}
+                </span>
+              )}
             </td>
           );
         case 'quantityAvailable':
