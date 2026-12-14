@@ -108,6 +108,10 @@ export const ROUTES = {
   roles: '/settings/roles',
   roleEdit: '/settings/roles/:role',
   customRoleEdit: '/settings/roles/custom/:id',
+  // Price Books (FOR-420): the company's prices from each vendor.
+  priceBooks: '/settings/price-books',
+  priceBookImport: '/settings/price-books/import',
+  priceBookDetail: '/settings/price-books/:id',
 } as const;
 
 export type RouteKey = keyof typeof ROUTES;

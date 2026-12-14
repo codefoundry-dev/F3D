@@ -16,6 +16,7 @@ import emailsEn from './locales/en/emails.json';
 import profileEn from './locales/en/profile.json';
 import companyEn from './locales/en/company.json';
 import errorsEn from './locales/en/errors.json';
+import priceBooksEn from './locales/en/priceBooks.json';
 import vendorsEn from './locales/en/vendors.json';
 import vendorUsersEn from './locales/en/vendorUsers.json';
 import rolesEn from './locales/en/roles.json';
@@ -48,6 +49,7 @@ export const resources = {
     company: companyEn,
     errors: errorsEn,
     vendors: vendorsEn,
+    priceBooks: priceBooksEn,
     vendorUsers: vendorUsersEn,
     roles: rolesEn,
     docExtractions: docExtractionsEn,

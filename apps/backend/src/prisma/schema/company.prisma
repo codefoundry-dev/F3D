@@ -96,6 +96,10 @@ model Company {
   supplierListings      SupplierListing[] @relation("SupplierListingSupplier")
   supplierListingLoads  SupplierListingLoad[] @relation("SupplierListingLoadSupplier")
   supplierListingMatchRuns SupplierListingMatchRun[] @relation("SupplierListingMatchRunSupplier")
+  // Price Books this company imported, and those other companies hold for it
+  // as a vendor (FOR-420)
+  priceBooks            PriceBook[]       @relation("PriceBookCompany")
+  vendorPriceBooks      PriceBook[]       @relation("PriceBookVendor")
 
   // Material requests (Epic 6)
   materialRequests      MaterialRequest[] @relation("MaterialRequestCompany")
@@ -157,6 +161,7 @@ model VendorBranch {
   contacts   VendorBranchContact[]
   rfqVendors     RfqVendor[]     @relation("RfqVendorBranch")
   purchaseOrders PurchaseOrder[] @relation("PoVendorBranch")
+  priceBooks     PriceBook[]
 
   @@unique([assignmentId, code], map: "idx_vendor_branches_assignment_code")
   @@index([assignmentId], map: "idx_vendor_branches_assignment")

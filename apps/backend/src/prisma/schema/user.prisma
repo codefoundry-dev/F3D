@@ -118,6 +118,9 @@ model User {
   // Vendor Branches this rep is assigned to, per contractor (FOR-417)
   vendorBranchContacts VendorBranchContact[]
 
+  // Price Book imports this user ran (FOR-420)
+  priceBookImports PriceBookImport[] @relation("PriceBookImportCreatedBy")
+
   @@index([customRoleId], map: "idx_users_custom_role")
   @@index([companyId, status], map: "idx_users_company_status")
   @@index([companyId, role], map: "idx_users_company_role")

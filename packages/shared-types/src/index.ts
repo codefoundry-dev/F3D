@@ -29,6 +29,7 @@ export * from './dtos/catalogue-extraction.dto';
 export * from './dtos/invoice-extraction.dto';
 export * from './dtos/invoice-intake.types';
 export * from './dtos/invoice-match.dto';
+export * from './dtos/price-book.types';
 
 // Validation utils
 export * from './validation';

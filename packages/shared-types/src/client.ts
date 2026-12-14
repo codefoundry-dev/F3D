@@ -15,6 +15,7 @@ export * from './dtos/email-log.types';
 export * from './dtos/inventory.types';
 export * from './dtos/delivery.types';
 export * from './dtos/invoice-intake.types';
+export * from './dtos/price-book.types';
 
 // Validation utils
 export * from './validation';

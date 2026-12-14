@@ -74,6 +74,13 @@ export const queryKeys = {
     detail: (id: string) => [...queryKeys.companies.all(), id] as const,
     vendors: (id: string) => [...queryKeys.companies.all(), id, 'vendors'] as const,
   },
+  priceBooks: {
+    all: () => ['price-books'] as const,
+    list: () => [...queryKeys.priceBooks.all(), 'list'] as const,
+    detail: (id: string) => [...queryKeys.priceBooks.all(), 'detail', id] as const,
+    rows: (id: string, params?: object) =>
+      [...queryKeys.priceBooks.all(), 'rows', id, params ?? {}] as const,
+  },
   vendors: {
     all: () => ['vendors'] as const,
     list: (params?: Record<string, unknown>) =>

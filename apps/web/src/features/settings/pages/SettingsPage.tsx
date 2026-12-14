@@ -2,6 +2,7 @@ import { useTranslation } from '@forethread/i18n';
 import { usePageTitleStore } from '@forethread/rfq-shared';
 import { UserRole } from '@forethread/shared-types/client';
 import ChevronRightIcon from '@forethread/ui-components/assets/icons/chevron-right.svg?react';
+import CoinsIcon from '@forethread/ui-components/assets/icons/coins.svg?react';
 import DepartmentIcon from '@forethread/ui-components/assets/icons/department.svg?react';
 import NewUserIcon from '@forethread/ui-components/assets/icons/new-user.svg?react';
 import SettingsIcon from '@forethread/ui-components/assets/icons/settings.svg?react';
@@ -91,6 +92,15 @@ export default function SettingsPage() {
       subtitle: t('companySubtitle'),
       route: ROUTES.companyProfile,
       visible: role !== null && COMPANY_PROFILE_ROLES.includes(role),
+    },
+    {
+      // Price Books (FOR-420): the company's prices from each vendor.
+      key: 'priceBooks',
+      icon: <CoinsIcon />,
+      title: t('priceBooks'),
+      subtitle: t('priceBooksSubtitle'),
+      route: ROUTES.priceBooks,
+      visible: Boolean(companyId) && has('vendor.priceBook.manage'),
     },
     {
       key: 'roles',
