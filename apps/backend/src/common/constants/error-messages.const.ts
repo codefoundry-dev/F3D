@@ -361,6 +361,7 @@ export const ERR = {
     mappingNeedsCode: errors.priceBooks.mappingNeedsCode,
     mappingNeedsPrice: errors.priceBooks.mappingNeedsPrice,
     mappingUnknownColumn: (column: string) => t(errors.priceBooks.mappingUnknownColumn, { column }),
+    lookupNotAllowed: errors.priceBooks.lookupNotAllowed,
   },
 
   // ── Messages ───────────────────────────────────────────

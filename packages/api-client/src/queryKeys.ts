@@ -80,6 +80,7 @@ export const queryKeys = {
     detail: (id: string) => [...queryKeys.priceBooks.all(), 'detail', id] as const,
     rows: (id: string, params?: object) =>
       [...queryKeys.priceBooks.all(), 'rows', id, params ?? {}] as const,
+    linePrices: (input: object) => [...queryKeys.priceBooks.all(), 'line-prices', input] as const,
   },
   vendors: {
     all: () => ['vendors'] as const,

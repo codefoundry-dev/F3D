@@ -132,3 +132,72 @@ export interface PriceBookRowsDto {
   meta: { page: number; limit: number; total: number; totalPages: number };
   counts: Record<PriceBookRowView, number>;
 }
+
+// ── Prices for RFQ and PO lines (FOR-422) ─────────────────────────────────────
+
+/** Most vendors one lookup prices lines for (an RFQ's chosen vendors). */
+export const PRICE_BOOK_LOOKUP_MAX_TARGETS = 50;
+/** Most catalogue items one lookup prices. */
+export const PRICE_BOOK_LOOKUP_MAX_ITEMS = 500;
+
+/** A vendor, and the branch where the buyer chose one, to price lines for. */
+export interface PriceBookLookupTarget {
+  vendorId: string;
+  /** null or absent: the vendor as a whole. */
+  branchId?: string | null;
+}
+
+export interface PriceBookLookupInput {
+  targets: PriceBookLookupTarget[];
+  /** The Catalogue Items on the lines. Duplicates are priced once. */
+  materialIds: string[];
+}
+
+/**
+ * How a Catalogue Item stands in one vendor's (and branch's) Price Book.
+ *
+ * - PRICED: there is a price, and it converts to the item's Base Unit.
+ * - NO_PRICE_BOOK: the company has no Price Book for this vendor and branch.
+ * - NO_PRICE: the book has no row for the item. A company's own (private)
+ *   item has no Supplier Listings, so it is never priced.
+ * - NO_PACK_QUANTITY: the supplier sells in another unit and the listing does
+ *   not say how many Base Units one holds, so the price is not filled in.
+ * - UNIT_UNKNOWN: the item's Base Unit or the price's unit is not on the unit
+ *   list, so the two cannot be compared.
+ */
+export const PRICE_BOOK_LINE_STATUSES = [
+  'PRICED',
+  'NO_PRICE_BOOK',
+  'NO_PRICE',
+  'NO_PACK_QUANTITY',
+  'UNIT_UNKNOWN',
+] as const;
+export type PriceBookLineStatus = (typeof PRICE_BOOK_LINE_STATUSES)[number];
+
+/** One item's price from one vendor's Price Book. */
+export interface PriceBookItemPriceDto {
+  materialId: string;
+  status: PriceBookLineStatus;
+  /** The price per `sellingUnit`, a decimal string. Set when a row was found. */
+  price: string | null;
+  /** The unit the price is per: the row's unit, else the listing's selling unit. */
+  sellingUnit: string | null;
+  /** The item's Base Unit, as stored. */
+  baseUnit: string | null;
+  /** Base Units one selling unit holds; "1" when the two are the same. Set when PRICED. */
+  packQuantity: string | null;
+  /** The supplier's code the price was found by. */
+  supplierCode: string | null;
+}
+
+export interface PriceBookTargetPricesDto {
+  vendorId: string;
+  branchId: string | null;
+  /** The book the prices came from; null when the company has none for this vendor and branch. */
+  priceBookId: string | null;
+  items: PriceBookItemPriceDto[];
+}
+
+export interface PriceBookLookupDto {
+  targets: PriceBookTargetPricesDto[];
+}

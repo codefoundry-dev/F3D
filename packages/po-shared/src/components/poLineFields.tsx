@@ -1,4 +1,4 @@
-import { type useTranslation } from '@forethread/i18n';
+import { useTranslation } from '@forethread/i18n';
 import { MaterialImageThumb } from '@forethread/rfq-shared';
 import {
   CustomDropdown,
@@ -24,7 +24,11 @@ import {
 import { NAKED_INPUT_CLASS, UOM_OPTIONS } from '../constants/line-items';
 import type { FormValues } from '../schemas/create-po.schema';
 
+import type { PriceBookFill } from '../hooks/usePriceBookFill';
+import type { PriceHint } from '../utils/price-book-fill';
+
 import type { MaterialSearchState } from './LineItemRow';
+import { PriceBookNote } from './PriceBookNote';
 
 export type PoLineItem = FormValues['lineItems'][number];
 
@@ -50,7 +54,8 @@ export type PoLineFieldKey =
   | 'delivery'
   | 'deliveryTime'
   | 'location'
-  | 'notes';
+  | 'notes'
+  | 'priceBook';
 
 export type PoLineField = LineItemField<PoLineRow> & { key: PoLineFieldKey };
 
@@ -67,6 +72,23 @@ export interface PoLineFieldsContext {
   isPhone: boolean;
   onApprRfqClick?: (index: number) => void;
   onBulkOrderClick?: (index: number) => void;
+  /** FOR-422: each line's Price Book price, and the pack conversion to confirm. */
+  priceBook?: PriceBookFill;
+}
+
+/**
+ * The Price Book note a line shows under it (FOR-422), or null. A filled price
+ * is marked in the price cell instead; "not a catalogue item" is said only to
+ * a line that has no price at all.
+ */
+function priceNoteHint(priceBook: PriceBookFill | undefined, row: PoLineRow): PriceHint | null {
+  if (!row.isFilled) return null;
+  const hint = priceBook?.hintFor(row.index) ?? null;
+  if (!hint || hint.kind === 'filled') return null;
+  if (hint.kind === 'none' && hint.reason === 'NO_ITEM' && Number(row.item?.unitPrice) > 0) {
+    return null;
+  }
+  return hint;
 }
 
 /**
@@ -94,6 +116,41 @@ function uomOptionsFor(value: string | undefined): { value: string; label: strin
   const base = UOM_OPTIONS.map((o) => ({ value: o.value as string, label: o.label as string }));
   if (value && !base.some((o) => o.value === value)) base.unshift({ value, label: value });
   return base;
+}
+
+/**
+ * Under the price (FOR-422): "Price Book" when the price came from it, or the
+ * book's price when the buyer typed another one over it.
+ */
+function PriceBookTag({
+  hint,
+  item,
+  isPhone,
+}: {
+  hint: PriceHint | null;
+  item: PoLineItem | undefined;
+  isPhone: boolean;
+}) {
+  const { t } = useTranslation('purchaseOrders');
+  if (hint?.kind !== 'filled') return null;
+  const title = t('create.priceBook.filledTitle', {
+    price: formatCurrency(hint.price),
+    unit: hint.unit,
+  });
+  const edited = Number(item?.unitPrice) !== hint.price;
+  return (
+    <span
+      className={`${isPhone ? 'mt-1' : 'px-2 pb-1'} text-[10px] leading-none truncate ${
+        edited ? 'text-muted-foreground' : 'text-[hsl(var(--success))] font-medium'
+      }`}
+      title={title}
+      data-testid="price-book-tag"
+    >
+      {edited
+        ? t('create.priceBook.bookPrice', { price: formatCurrency(hint.price) })
+        : t('create.priceBook.tag')}
+    </span>
+  );
 }
 
 /** Drawdown over-limit flag: ordered qty exceeds the bulk-order remaining qty. */
@@ -124,6 +181,7 @@ export function buildPoLineFields(ctx: PoLineFieldsContext): PoLineField[] {
     isPhone,
     onApprRfqClick,
     onBulkOrderClick,
+    priceBook,
   } = ctx;
   const inputClass = isPhone ? undefined : NAKED_INPUT_CLASS;
   // Right-aligned in the narrow table cells, left-aligned in the phone sheet.
@@ -237,13 +295,16 @@ export function buildPoLineFields(ctx: PoLineFieldsContext): PoLineField[] {
             </span>
           </div>
         ) : (
-          <Input
-            inputMode="decimal"
-            onKeyDown={onDecimalOnly}
-            {...register(`lineItems.${index}.unitPrice`, { valueAsNumber: true })}
-            className={inputClass}
-            placeholder="0"
-          />
+          <div className="flex flex-col min-w-0">
+            <Input
+              inputMode="decimal"
+              onKeyDown={onDecimalOnly}
+              {...register(`lineItems.${index}.unitPrice`, { valueAsNumber: true })}
+              className={inputClass}
+              placeholder="0"
+            />
+            <PriceBookTag hint={priceBook?.hintFor(index) ?? null} item={item} isPhone={isPhone} />
+          </div>
         ),
     },
     {
@@ -408,6 +469,21 @@ export function buildPoLineFields(ctx: PoLineFieldsContext): PoLineField[] {
           )}
         />
       ),
+    },
+    {
+      // FOR-422: the pack conversion to confirm, or why no price was filled in.
+      key: 'priceBook',
+      label: t('create.priceBook.label'),
+      hidden: (row) => priceNoteHint(priceBook, row) === null,
+      input: (row) => {
+        const hint = priceNoteHint(priceBook, row);
+        return hint ? (
+          <PriceBookNote
+            hint={hint}
+            onConfirmConversion={() => priceBook?.confirmConversion(row.index)}
+          />
+        ) : null;
+      },
     },
     {
       key: 'notes',

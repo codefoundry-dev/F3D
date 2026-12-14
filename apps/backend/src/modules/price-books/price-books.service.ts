@@ -590,7 +590,7 @@ export class PriceBooksService {
  * The caller's own company. A Price Book is a buyer's record: a vendor user,
  * or a user with no company (the super admin), has none.
  */
-function ownCompanyId(user: AuthenticatedUser): string {
+export function ownCompanyId(user: AuthenticatedUser): string {
   if (user.role === UserRole.VENDOR || !user.companyId) {
     throw new ForbiddenException(ERR.priceBooks.needsCompany);
   }
@@ -712,7 +712,7 @@ export function readRows(
 }
 
 /** "12.5000" → "12.50", "12.3450" → "12.345": two places at least. */
-function trimPrice(value: string): string {
+export function trimPrice(value: string): string {
   if (!value.includes('.')) return `${value}.00`;
   const [whole, fraction] = value.split('.');
   const kept = fraction.replace(/0+$/, '');

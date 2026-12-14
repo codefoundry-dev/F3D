@@ -9,11 +9,20 @@ const service = {
   get: jest.fn(),
   rows: jest.fn(),
 };
+const prices = { lookup: jest.fn() };
 const user = { id: 'u-1', email: 'u@x.com', role: 'COMPANY_ADMIN', companyId: 'c-1' } as never;
 const file = { buffer: Buffer.from('a'), originalname: 'p.csv' } as Express.Multer.File;
 
 describe('PriceBooksController', () => {
-  const controller = new PriceBooksController(service as never);
+  const controller = new PriceBooksController(service as never, prices as never);
+
+  it('passes a line-price lookup to the prices service (FOR-422)', async () => {
+    const body = { targets: [{ vendorId: 'v-1' }], materialIds: ['m-1'] };
+    prices.lookup.mockResolvedValue({ targets: [] });
+
+    await expect(controller.linePrices(body as never, user)).resolves.toEqual({ targets: [] });
+    expect(prices.lookup).toHaveBeenCalledWith(body, user);
+  });
 
   beforeEach(() => jest.resetAllMocks());
 

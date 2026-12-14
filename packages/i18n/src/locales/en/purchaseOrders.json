@@ -453,6 +453,28 @@
     "pricePerUnit": "Price/unit",
     "quotedPriceTag": "Quoted",
     "quotedPriceHint": "Price from the approved quote. Change it through a PO change request.",
+    "priceBook": {
+      "label": "Price Book",
+      "tag": "Price Book",
+      "filledTitle": "From your Price Book: {{price}} per {{unit}}",
+      "bookPrice": "Price Book: {{price}}",
+      "conversion": "{{needed}} {{baseUnit}} needed, sold per {{packQuantity}} {{baseUnit}} {{sellingUnit}}: {{packs}} × {{sellingUnit}} = {{covered}} {{baseUnit}}",
+      "packPrice": "{{price}} per {{sellingUnit}}",
+      "confirmConversion": "Order {{packs}} × {{sellingUnit}}",
+      "reason": {
+        "NO_ITEM": "No Price Book price: this line is not a catalogue item.",
+        "NO_PRICE_BOOK": "No price filled in: you have no Price Book for this vendor and branch.",
+        "NO_PRICE": "No price filled in: this item is not in your Price Book for this vendor.",
+        "NO_PACK_QUANTITY": "No price filled in: the supplier sells this per {{sellingUnit}}, and how many {{baseUnit}} one {{sellingUnit}} holds is not recorded.",
+        "UNIT_UNKNOWN": "No price filled in: the item's unit or the supplier's unit is not on the unit list, so they cannot be compared.",
+        "OTHER_UNIT": "No price filled in: the Price Book price is per {{sellingUnit}}. Set this line's unit to {{baseUnit}} to see how many to order."
+      },
+      "refillTitle": "Replace the prices you changed?",
+      "refillMessage_one": "Prices from the new vendor's Price Book will be filled in. You changed the price on 1 line yourself. Replace it too?",
+      "refillMessage_other": "Prices from the new vendor's Price Book will be filled in. You changed the price on {{count}} lines yourself. Replace those too?",
+      "refillReplace": "Replace my prices",
+      "refillKeep": "Keep my prices"
+    },
     "qtyOrdered": "Qty. Ordered",
     "approvedRfq": "Appr. RFQ",
     "bulkOrders": "Bulk orders",

@@ -5,10 +5,29 @@ import {
   isUnitCode,
   listingConversion,
   normalizeUnit,
+  suggestPacks,
   UNIT_ALIASES,
   UNIT_CODES,
   unitLabel,
 } from '@forethread/shared-types';
+
+describe('suggestPacks (FOR-422)', () => {
+  it('rounds up to whole packs and says what they hold', () => {
+    expect(suggestPacks(250, 100)).toEqual({ packs: 3, covered: 300 });
+    expect(suggestPacks(300, 100)).toEqual({ packs: 3, covered: 300 });
+    expect(suggestPacks(1, 2.5)).toEqual({ packs: 1, covered: 2.5 });
+  });
+
+  it('is not thrown off by floating point', () => {
+    expect(suggestPacks(0.3, 0.1)).toEqual({ packs: 3, covered: 0.3 });
+  });
+
+  it('is null for a quantity or a pack size that is not positive', () => {
+    expect(suggestPacks(0, 100)).toBeNull();
+    expect(suggestPacks(10, 0)).toBeNull();
+    expect(suggestPacks(Number.NaN, 100)).toBeNull();
+  });
+});
 
 describe('the fixed unit list (FOR-411)', () => {
   describe('normalizeUnit', () => {
