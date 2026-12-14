@@ -38,6 +38,8 @@ interface VendorListToolbarProps {
   onDateClear: () => void;
   onInviteVendor: () => void;
   onCreateCompany: () => void;
+  /** Shown only when given: importing a supplier list (FOR-419). */
+  onImportSuppliers?: () => void;
 }
 
 export function VendorListToolbar({
@@ -61,6 +63,7 @@ export function VendorListToolbar({
   onShowOneOffChange,
   onInviteVendor,
   onCreateCompany,
+  onImportSuppliers,
 }: VendorListToolbarProps) {
   const { t } = useTranslation(['vendors', 'common']);
   const isPhone = useIsPhone();
@@ -144,6 +147,9 @@ export function VendorListToolbar({
           filters={<div className="flex flex-wrap items-center gap-2">{filters}</div>}
           menuActions={[
             { key: 'createCompany', label: t('createVendorCompany'), onClick: onCreateCompany },
+            ...(onImportSuppliers
+              ? [{ key: 'import', label: t('importSuppliers'), onClick: onImportSuppliers }]
+              : []),
           ]}
         />
         <FloatingActionButton label={t('inviteVendor')} onClick={onInviteVendor} />
@@ -174,6 +180,16 @@ export function VendorListToolbar({
           <Button variant="outline" className="gap-2" onClick={onCreateCompany}>
             {t('createVendorCompany')}
           </Button>
+          {onImportSuppliers && (
+            <Button
+              variant="outline"
+              className="gap-2"
+              onClick={onImportSuppliers}
+              data-testid="import-suppliers-button"
+            >
+              {t('importSuppliers')}
+            </Button>
+          )}
         </div>
       </div>
     </div>

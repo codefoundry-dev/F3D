@@ -108,6 +108,7 @@ export const PERMISSIONS = {
 
   // ── Vendors ─────────────────────────────────────────────────────────────
   'vendor.invite': 'Invite a vendor to the platform',
+  'vendor.import': "Import your company's supplier list from a file",
   'vendor.list': 'List vendors',
   'vendor.readProfile': 'Read a vendor profile',
   'vendor.updateProfile': 'Update a vendor profile',
@@ -328,6 +329,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     'message.send',
 
     'vendor.invite',
+    'vendor.import',
     'vendor.list',
     'vendor.readProfile',
     'vendor.updateProfile',
