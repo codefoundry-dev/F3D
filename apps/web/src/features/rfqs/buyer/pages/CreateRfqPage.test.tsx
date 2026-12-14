@@ -35,6 +35,11 @@ const mockApi = vi.hoisted(() => ({
   getMaterialLists: vi.fn().mockResolvedValue([]),
   getMaterialList: vi.fn(),
   getProjects: vi.fn().mockResolvedValue({ items: [] }),
+  // The review step's Price Book prices (FOR-422): no books in these tests.
+  lookupPriceBookPrices: vi.fn().mockResolvedValue({ targets: [] }),
+  queryKeys: {
+    priceBooks: { linePrices: (input: object) => ['price-books', 'line-prices', input] },
+  },
   // Sentinel constant, not a function — SelectVendorsCard reads it at module
   // scope to build the category filter options (ADR-0018).
   UNCATEGORISED: 'UNCATEGORISED',

@@ -828,6 +828,20 @@
       "pickUpLocation": "Pick-up location:",
       "deliveryLocation": "Delivery location:",
       "lineItems": "Line Items",
+      "priceBook": {
+        "title": "Price Book prices",
+        "subtitle": "What each vendor charges in your Price Book. Vendors still quote their own prices.",
+        "perUnit": "{{price}} per {{unit}}",
+        "conversion": "{{needed}} {{baseUnit}} needed, sold per {{packQuantity}} {{baseUnit}} {{sellingUnit}}: {{packs}} × {{sellingUnit}} = {{covered}} {{baseUnit}}",
+        "otherUnit": "This line is in another unit",
+        "reason": {
+          "NO_ITEM": "Not a catalogue item",
+          "NO_PRICE_BOOK": "No Price Book for this vendor and branch",
+          "NO_PRICE": "Not in the Price Book",
+          "NO_PACK_QUANTITY": "Sold in another unit; pack size not recorded",
+          "UNIT_UNKNOWN": "Units cannot be compared"
+        }
+      },
       "colItemMaterial": "Item/Material",
       "colUnit": "Unit",
       "colQuantity": "Quantity",

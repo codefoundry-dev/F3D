@@ -13,6 +13,7 @@ import { useMemo, useRef, useState } from 'react';
 
 import { useProjectDeliveryLocations } from '../../services/rfqs.service';
 
+import { PriceBookPricesCard } from './PriceBookPricesCard';
 import { TABLE_BODY_ROW, TABLE_HEADER_ROW, TABLE_TH } from './tableStyles';
 import type { WizardBasicInfo, WizardLineItem } from './wizard-types';
 
@@ -37,7 +38,7 @@ interface StepReviewSendProps {
   onRemoveItem: (key: string) => void;
   onRemoveVendor: (vendorId: string) => void;
   /** The branch each vendor is addressed at (FOR-418), by vendor company id. */
-  vendorBranches?: Record<string, { name: string; code: string }>;
+  vendorBranches?: Record<string, { id?: string; name: string; code: string }>;
 }
 
 const ACCEPTED = '.pdf,.xlsx,.docx,.jpg,.jpeg,.csv';
@@ -326,6 +327,13 @@ export function StepReviewSend({
           </div>
         </div>
       </ReviewCard>
+
+      {/* ── Price Book prices (FOR-422) ── */}
+      <PriceBookPricesCard
+        items={items}
+        vendors={selectedVendors}
+        vendorBranches={vendorBranches}
+      />
 
       {/* ── Selected Vendors ── */}
       <ReviewCard

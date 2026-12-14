@@ -300,6 +300,7 @@ export const PRICE_BOOKS_PATHS = {
   ROOT: '/price-books',
   FILE_PREVIEW: '/price-books/file-preview',
   IMPORTS: '/price-books/imports',
+  LINE_PRICES: '/price-books/line-prices',
   byId: (id: string) => `/price-books/${id}`,
   rows: (id: string) => `/price-books/${id}/rows`,
 } as const;

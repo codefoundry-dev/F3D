@@ -45,6 +45,13 @@ export const lineItemSchema = z.object({
   // FOR-391: the approved quote line this row is bought from. Set on every
   // from-RFQ path; the price then renders read-only and the server pins it.
   quoteLineItemId: z.string().optional(),
+  // FOR-422, display-only like imageUrl: the price the company's Price Book put
+  // in, so a price the buyer typed over it is told apart and kept.
+  priceBookPrice: z.number().optional(),
+  // FOR-422: set when the buyer confirmed ordering in the supplier's packs; the
+  // quantity and unit they first asked for, put back if the vendor changes.
+  baseQuantity: z.number().optional(),
+  baseUnit: z.string().optional(),
 });
 
 // FOR-210: a single header-level delivery row. Both fields are optional, but a
@@ -148,6 +155,9 @@ export const EMPTY_LINE_ITEM = {
   availableQty: undefined as number | undefined,
   lineItemId: undefined as string | undefined,
   quoteLineItemId: undefined as string | undefined,
+  priceBookPrice: undefined as number | undefined,
+  baseQuantity: undefined as number | undefined,
+  baseUnit: undefined as string | undefined,
 };
 
 export const EMPTY_DELIVERY_ROW = {

@@ -8,6 +8,7 @@ import type {
 import { useTranslation } from '@forethread/i18n';
 import {
   Button,
+  ConfirmDialog,
   MobileActionBar,
   StatusSuccessModal,
   StatusErrorModal,
@@ -17,6 +18,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 
 import { usePoDropdownOptions } from '../hooks/usePoDropdownOptions';
 import { usePoWizardForm } from '../hooks/usePoWizardForm';
+import { usePriceBookFill } from '../hooks/usePriceBookFill';
 import { useVendorBranchOptions } from '../hooks/useVendorBranchOptions';
 
 import { PoBasicInfoStep } from './PoBasicInfoStep';
@@ -166,6 +168,10 @@ export function CreatePoWizard({
     setValue,
     formState: { errors, isDirty },
   } = form;
+
+  // FOR-422: prices from the company's Price Book for the chosen vendor and
+  // branch. Not in change mode: an issued PO keeps the prices it went out with.
+  const priceBook = usePriceBookFill({ form, enabled: !isChange });
 
   // Phones (ADR-0019 B8): no bottom nav, back arrow confirms unsaved changes,
   // and Back / Save draft / Next live in the fixed footer bar.
@@ -351,6 +357,7 @@ export function CreatePoWizard({
             onVendorSuggested={handleVendorSuggested}
             isDrawdownMode={isDrawdown}
             bulkOrderNumber={bulkOrderNumber}
+            priceBook={priceBook}
           />
         )}
 
@@ -402,6 +409,19 @@ export function CreatePoWizard({
       </div>
 
       {exitConfirm}
+
+      {priceBook.refillPrompt && (
+        <ConfirmDialog
+          title={t('create.priceBook.refillTitle')}
+          message={t('create.priceBook.refillMessage', {
+            count: priceBook.refillPrompt.editedCount,
+          })}
+          confirmLabel={t('create.priceBook.refillReplace')}
+          cancelLabel={t('create.priceBook.refillKeep')}
+          onConfirm={priceBook.refillPrompt.replace}
+          onCancel={priceBook.refillPrompt.keep}
+        />
+      )}
 
       {showSuccess && isChange && (
         <StatusSuccessModal

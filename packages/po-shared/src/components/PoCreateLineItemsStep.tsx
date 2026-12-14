@@ -22,6 +22,7 @@ import {
 
 import type { FormValues } from '../schemas/create-po.schema';
 
+import type { PriceBookFill } from '../hooks/usePriceBookFill';
 import { useMaterialSearch } from '../hooks/useMaterialSearch';
 import { useLineItemValidation } from '../hooks/useLineItemValidation';
 import { useLineItemModals } from '../hooks/useLineItemModals';
@@ -61,6 +62,8 @@ interface PoCreateLineItemsStepProps {
   isDrawdownMode?: boolean;
   /** Human-readable bulk order number for the drawdown banner. */
   bulkOrderNumber?: string;
+  /** FOR-422: each line's Price Book price, and the pack conversion to confirm. */
+  priceBook?: PriceBookFill;
 }
 
 export function PoCreateLineItemsStep({
@@ -80,6 +83,7 @@ export function PoCreateLineItemsStep({
   onVendorSuggested,
   isDrawdownMode = false,
   bulkOrderNumber,
+  priceBook,
 }: PoCreateLineItemsStepProps) {
   const { t } = useTranslation('purchaseOrders');
   const watchedLineItems = useWatch({ control, name: 'lineItems' });
@@ -168,6 +172,7 @@ export function PoCreateLineItemsStep({
         materialSearch,
         isDrawdownMode,
         isPhone: true,
+        priceBook,
         onApprRfqClick: (index) =>
           modals.openRfqCoverage(watchedLineItems?.[index]?.materialName ?? ''),
         onBulkOrderClick: (index) =>
@@ -320,6 +325,7 @@ export function PoCreateLineItemsStep({
                       modals.openBulkCoverage(row.item?.materialName ?? '');
                     }}
                     isDrawdownMode={isDrawdownMode}
+                    priceBook={priceBook}
                   />
                 ))}
               </tbody>

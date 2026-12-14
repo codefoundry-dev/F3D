@@ -240,3 +240,26 @@ export function listingConversion(input: {
   }
   return { known: false };
 }
+
+/** Whole selling units that cover a needed quantity (FOR-422). */
+export interface PackSuggestion {
+  /** Whole selling units that cover the needed quantity. */
+  packs: number;
+  /** Base Units those packs hold. */
+  covered: number;
+}
+
+/**
+ * The whole number of selling units that covers a quantity in the Base Unit
+ * ("250 m needed, 100 m drums": 3 drums = 300 m). A suggestion for the buyer to
+ * confirm: an order is never rounded up without them seeing it. Null when the
+ * quantity or the pack size is not a positive number.
+ */
+export function suggestPacks(needed: number, packQuantity: number): PackSuggestion | null {
+  if (!Number.isFinite(needed) || needed <= 0) return null;
+  if (!Number.isFinite(packQuantity) || packQuantity <= 0) return null;
+  // Floating point: 0.3 / 0.1 is 2.9999999999999996, which must stay 3 packs.
+  const exact = Math.round((needed / packQuantity) * 1e6) / 1e6;
+  const packs = Math.ceil(exact);
+  return { packs, covered: Math.round(packs * packQuantity * 1e4) / 1e4 };
+}

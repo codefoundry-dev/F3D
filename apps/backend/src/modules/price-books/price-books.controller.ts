@@ -17,7 +17,8 @@ import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiResponse, ApiTags } from '
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/permissions';
 
-import { PriceBookRowsQueryDto } from './price-books.dto';
+import { PriceBookPricesService } from './price-book-prices.service';
+import { PriceBookLookupDto, PriceBookRowsQueryDto } from './price-books.dto';
 import { PriceBooksService } from './price-books.service';
 
 /**
@@ -32,7 +33,10 @@ import { PriceBooksService } from './price-books.service';
 @ApiBearerAuth()
 @Controller('price-books')
 export class PriceBooksController {
-  constructor(private readonly service: PriceBooksService) {}
+  constructor(
+    private readonly service: PriceBooksService,
+    private readonly prices: PriceBookPricesService,
+  ) {}
 
   @Get()
   @RequirePermissions('vendor.priceBook.manage')
@@ -77,6 +81,19 @@ export class PriceBooksController {
       },
       user,
     );
+  }
+
+  /**
+   * Prices for RFQ and PO lines (FOR-422). Open to anyone who can raise a PO
+   * or an RFQ, which the service checks: a route permission would need both.
+   */
+  @Post('line-prices')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Price-book prices of catalogue items, per vendor and branch' })
+  @ApiResponse({ status: 200, description: 'Per vendor: each item priced, or why it is not' })
+  @ApiResponse({ status: 403, description: 'Cannot raise POs or RFQs' })
+  async linePrices(@Body() body: PriceBookLookupDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.prices.lookup(body, user);
   }
 
   @Get(':id')

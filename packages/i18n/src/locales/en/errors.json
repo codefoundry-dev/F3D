@@ -284,7 +284,8 @@
     "mappingInvalid": "The column choices could not be read. Choose the columns again.",
     "mappingNeedsCode": "Choose the column that holds the supplier's code",
     "mappingNeedsPrice": "Choose the column that holds the price",
-    "mappingUnknownColumn": "The file has no column named \"{{column}}\""
+    "mappingUnknownColumn": "The file has no column named \"{{column}}\"",
+    "lookupNotAllowed": "Price Book prices are shown to people who can raise RFQs or purchase orders"
   },
   "messages": {
     "threadNotFound": "Message thread not found",

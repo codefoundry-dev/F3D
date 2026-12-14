@@ -3,6 +3,8 @@ import type {
   PriceBookFilePreviewDto,
   PriceBookImportDto,
   PriceBookImportMapping,
+  PriceBookLookupDto,
+  PriceBookLookupInput,
   PriceBookRowsDto,
   PriceBookRowView,
   PriceBookSummaryDto,
@@ -19,13 +21,35 @@ export type {
   PriceBookImportDto,
   PriceBookImportField,
   PriceBookImportMapping,
+  PriceBookItemPriceDto,
+  PriceBookLineStatus,
+  PriceBookLookupDto,
+  PriceBookLookupInput,
+  PriceBookLookupTarget,
   PriceBookRowDto,
   PriceBookRowsDto,
   PriceBookRowView,
   PriceBookSkippedRowDto,
   PriceBookSkipReason,
   PriceBookSummaryDto,
+  PriceBookTargetPricesDto,
 } from '@forethread/shared-types/client';
+
+/**
+ * The Price Book prices of catalogue items from each vendor (and branch), for
+ * filling RFQ and PO lines (FOR-422). Reads only.
+ */
+export async function lookupPriceBookPrices(
+  input: PriceBookLookupInput,
+  config?: AxiosRequestConfig,
+): Promise<PriceBookLookupDto> {
+  const { data } = await getApiClient().post<{ data: PriceBookLookupDto }>(
+    PRICE_BOOKS_PATHS.LINE_PRICES,
+    input,
+    config,
+  );
+  return data.data;
+}
 
 /** A long price list takes a while to read and write. */
 const PRICE_BOOK_IMPORT_TIMEOUT_MS = 5 * 60 * 1000;
