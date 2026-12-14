@@ -299,9 +299,11 @@ export const MATERIALS_PATHS = {
 export const PRICE_BOOKS_PATHS = {
   ROOT: '/price-books',
   FILE_PREVIEW: '/price-books/file-preview',
+  IMPORT_PREVIEW: '/price-books/import-preview',
   IMPORTS: '/price-books/imports',
   byId: (id: string) => `/price-books/${id}`,
   rows: (id: string) => `/price-books/${id}/rows`,
+  deleteRows: (id: string) => `/price-books/${id}/rows/delete`,
 } as const;
 
 export const VENDORS_PATHS = {

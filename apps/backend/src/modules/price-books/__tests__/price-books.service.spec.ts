@@ -6,6 +6,7 @@ import { PriceBooksService } from '../price-books.service';
 const mockPrisma = {
   companyVendorAssignment: { findUnique: jest.fn() },
   priceBook: { findFirst: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn() },
+  priceBookRow: { count: jest.fn(), deleteMany: jest.fn() },
   priceBookImport: {
     create: jest.fn(),
     update: jest.fn(),
@@ -234,7 +235,11 @@ describe('PriceBooksService', () => {
     beforeEach(() => {
       mockPrisma.$queryRaw
         .mockResolvedValueOnce([{ matched: 1n }]) // countMatched
-        .mockResolvedValueOnce([{ inserted: true }, { inserted: true }, { inserted: false }]); // upsert
+        .mockResolvedValueOnce([
+          { inserted: true, written: true },
+          { inserted: true, written: true },
+          { inserted: false, written: true },
+        ]); // upsert
     });
 
     it('creates the book on its first import, holds unmatched rows, and reports the counts', async () => {
@@ -292,10 +297,38 @@ describe('PriceBooksService', () => {
       expect(valuesOf(1)).toEqual([
         BOOK_ID,
         'imp-1',
+        'imp-1',
         ['A1', 'B2', 'E5'],
         ['10.50', '2.00', '3'],
         ['ea', 'drum', ''],
       ]);
+    });
+
+    it('leaves a row the file repeats unchanged alone, and only marks it as seen in this file', async () => {
+      mockPrisma.$queryRaw.mockReset();
+      mockPrisma.$queryRaw.mockResolvedValueOnce([{ matched: 1n }]).mockResolvedValueOnce([
+        { inserted: true, written: true }, // new code
+        { inserted: false, written: true }, // price changed
+        { inserted: false, written: false }, // same code, same price
+      ]);
+      const report = await service.importFile(
+        file,
+        { vendorId: 'v-1', branchId: '', mapping: mapping() },
+        buyer as never,
+      );
+      expect(report).toEqual(expect.objectContaining({ created: 1, updated: 1, unchanged: 1 }));
+
+      const sql = sqlOf(1);
+      // The date and the writing import move only when the price or unit differs.
+      expect(sql).toMatch(
+        /updated_at = CASE WHEN \(EXCLUDED\.price IS DISTINCT FROM price_book_rows\.price .*?\) THEN now\(\) ELSE price_book_rows\.updated_at END/,
+      );
+      expect(sql).toMatch(
+        /last_import_id = CASE WHEN .*? ELSE price_book_rows\.last_import_id END/,
+      );
+      expect(sql).toContain('last_seen_import_id = EXCLUDED.last_seen_import_id');
+      // Rows missing from the file are not touched: nothing deletes.
+      expect(sql).not.toMatch(/DELETE/i);
     });
 
     it('adds to the existing book on a later import', async () => {
@@ -362,7 +395,7 @@ describe('PriceBooksService', () => {
           updatedAt: '2026-12-14T10:00:00.000Z',
         },
       ]);
-      expect(result.counts).toEqual({ ALL: 3, MATCHED: 2, UNMATCHED: 1 });
+      expect(result.counts).toEqual({ ALL: 3, MATCHED: 2, UNMATCHED: 1, NOT_IN_LATEST: 0 });
       expect(result.meta).toEqual({ page: 1, limit: 25, total: 1, totalPages: 1 });
     });
 
@@ -397,6 +430,179 @@ describe('PriceBooksService', () => {
           item: { id: 'm-1', internalId: 'FT-100', name: '2.5mm TPS cable' },
         }),
       );
+    });
+  });
+
+  describe('rows not in the latest file', () => {
+    beforeEach(() => {
+      mockPrisma.priceBook.findFirst.mockResolvedValue(book());
+      mockPrisma.priceBookImport.groupBy.mockResolvedValue([]);
+      mockPrisma.$queryRaw
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ total: 0n }])
+        .mockResolvedValueOnce([{ id: BOOK_ID, total: 5n, matched: 2n }]);
+    });
+
+    it("filters to rows the book's newest import did not see, and counts them", async () => {
+      mockPrisma.priceBookImport.findFirst.mockResolvedValue({ id: 'imp-9' });
+      mockPrisma.priceBookRow.count.mockResolvedValue(2);
+
+      const result = await service.rows(BOOK_ID, { view: 'NOT_IN_LATEST' }, buyer as never);
+
+      expect(mockPrisma.priceBookImport.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { priceBookId: BOOK_ID },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        }),
+      );
+      expect(sqlOf(0)).toContain('r.last_seen_import_id IS DISTINCT FROM ?');
+      expect(valuesOf(0)).toContain('imp-9');
+      expect(mockPrisma.priceBookRow.count).toHaveBeenCalledWith({
+        where: {
+          priceBookId: BOOK_ID,
+          OR: [{ lastSeenImportId: null }, { lastSeenImportId: { not: 'imp-9' } }],
+        },
+      });
+      expect(result.counts.NOT_IN_LATEST).toBe(2);
+    });
+
+    it('is empty for a book with no import', async () => {
+      mockPrisma.priceBookImport.findFirst.mockResolvedValue(null);
+      const result = await service.rows(BOOK_ID, { view: 'NOT_IN_LATEST' }, buyer as never);
+      expect(sqlOf(0)).toContain('AND FALSE');
+      expect(mockPrisma.priceBookRow.count).not.toHaveBeenCalled();
+      expect(result.counts.NOT_IN_LATEST).toBe(0);
+    });
+  });
+
+  describe('import preview', () => {
+    const file = csv(
+      [
+        'Code,Price,UOM',
+        'A1,10.50,each',
+        'B2,2.00,drum',
+        'C3,4,each',
+        'D4,POA,each', // skipped
+        'E5,3,furlong', // unit not in the list
+      ].join('\n'),
+    );
+    const preview = () =>
+      service.previewImport(
+        file,
+        { vendorId: 'v-1', branchId: '', mapping: mapping() },
+        buyer as never,
+      );
+    const writes = () => [
+      mockPrisma.priceBook.create,
+      mockPrisma.priceBook.update,
+      mockPrisma.priceBookImport.create,
+      mockPrisma.priceBookImport.update,
+      mockPrisma.priceBookRow.deleteMany,
+      mockPrisma.$transaction,
+    ];
+
+    it('counts changed, new, unchanged and unmatched rows of an existing book, and writes nothing', async () => {
+      mockPrisma.priceBook.findFirst.mockResolvedValue({ id: BOOK_ID });
+      mockPrisma.$queryRaw
+        .mockResolvedValueOnce([{ matched: 1n }]) // countMatched
+        .mockResolvedValueOnce([{ created: 1n, changed: 2n }]); // diff
+      mockPrisma.priceBookRow.count.mockResolvedValue(10);
+
+      await expect(preview()).resolves.toEqual({
+        fileName: 'prices.csv',
+        priceBookId: BOOK_ID,
+        rowCount: 5,
+        changed: 2,
+        created: 1,
+        unchanged: 1,
+        matched: 1,
+        unmatched: 3,
+        skipped: 1,
+        unitNotRecognised: 1,
+        // 10 held, 3 of the file's 4 codes are among them.
+        notInFile: 7,
+        skippedRows: [{ row: 5, supplierCode: 'D4', reason: 'INVALID_PRICE' }],
+      });
+
+      expect(mockPrisma.priceBook.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { companyId: 'comp-1', vendorId: 'v-1', branchId: null },
+        }),
+      );
+      const sql = sqlOf(1);
+      expect(sql).toMatch(/^ ?SELECT/);
+      expect(sql).not.toMatch(/INSERT|UPDATE|DELETE/i);
+      // The same test for "changed" as the import: price at the stored scale, blank unit ignored.
+      expect(sql).toContain('t.price::numeric(18,4) IS DISTINCT FROM r.price');
+      expect(sql).toContain("NULLIF(t.unit, '') IS NOT NULL");
+      expect(valuesOf(1)).toEqual([
+        ['A1', 'B2', 'C3', 'E5'],
+        ['10.50', '2.00', '4', '3'],
+        ['ea', 'drum', 'ea', ''],
+        BOOK_ID,
+      ]);
+      for (const write of writes()) expect(write).not.toHaveBeenCalled();
+    });
+
+    it('previews a first import as all new, without creating the book', async () => {
+      mockPrisma.priceBook.findFirst.mockResolvedValue(null);
+      mockPrisma.$queryRaw.mockResolvedValueOnce([{ matched: 4n }]);
+
+      await expect(preview()).resolves.toEqual(
+        expect.objectContaining({
+          priceBookId: null,
+          changed: 0,
+          created: 4,
+          unchanged: 0,
+          matched: 4,
+          unmatched: 0,
+          notInFile: 0,
+        }),
+      );
+      expect(mockPrisma.$queryRaw).toHaveBeenCalledTimes(1);
+      for (const write of writes()) expect(write).not.toHaveBeenCalled();
+    });
+
+    it('checks the vendor, the branch and the columns as the import does', async () => {
+      mockPrisma.companyVendorAssignment.findUnique.mockResolvedValue(null);
+      await expect(preview()).rejects.toBeInstanceOf(BadRequestException);
+
+      await expect(
+        service.previewImport(
+          file,
+          { vendorId: 'v-1', branchId: '', mapping: mapping({ price: null }) },
+          buyer as never,
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.previewImport(
+          file,
+          { vendorId: 'v-1', branchId: '', mapping: mapping() },
+          vendorUser as never,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+  });
+
+  describe('deleting rows by hand', () => {
+    it("deletes only rows of the caller's own book", async () => {
+      mockPrisma.priceBook.findFirst.mockResolvedValue(book());
+      mockPrisma.priceBookRow.deleteMany.mockResolvedValue({ count: 2 });
+
+      await expect(
+        service.deleteRows(BOOK_ID, ['r-1', 'r-2', 'r-of-another-book'], buyer as never),
+      ).resolves.toEqual({ deleted: 2 });
+      expect(mockPrisma.priceBookRow.deleteMany).toHaveBeenCalledWith({
+        where: { priceBookId: BOOK_ID, id: { in: ['r-1', 'r-2', 'r-of-another-book'] } },
+      });
+    });
+
+    it("answers another company's book with 404 and deletes nothing", async () => {
+      mockPrisma.priceBook.findFirst.mockResolvedValue(null);
+      await expect(service.deleteRows(BOOK_ID, ['r-1'], buyer as never)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(mockPrisma.priceBookRow.deleteMany).not.toHaveBeenCalled();
     });
   });
 

@@ -1,10 +1,12 @@
 import {
   normalizeUnit,
   PRICE_BOOK_IMPORT_FIELDS,
+  type PriceBookDeleteRowsResultDto,
   type PriceBookDetailDto,
   type PriceBookFilePreviewDto,
   type PriceBookImportDto,
   type PriceBookImportMapping,
+  type PriceBookImportPreviewDto,
   type PriceBookRowDto,
   type PriceBookRowsDto,
   type PriceBookRowView,
@@ -68,8 +70,24 @@ interface BookCounts {
   lastImportAt: Date | null;
 }
 
+/** What one import request asks for: the vendor, the branch and the column choices. */
+export interface PriceImportInput {
+  vendorId: string;
+  branchId: string;
+  mapping: string;
+}
+
 /**
- * Price Books (FOR-420).
+ * A row of the file differs from the row the book holds: another price, or a
+ * unit where the file gives one. A blank unit in the file is not a change.
+ * `incoming` is the file's side (price as numeric(18,4), unit NULL when blank).
+ */
+const rowChanged = (incoming: { price: Prisma.Sql; unit: Prisma.Sql }, stored: Prisma.Sql) =>
+  Prisma.sql`(${incoming.price} IS DISTINCT FROM ${stored}.price
+    OR (${incoming.unit} IS NOT NULL AND ${incoming.unit} IS DISTINCT FROM ${stored}.unit))`;
+
+/**
+ * Price Books (FOR-420, FOR-421).
  *
  * A Price Book is one company's prices from one vendor, and from one branch
  * where the vendor has branches. Every read and write starts from the
@@ -82,7 +100,10 @@ interface BookCounts {
  * import never creates a Catalogue Item or a Supplier Listing.
  *
  * An import applies differences: a changed price is updated, a new code is
- * added, and a code missing from the file is kept.
+ * added, and a code missing from the file is kept. The same file can be
+ * previewed first: the preview reads it the same way and counts what the
+ * import would do, and writes nothing. A row leaves a book only when a user
+ * deletes it by hand.
  */
 @Injectable()
 export class PriceBooksService {
@@ -107,16 +128,12 @@ export class PriceBooksService {
    */
   async importFile(
     file: PriceFile | undefined,
-    input: { vendorId: string; branchId: string; mapping: string },
+    input: PriceImportInput,
     user: AuthenticatedUser,
   ): Promise<PriceBookImportDto> {
     const companyId = ownCompanyId(user);
-    const mapping = parseMapping(input.mapping);
-    const { table, fileName } = readTable(file);
-    const columnIndex = resolveColumns(mapping, table.headers);
-    const branchId = await this.resolveVendorAndBranch(companyId, input.vendorId, input.branchId);
-
-    const { rows, skippedRows, unitNotRecognised } = readRows(table, columnIndex);
+    const { table, fileName, branchId, rows, skippedRows, unitNotRecognised } =
+      await this.readImport(file, input, companyId);
     const book = await this.findOrCreateBook(companyId, input.vendorId, branchId);
     const matched = await this.countMatched(
       input.vendorId,
@@ -163,6 +180,72 @@ export class PriceBooksService {
     return toImportDto(done);
   }
 
+  /**
+   * What importing this file would do to the company's Price Book for this
+   * vendor (and branch): the counts the import's report would give. Nothing is
+   * written, and a first import's book is not created.
+   */
+  async previewImport(
+    file: PriceFile | undefined,
+    input: PriceImportInput,
+    user: AuthenticatedUser,
+  ): Promise<PriceBookImportPreviewDto> {
+    const companyId = ownCompanyId(user);
+    const { table, fileName, branchId, rows, skippedRows, unitNotRecognised } =
+      await this.readImport(file, input, companyId);
+    const book = await this.prisma.priceBook.findFirst({
+      where: { companyId, vendorId: input.vendorId, branchId },
+      select: { id: true },
+    });
+    const matched = await this.countMatched(
+      input.vendorId,
+      rows.map((r) => r.supplierCode),
+    );
+
+    // With no book yet, every row is new.
+    let created = rows.length;
+    let changed = 0;
+    let notInFile = 0;
+    if (book) {
+      created = 0;
+      for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+        const diff = await this.diffBatch(book.id, rows.slice(i, i + BATCH_SIZE));
+        created += diff.created;
+        changed += diff.changed;
+      }
+      const held = await this.prisma.priceBookRow.count({ where: { priceBookId: book.id } });
+      notInFile = held - (rows.length - created);
+    }
+
+    return {
+      fileName,
+      priceBookId: book?.id ?? null,
+      rowCount: table.rows.length,
+      changed,
+      created,
+      unchanged: rows.length - created - changed,
+      matched,
+      unmatched: rows.length - matched,
+      skipped: skippedRows.length,
+      unitNotRecognised,
+      notInFile,
+      skippedRows: skippedRows.slice(0, SKIPPED_ROWS_KEPT),
+    };
+  }
+
+  /** Delete rows of the caller's company's book by hand. Ids of other books are ignored. */
+  async deleteRows(
+    id: string,
+    rowIds: string[],
+    user: AuthenticatedUser,
+  ): Promise<PriceBookDeleteRowsResultDto> {
+    const book = await this.ownBook(id, user);
+    const { count } = await this.prisma.priceBookRow.deleteMany({
+      where: { priceBookId: book.id, id: { in: rowIds } },
+    });
+    return { deleted: count };
+  }
+
   /** The company's Price Books, by vendor then branch. */
   async list(user: AuthenticatedUser): Promise<PriceBookSummaryDto[]> {
     const companyId = ownCompanyId(user);
@@ -207,11 +290,25 @@ export class PriceBooksService {
     const page = Math.max(1, query.page ?? 1);
     const limit = Math.min(MAX_LIMIT, Math.max(1, query.limit ?? DEFAULT_LIMIT));
 
+    // "Not in the latest file" is measured against the book's newest import.
+    const latest = await this.prisma.priceBookImport.findFirst({
+      where: { priceBookId: book.id },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { id: true },
+    });
+
     const term = query.search?.trim();
     const like = term ? `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
     const conditions: Prisma.Sql[] = [Prisma.sql`r.price_book_id = ${book.id}`];
     if (view === 'MATCHED') conditions.push(Prisma.sql`m.id IS NOT NULL`);
     if (view === 'UNMATCHED') conditions.push(Prisma.sql`m.id IS NULL`);
+    if (view === 'NOT_IN_LATEST') {
+      conditions.push(
+        latest
+          ? Prisma.sql`r.last_seen_import_id IS DISTINCT FROM ${latest.id}`
+          : Prisma.sql`FALSE`,
+      );
+    }
     if (like) {
       conditions.push(Prisma.sql`(r.supplier_code ILIKE ${like}
         OR m.internal_id ILIKE ${like} OR m.name ILIKE ${like})`);
@@ -224,7 +321,7 @@ export class PriceBooksService {
         ON sl.supplier_id = ${book.vendorId} AND sl.supplier_code = r.supplier_code
       LEFT JOIN materials m ON m.id = sl.material_id`;
 
-    const [rows, total, counts] = await Promise.all([
+    const [rows, total, counts, notInLatest] = await Promise.all([
       this.prisma.$queryRaw<
         Array<{
           id: string;
@@ -249,6 +346,14 @@ export class PriceBooksService {
         SELECT count(*) AS total ${from} WHERE ${where}
       `),
       this.countsFor([book.id]),
+      latest
+        ? this.prisma.priceBookRow.count({
+            where: {
+              priceBookId: book.id,
+              OR: [{ lastSeenImportId: null }, { lastSeenImportId: { not: latest.id } }],
+            },
+          })
+        : 0,
     ]);
 
     const totalRows = Number(total[0]?.total ?? 0);
@@ -272,6 +377,7 @@ export class PriceBooksService {
         ALL: bookCounts.total,
         MATCHED: bookCounts.matched,
         UNMATCHED: bookCounts.total - bookCounts.matched,
+        NOT_IN_LATEST: notInLatest,
       },
     };
   }
@@ -285,6 +391,23 @@ export class PriceBooksService {
     });
     if (!book) throw new NotFoundException(ERR.priceBooks.notFound);
     return book;
+  }
+
+  /**
+   * Read an import request: the column choices, the file, the vendor and the
+   * branch, then every row through the mapping. Shared by the preview and the
+   * import so both read a file the same way. Writes nothing.
+   */
+  private async readImport(
+    file: PriceFile | undefined,
+    input: PriceImportInput,
+    companyId: string,
+  ) {
+    const mapping = parseMapping(input.mapping);
+    const { table, fileName } = readTable(file);
+    const columnIndex = resolveColumns(mapping, table.headers);
+    const branchId = await this.resolveVendorAndBranch(companyId, input.vendorId, input.branchId);
+    return { table, fileName, branchId, ...readRows(table, columnIndex) };
   }
 
   /**
@@ -388,20 +511,28 @@ export class PriceBooksService {
 
   /**
    * Insert the batch's new codes and update its changed ones in one statement.
-   * A row whose price and unit are unchanged is not touched, so it is counted
-   * as unchanged. A blank unit never erases the unit a row already has.
+   * A row whose price and unit are unchanged keeps its date and the import
+   * that last wrote it, so it is counted as unchanged; only its "seen in this
+   * file" mark moves. A blank unit never erases the unit a row already has.
    */
   private async upsertBatch(
     priceBookId: string,
     importId: string,
     rows: PriceRow[],
   ): Promise<{ created: number; updated: number }> {
-    const result = await this.prisma.$queryRaw<Array<{ inserted: boolean }>>(Prisma.sql`
+    const changed = rowChanged(
+      { price: Prisma.sql`EXCLUDED.price`, unit: Prisma.sql`EXCLUDED.unit` },
+      Prisma.sql`price_book_rows`,
+    );
+    const result = await this.prisma.$queryRaw<
+      Array<{ inserted: boolean; written: boolean }>
+    >(Prisma.sql`
       INSERT INTO price_book_rows (
-        id, price_book_id, supplier_code, price, unit, last_import_id, updated_at
+        id, price_book_id, supplier_code, price, unit,
+        last_import_id, last_seen_import_id, updated_at
       )
       SELECT gen_random_uuid()::text, ${priceBookId}, t.code, t.price::numeric,
-        NULLIF(t.unit, ''), ${importId}, now()
+        NULLIF(t.unit, ''), ${importId}, ${importId}, now()
       FROM unnest(
         ${rows.map((r) => r.supplierCode)}::text[],
         ${rows.map((r) => r.price)}::text[],
@@ -410,14 +541,48 @@ export class PriceBooksService {
       ON CONFLICT (price_book_id, supplier_code) DO UPDATE SET
         price = EXCLUDED.price,
         unit = COALESCE(EXCLUDED.unit, price_book_rows.unit),
-        last_import_id = EXCLUDED.last_import_id,
-        updated_at = now()
-      WHERE EXCLUDED.price IS DISTINCT FROM price_book_rows.price
-        OR (EXCLUDED.unit IS NOT NULL AND EXCLUDED.unit IS DISTINCT FROM price_book_rows.unit)
-      RETURNING (xmax = 0) AS inserted
+        last_seen_import_id = EXCLUDED.last_seen_import_id,
+        last_import_id = CASE WHEN ${changed}
+          THEN EXCLUDED.last_import_id ELSE price_book_rows.last_import_id END,
+        updated_at = CASE WHEN ${changed} THEN now() ELSE price_book_rows.updated_at END
+      RETURNING (xmax = 0) AS inserted,
+        (last_import_id IS NOT DISTINCT FROM last_seen_import_id) AS written
     `);
     const created = result.filter((r) => r.inserted).length;
-    return { created, updated: result.length - created };
+    const written = result.filter((r) => r.inserted || r.written).length;
+    return { created, updated: written - created };
+  }
+
+  /**
+   * What upsertBatch would do with this batch, without doing it: how many
+   * codes are new to the book and how many would change a row it holds.
+   */
+  private async diffBatch(
+    priceBookId: string,
+    rows: PriceRow[],
+  ): Promise<{ created: number; changed: number }> {
+    const changed = rowChanged(
+      { price: Prisma.sql`t.price::numeric(18,4)`, unit: Prisma.sql`NULLIF(t.unit, '')` },
+      Prisma.sql`r`,
+    );
+    const result = await this.prisma.$queryRaw<
+      Array<{ created: bigint; changed: bigint }>
+    >(Prisma.sql`
+      SELECT
+        count(*) FILTER (WHERE r.id IS NULL) AS created,
+        count(*) FILTER (WHERE r.id IS NOT NULL AND ${changed}) AS changed
+      FROM unnest(
+        ${rows.map((r) => r.supplierCode)}::text[],
+        ${rows.map((r) => r.price)}::text[],
+        ${rows.map((r) => r.unit)}::text[]
+      ) AS t(code, price, unit)
+      LEFT JOIN price_book_rows r
+        ON r.price_book_id = ${priceBookId} AND r.supplier_code = t.code
+    `);
+    return {
+      created: Number(result[0]?.created ?? 0),
+      changed: Number(result[0]?.changed ?? 0),
+    };
   }
 }
 

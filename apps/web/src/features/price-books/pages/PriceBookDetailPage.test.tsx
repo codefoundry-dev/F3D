@@ -8,12 +8,18 @@ import PriceBookDetailPage from './PriceBookDetailPage';
 
 vi.mock('@forethread/api-client', async (importOriginal) => {
   const actual = await importOriginal<typeof apiClient>();
-  return { ...actual, getPriceBook: vi.fn(), getPriceBookRows: vi.fn() };
+  return {
+    ...actual,
+    getPriceBook: vi.fn(),
+    getPriceBookRows: vi.fn(),
+    deletePriceBookRows: vi.fn(),
+  };
 });
 
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
 const mockedBook = mocked(apiClient.getPriceBook);
 const mockedRows = vi.mocked(apiClient.getPriceBookRows);
+const mockedDelete = mocked(apiClient.deletePriceBookRows);
 
 const BOOK: apiClient.PriceBookDetailDto = {
   id: 'book-1',
@@ -41,13 +47,13 @@ const UNMATCHED: apiClient.PriceBookRowDto = {
   price: '3.20',
   unit: null,
   item: null,
-  updatedAt: '2026-12-14T10:00:00.000Z',
+  updatedAt: '2026-11-02T10:00:00.000Z',
 };
 
 const page = (items: apiClient.PriceBookRowDto[]): apiClient.PriceBookRowsDto => ({
   items,
   meta: { page: 1, limit: 50, total: items.length, totalPages: 1 },
-  counts: { ALL: 2, MATCHED: 1, UNMATCHED: 1 },
+  counts: { ALL: 2, MATCHED: 1, UNMATCHED: 1, NOT_IN_LATEST: 1 },
 });
 
 function renderPage(url: string) {
@@ -70,7 +76,7 @@ describe('PriceBookDetailPage', () => {
     mockedRows.mockImplementation((_id: string, params?: apiClient.PriceBookRowsQueryParams) =>
       Promise.resolve(
         page(
-          params?.view === 'UNMATCHED'
+          params?.view === 'UNMATCHED' || params?.view === 'NOT_IN_LATEST'
             ? [UNMATCHED]
             : params?.view === 'MATCHED'
               ? [MATCHED]
@@ -78,6 +84,70 @@ describe('PriceBookDetailPage', () => {
         ),
       ),
     );
+    mockedDelete.mockResolvedValue({ deleted: 1 });
+  });
+
+  it('shows the date each price was last updated', async () => {
+    renderPage('/settings/price-books/book-1');
+    await screen.findByText('TPS25');
+    const dates = screen.getAllByTestId('price-book-row-updated');
+    expect(dates[0]).toHaveTextContent('14 Dec 2026');
+    expect(dates[1]).toHaveTextContent('2 Nov 2026');
+  });
+
+  it('filters to the prices that were not in the latest file', async () => {
+    renderPage('/settings/price-books/book-1');
+    await screen.findByText('TPS25');
+    expect(screen.getByTestId('price-book-view-NOT_IN_LATEST')).toHaveTextContent(
+      'Not in latest file (1)',
+    );
+
+    fireEvent.click(screen.getByTestId('price-book-view-NOT_IN_LATEST'));
+    await waitFor(() => expect(screen.queryByText('TPS25')).not.toBeInTheDocument());
+    expect(mockedRows).toHaveBeenCalledWith(
+      'book-1',
+      expect.objectContaining({ view: 'NOT_IN_LATEST' }),
+    );
+    expect(screen.getByText('ZZ-99')).toBeInTheDocument();
+  });
+
+  it('deletes the ticked prices only after the user confirms', async () => {
+    renderPage('/settings/price-books/book-1');
+    await screen.findByText('ZZ-99');
+    expect(screen.queryByTestId('price-book-delete-selected')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('price-book-select-r-2'));
+    fireEvent.click(screen.getByTestId('price-book-delete-selected'));
+    expect(screen.getByText('Delete 1 price?')).toBeInTheDocument();
+    expect(mockedDelete).not.toHaveBeenCalled();
+
+    // Cancelling the question deletes nothing and keeps the tick.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(mockedDelete).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('price-book-delete-selected'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(mockedDelete).toHaveBeenCalled());
+    expect(mockedDelete.mock.calls[0].slice(0, 2)).toEqual(['book-1', ['r-2']]);
+    await waitFor(() =>
+      expect(screen.queryByTestId('price-book-delete-selected')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('ticks every price on the page at once, and says so when the delete fails', async () => {
+    mockedDelete.mockRejectedValue(new Error('500'));
+    renderPage('/settings/price-books/book-1');
+    await screen.findByText('ZZ-99');
+
+    fireEvent.click(screen.getByTestId('price-book-select-all'));
+    expect(screen.getByTestId('price-book-delete-selected')).toHaveTextContent('Delete 2 prices');
+    fireEvent.click(screen.getByTestId('price-book-delete-selected'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByTestId('price-book-delete-error')).toHaveTextContent(
+      'could not be deleted',
+    );
+    expect(mockedDelete.mock.calls[0][1]).toEqual(['r-1', 'r-2']);
   });
 
   it('lists each price with Internal ID, item name, vendor code, unit and price', async () => {

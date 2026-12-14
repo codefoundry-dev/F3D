@@ -1,8 +1,10 @@
 import type {
+  PriceBookDeleteRowsResultDto,
   PriceBookDetailDto,
   PriceBookFilePreviewDto,
   PriceBookImportDto,
   PriceBookImportMapping,
+  PriceBookImportPreviewDto,
   PriceBookRowsDto,
   PriceBookRowView,
   PriceBookSummaryDto,
@@ -14,11 +16,13 @@ import { getApiClient } from '../client';
 import { PRICE_BOOKS_PATHS } from './paths';
 
 export type {
+  PriceBookDeleteRowsResultDto,
   PriceBookDetailDto,
   PriceBookFilePreviewDto,
   PriceBookImportDto,
   PriceBookImportField,
   PriceBookImportMapping,
+  PriceBookImportPreviewDto,
   PriceBookRowDto,
   PriceBookRowsDto,
   PriceBookRowView,
@@ -96,17 +100,53 @@ export interface ImportPriceBookInput {
   mapping: PriceBookImportMapping;
 }
 
-/** Import the price list into the company's Price Book for the vendor (and branch). */
-export async function importPriceBook(
-  input: ImportPriceBookInput,
-  config?: AxiosRequestConfig,
-): Promise<PriceBookImportDto> {
+function importForm(input: ImportPriceBookInput): FormData {
   const form = new FormData();
   form.append('file', input.file);
   form.append('vendorId', input.vendorId);
   form.append('branchId', input.branchId);
   // Sent as one JSON string so it survives the multipart boundary as a value.
   form.append('mapping', JSON.stringify(input.mapping));
+  return form;
+}
+
+/** Count what importing the price list would change (FOR-421). Nothing is saved. */
+export async function previewPriceBookImport(
+  input: ImportPriceBookInput,
+  config?: AxiosRequestConfig,
+): Promise<PriceBookImportPreviewDto> {
+  const { data } = await getApiClient().post<{ data: PriceBookImportPreviewDto }>(
+    PRICE_BOOKS_PATHS.IMPORT_PREVIEW,
+    importForm(input),
+    {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: PRICE_BOOK_IMPORT_TIMEOUT_MS,
+      ...config,
+    },
+  );
+  return data.data;
+}
+
+/** Delete rows of a Price Book by hand (FOR-421). */
+export async function deletePriceBookRows(
+  id: string,
+  rowIds: string[],
+  config?: AxiosRequestConfig,
+): Promise<PriceBookDeleteRowsResultDto> {
+  const { data } = await getApiClient().post<{ data: PriceBookDeleteRowsResultDto }>(
+    PRICE_BOOKS_PATHS.deleteRows(id),
+    { rowIds },
+    config,
+  );
+  return data.data;
+}
+
+/** Import the price list into the company's Price Book for the vendor (and branch). */
+export async function importPriceBook(
+  input: ImportPriceBookInput,
+  config?: AxiosRequestConfig,
+): Promise<PriceBookImportDto> {
+  const form = importForm(input);
   const { data } = await getApiClient().post<{ data: PriceBookImportDto }>(
     PRICE_BOOKS_PATHS.IMPORTS,
     form,
