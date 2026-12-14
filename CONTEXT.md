@@ -97,6 +97,13 @@ the input), catalogue price.
   changed is updated, a new row is added, and a row missing from the file is kept: the file is read
   as a set of changes, never as the complete list. A price a vendor proposes on a quote or a PO does
   not change the Price Book.
+- **An import is previewed before it is applied.** The user sees how many prices would change, how
+  many rows are new, unchanged and unmatched, and nothing is saved until they confirm. The first
+  import of a Price Book goes through the same preview.
+- **A row leaves a Price Book only when a user deletes it by hand.** Rows the latest file did not
+  mention can be listed, so stale prices can be found and removed. Each row carries the date its
+  price last changed; an import that repeats the same price does not move it. There is no price
+  history: a new price replaces the old one.
 
 **Unmatched Price Row**: A row of an imported price list whose supplier code has no **Supplier
 Listing**. It is held with its import for someone to resolve. It is never dropped silently and never

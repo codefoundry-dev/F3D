@@ -24,7 +24,8 @@
     "steps": {
       "file": "1. Vendor and file",
       "mapping": "2. Columns",
-      "report": "3. Result"
+      "preview": "3. Preview",
+      "report": "4. Result"
     },
     "vendorLabel": "Vendor",
     "vendorPlaceholder": "Choose a vendor",
@@ -47,7 +48,7 @@
     "required": "required",
     "noColumn": "No column",
     "sampleTitle": "First rows of the file",
-    "runImport": "Import prices",
+    "runImport": "Apply changes",
     "importing": "Importing…",
     "changeFile": "Choose another file",
     "errors": {
@@ -57,7 +58,8 @@
       "code": "Choose the column that holds the vendor's product code.",
       "price": "Choose the column that holds the price.",
       "previewFailed": "The file could not be read.",
-      "importFailed": "The prices could not be imported."
+      "importFailed": "The prices could not be imported.",
+      "changesFailed": "The changes could not be worked out."
     },
     "report": {
       "title": "Prices imported for {{vendor}}",
@@ -86,6 +88,25 @@
       "openUnmatched": "Open unmatched prices",
       "openBook": "Open Price Book",
       "importAnother": "Import another file"
+    },
+    "previewChanges": "Preview changes",
+    "previewing": "Checking…",
+    "preview": {
+      "title": "What this file changes for {{vendor}}",
+      "intro": "Nothing is saved yet. Only the differences are applied: prices the file does not mention stay as they are.",
+      "introFirst": "Nothing is saved yet. This is the first price list for this vendor, so every price is new.",
+      "changed": "Prices changed",
+      "created": "New",
+      "unchanged": "Unchanged",
+      "unmatched": "Unmatched",
+      "keptNote_one": "{{count}} price in the Price Book is not in this file. It is kept.",
+      "keptNote_other": "{{count}} prices in the Price Book are not in this file. They are kept.",
+      "skippedNote_one": "{{count}} row cannot be read and will be skipped. The result lists it.",
+      "skippedNote_other": "{{count}} rows cannot be read and will be skipped. The result lists them.",
+      "unitNote_one": "{{count}} row has a unit that is not in the unit list. Its price is imported without a unit.",
+      "unitNote_other": "{{count}} rows have a unit that is not in the unit list. Their prices are imported without a unit.",
+      "back": "Back to columns",
+      "cancel": "Cancel"
     }
   },
   "detail": {
@@ -94,7 +115,8 @@
     "views": {
       "ALL": "All",
       "MATCHED": "Matched",
-      "UNMATCHED": "Unmatched"
+      "UNMATCHED": "Unmatched",
+      "NOT_IN_LATEST": "Not in latest file"
     },
     "unmatchedHint": "These codes have no catalogue item yet. They are matched by themselves once the catalogue learns the vendor's code.",
     "searchPlaceholder": "Search code, Internal ID or item",
@@ -104,11 +126,26 @@
       "item": "Item",
       "supplierCode": "Vendor code",
       "unit": "Unit",
-      "price": "Price"
+      "price": "Price",
+      "updatedAt": "Price last updated",
+      "select": "Select"
     },
     "noItem": "Not matched",
     "previous": "Previous",
     "next": "Next",
-    "page": "Page {{page}} of {{pages}}"
+    "page": "Page {{page}} of {{pages}}",
+    "notInLatestHint": "These prices were not in the last file imported. They are kept until you delete them.",
+    "selectAll": "Select all prices on this page",
+    "selectRow": "Select {{code}}",
+    "deleteSelected_one": "Delete {{count}} price",
+    "deleteSelected_other": "Delete {{count}} prices",
+    "deleteConfirm": {
+      "title_one": "Delete {{count}} price?",
+      "title_other": "Delete {{count}} prices?",
+      "message": "The selected prices are removed from this Price Book. Importing a file that contains them adds them again.",
+      "confirm": "Delete",
+      "cancel": "Cancel"
+    },
+    "deleteFailed": "The prices could not be deleted. Try again."
   }
 }
