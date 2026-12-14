@@ -9,18 +9,8 @@ import {
 import { useTranslation } from '@forethread/i18n';
 import { toast } from '@forethread/ui-components';
 import { useMutation, type UseMutationResult, useQueryClient } from '@tanstack/react-query';
-import { isAxiosError } from 'axios';
 
-/** Pull a human message off an axios error, falling back to a translated default. */
-function errorMessage(error: unknown, fallback: string): string {
-  if (isAxiosError(error)) {
-    const data = error.response?.data as { message?: string | string[] } | undefined;
-    const message = data?.message;
-    if (Array.isArray(message)) return message[0] ?? fallback;
-    if (typeof message === 'string' && message.trim()) return message;
-  }
-  return fallback;
-}
+import { errorMessage } from './useMaterialMutations';
 
 /**
  * Create a catalogue material (US 4.01 Phase 2 — "Add new material item"
