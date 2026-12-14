@@ -332,6 +332,8 @@ export const ERR = {
     branchNotFound: errors.vendors.branchNotFound,
     branchCodeInUse: errors.vendors.branchCodeInUse,
     branchContactNotRepresentative: errors.vendors.branchContactNotRepresentative,
+    branchNotOfVendor: errors.vendors.branchNotOfVendor,
+    branchInUse: errors.vendors.branchInUse,
   },
 
   // ── Price Books (FOR-420) ──────────────────────────────

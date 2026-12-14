@@ -265,6 +265,7 @@
     "failedToLoad": "Failed to load purchase order"
   },
   "detailFields": {
+    "branch": "Branch",
     "termsAndConditions": "General terms & conditions",
     "basicInformation": "Basic Information",
     "poId": "PO ID",
@@ -415,6 +416,9 @@
     "documentNameHint": "Provide a clear, descriptive title for this PO",
     "vendor": "Vendors",
     "vendorPlaceholder": "Choose vendor",
+    "branch": "Branch",
+    "noBranch": "No branch",
+    "branchHint": "Send this order to one of the vendor's branches. Leave it for the vendor as a whole.",
     "project": "Project",
     "projectPlaceholder": "Search projects",
     "projectHint": "Select the project this PO is associated with",

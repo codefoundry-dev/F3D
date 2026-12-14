@@ -81,6 +81,14 @@ export interface RfqVendorContact {
   email: string;
 }
 
+/** The Vendor Branch a document is addressed to (FOR-418). */
+export interface DocumentVendorBranch {
+  id: string;
+  name: string;
+  code: string;
+  address: string;
+}
+
 export interface RfqVendor {
   id: string;
   name: string;
@@ -88,6 +96,8 @@ export interface RfqVendor {
   category: string | null;
   location: string | null;
   approved: boolean;
+  /** The branch this vendor is addressed at; null when asked as a whole. */
+  branch?: DocumentVendorBranch | null;
   contacts: RfqVendorContact[];
 }
 
@@ -939,6 +949,8 @@ export interface GuestRfqDetail {
   }>;
   vendorName: string;
   vendorId: string;
+  /** The branch the invitation is addressed to (FOR-418); null = the vendor as a whole. */
+  vendorBranch?: { name: string; code: string } | null;
 }
 
 export async function getGuestRfq(token: string): Promise<GuestRfqDetail> {

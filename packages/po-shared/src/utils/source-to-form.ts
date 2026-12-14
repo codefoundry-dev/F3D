@@ -90,10 +90,13 @@ export function rfqToFormDefaults(
     lineItems = sourceLines.map(toLine);
   }
 
+  const vendorId = quote?.vendorId ?? approvedVendor?.id ?? '';
   const defaultValues: Partial<FormValues> = {
     documentName: rfq.name ? `PO — ${rfq.name}` : '',
     projectId: opts.projectId ?? rfq.projectId,
-    vendorId: quote?.vendorId ?? approvedVendor?.id ?? '',
+    vendorId,
+    // The PO starts at the branch the vendor was asked at on the RFQ (FOR-418).
+    vendorBranchId: rfq.vendors?.find((v) => v.id === vendorId)?.branch?.id ?? '',
     deliveryLocationId: '',
     plannedDeliveryDate: rfq.deadlineEnd ?? rfq.needByDate ?? '',
     lineItems: lineItems.length > 0 ? lineItems : [{ ...EMPTY_LINE_ITEM }],
@@ -221,6 +224,7 @@ export function poToFormDefaults(po: PoDetail): { defaultValues: Partial<FormVal
     documentName: po.documentName ?? po.poNumber ?? '',
     projectId: po.projectId,
     vendorId: po.vendor?.id ?? '',
+    vendorBranchId: po.vendorBranch?.id ?? '',
     paymentTermsDays: po.paymentTermsDays ?? undefined,
     deliveryLocationId: po.deliveryLocationId ?? '',
     plannedDeliveryDate: po.plannedDeliveryDate ? po.plannedDeliveryDate.slice(0, 10) : '',

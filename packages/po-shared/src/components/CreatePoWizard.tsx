@@ -17,6 +17,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 
 import { usePoDropdownOptions } from '../hooks/usePoDropdownOptions';
 import { usePoWizardForm } from '../hooks/usePoWizardForm';
+import { useVendorBranchOptions } from '../hooks/useVendorBranchOptions';
 
 import { PoBasicInfoStep } from './PoBasicInfoStep';
 import { PoChangeReviewStep } from './PoChangeReviewStep';
@@ -73,6 +74,11 @@ export interface CreatePoWizardProps {
    * review step once loaded (`undefined` while loading; `null` = none set).
    */
   defaultTermsAndConditions?: string | null;
+  /**
+   * FOR-418: offer the chosen vendor's branches. The host passes the user's
+   * `vendor.branch.read` permission; off, the PO's branch is left as it is.
+   */
+  branchPicker?: boolean;
 }
 
 export function CreatePoWizard({
@@ -94,6 +100,7 @@ export function CreatePoWizard({
   onProposeChange,
   isSubmittingChange,
   defaultTermsAndConditions,
+  branchPicker = false,
 }: CreatePoWizardProps) {
   const { t } = useTranslation('purchaseOrders');
 
@@ -148,6 +155,7 @@ export function CreatePoWizard({
     existingPo,
     onProposeChange,
     noChangesMsg: t('change.noChanges'),
+    branchPicker,
   });
 
   const {
@@ -214,6 +222,26 @@ export function CreatePoWizard({
   useEffect(() => {
     onProjectIdChange(watchedProjectId);
   }, [watchedProjectId, onProjectIdChange]);
+
+  // The chosen vendor's branches (FOR-418). A branch belongs to one vendor, so
+  // a branch left over from the previous vendor is dropped once the list loads.
+  const watchedBranchId = watch('vendorBranchId');
+  const { data: vendorBranches, isSuccess: branchesLoaded } = useVendorBranchOptions(
+    watchedVendorId,
+    branchPicker,
+  );
+  const branchOptions = useMemo(
+    () => (vendorBranches ?? []).map((b) => ({ value: b.id, label: `${b.name} (${b.code})` })),
+    [vendorBranches],
+  );
+  useEffect(() => {
+    if (!branchPicker || !watchedBranchId) return;
+    const stale =
+      !watchedVendorId ||
+      (branchesLoaded && !vendorBranches?.some((b) => b.id === watchedBranchId));
+    if (stale) setValue('vendorBranchId', '', { shouldDirty: true });
+  }, [branchPicker, watchedBranchId, watchedVendorId, branchesLoaded, vendorBranches, setValue]);
+  const selectedBranchLabel = branchOptions.find((b) => b.value === watchedBranchId)?.label;
 
   const handleVendorSuggested = useCallback(
     (suggestedVendorId: string) => {
@@ -294,6 +322,7 @@ export function CreatePoWizard({
             control={control}
             errors={errors}
             vendorOptions={vendorOptions}
+            branchOptions={branchOptions}
             projectOptions={projectOptions}
             locationOptions={locationOptions}
             watchedProjectId={watchedProjectId}
@@ -339,6 +368,7 @@ export function CreatePoWizard({
               watch={watch}
               projectDetail={projectDetail ?? undefined}
               vendorsData={vendorsData}
+              branchLabel={selectedBranchLabel}
               locationOptions={locationOptions}
               subtotal={subtotal}
               totalItems={totalItems}

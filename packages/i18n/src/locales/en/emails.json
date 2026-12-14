@@ -69,6 +69,7 @@
     "projectLabel": "Project",
     "referenceLabel": "RFQ Reference",
     "requestedByLabel": "Requested by",
+    "branchLabel": "Branch",
     "deadlineLabel": "Submission deadline",
     "callToAction": "Please review the RFQ details and submit your quotation before the deadline.",
     "buttonLabel": "View RFQ & Submit Quote",
@@ -79,6 +80,7 @@
     "greeting": "Hi,",
     "heading": "You have received a new Purchase Order.",
     "body": "A contractor has issued a purchase order ({{poNumber}}) to your company. Please review and acknowledge the order.",
+    "branchLabel": "Branch",
     "buttonLabel": "View Order",
     "note": "A PDF copy of the purchase order is attached to this email."
   },

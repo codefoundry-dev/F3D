@@ -159,7 +159,9 @@ model VendorBranch {
 
   assignment CompanyVendorAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   contacts   VendorBranchContact[]
-  priceBooks PriceBook[]
+  rfqVendors     RfqVendor[]     @relation("RfqVendorBranch")
+  purchaseOrders PurchaseOrder[] @relation("PoVendorBranch")
+  priceBooks     PriceBook[]
 
   @@unique([assignmentId, code], map: "idx_vendor_branches_assignment_code")
   @@index([assignmentId], map: "idx_vendor_branches_assignment")

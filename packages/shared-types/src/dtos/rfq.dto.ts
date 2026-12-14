@@ -111,6 +111,21 @@ export class CreateRfqLineItemDto {
   deliveryTime?: string;
 }
 
+/**
+ * Addresses one invited vendor's RFQ to one of the contractor's own branches
+ * of that vendor (FOR-418, ADR-0022). A vendor with no entry is addressed as a
+ * whole.
+ */
+export class RfqVendorBranchDto {
+  @ApiProperty()
+  @IsUUID('4')
+  vendorId!: string;
+
+  @ApiProperty()
+  @IsUUID('4')
+  branchId!: string;
+}
+
 export class CreateRfqDto {
   @IsUUID()
   projectId!: string;
@@ -184,6 +199,17 @@ export class CreateRfqDto {
   @IsUUID('4', { each: true })
   @IsOptional()
   salesRepIds?: string[];
+
+  @ApiPropertyOptional({
+    type: () => [RfqVendorBranchDto],
+    description:
+      'The Vendor Branch each invited vendor is addressed at (FOR-418). Optional; a vendor with no entry is addressed as a whole.',
+  })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => RfqVendorBranchDto)
+  @IsOptional()
+  vendorBranches?: RfqVendorBranchDto[];
 
   @IsString()
   @IsOptional()
@@ -269,6 +295,17 @@ export class UpdateRfqDto {
   @IsUUID('4', { each: true })
   @IsOptional()
   salesRepIds?: string[];
+
+  @ApiPropertyOptional({
+    type: () => [RfqVendorBranchDto],
+    description:
+      'The Vendor Branch each invited vendor is addressed at (FOR-418). Optional; a vendor with no entry is addressed as a whole.',
+  })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => RfqVendorBranchDto)
+  @IsOptional()
+  vendorBranches?: RfqVendorBranchDto[];
 
   @IsString()
   @IsOptional()
@@ -362,6 +399,17 @@ export class SaveRfqDraftDto {
   @IsUUID('4', { each: true })
   @IsOptional()
   salesRepIds?: string[];
+
+  @ApiPropertyOptional({
+    type: () => [RfqVendorBranchDto],
+    description:
+      'The Vendor Branch each invited vendor is addressed at (FOR-418). Optional; a vendor with no entry is addressed as a whole.',
+  })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => RfqVendorBranchDto)
+  @IsOptional()
+  vendorBranches?: RfqVendorBranchDto[];
 
   @IsString()
   @IsOptional()

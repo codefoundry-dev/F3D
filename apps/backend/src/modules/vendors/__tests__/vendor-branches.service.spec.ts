@@ -295,13 +295,18 @@ describe('VendorBranchesService', () => {
   });
 
   describe('deleteBranch', () => {
+    const unused = { _count: { rfqVendors: 0, purchaseOrders: 0 } };
+
     it('deletes only within the caller’s assignment', async () => {
-      mockPrisma.vendorBranch.deleteMany.mockResolvedValue({ count: 1 });
+      mockPrisma.vendorBranch.findFirst.mockResolvedValue(unused);
 
       await expect(service.deleteBranch('v-1', 'b-1', buyer as never)).resolves.toEqual({
         success: true,
       });
 
+      expect(mockPrisma.vendorBranch.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'b-1', assignmentId: 'assign-1' } }),
+      );
       expect(mockPrisma.vendorBranch.deleteMany).toHaveBeenCalledWith({
         where: { id: 'b-1', assignmentId: 'assign-1' },
       });
@@ -311,12 +316,25 @@ describe('VendorBranchesService', () => {
     });
 
     it('404s, and logs nothing, for another company’s branch', async () => {
-      mockPrisma.vendorBranch.deleteMany.mockResolvedValue({ count: 0 });
+      mockPrisma.vendorBranch.findFirst.mockResolvedValue(null);
 
       await expect(service.deleteBranch('v-1', 'theirs', buyer as never)).rejects.toThrow(
         NotFoundException,
       );
+      expect(mockPrisma.vendorBranch.deleteMany).not.toHaveBeenCalled();
       expect(mockAudit.log).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['an RFQ', { rfqVendors: 1, purchaseOrders: 0 }],
+      ['a purchase order', { rfqVendors: 0, purchaseOrders: 2 }],
+    ])('refuses to remove a branch named on %s', async (_what, counts) => {
+      mockPrisma.vendorBranch.findFirst.mockResolvedValue({ _count: counts });
+
+      await expect(service.deleteBranch('v-1', 'b-1', buyer as never)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(mockPrisma.vendorBranch.deleteMany).not.toHaveBeenCalled();
     });
   });
 });

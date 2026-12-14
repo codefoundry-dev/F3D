@@ -31,6 +31,9 @@ const superAdmin = {
 const mockPrisma = {
   // One-off vendor guard (FOR-395): no assignment row → a full/unknown vendor.
   companyVendorAssignment: { findUnique: jest.fn().mockResolvedValue(null) },
+  // No RFQ invitation names a branch unless a test says so (FOR-418).
+  rfqVendor: { findUnique: jest.fn().mockResolvedValue(null) },
+  vendorBranch: { findFirst: jest.fn().mockResolvedValue(null) },
   purchaseOrder: {
     findMany: jest.fn(),
     findUnique: jest.fn(),
@@ -1210,6 +1213,82 @@ describe('PurchaseOrdersService', () => {
       });
     });
 
+    describe('vendor branch (FOR-418)', () => {
+      beforeEach(() => {
+        mockPrisma.project.findUnique.mockResolvedValue({ id: 'proj-1', companyId: 'comp-1' });
+        mockPrisma.company.findUnique.mockResolvedValue({ id: 'v-1' });
+        mockPrisma.projectLocation.findUnique.mockResolvedValue({
+          id: 'loc-1',
+          projectId: 'proj-1',
+        });
+        mockPrisma.purchaseOrder.create.mockResolvedValue({ id: 'po-new' });
+        mockPrisma.quoteResponseLineItem.findMany.mockResolvedValue([]);
+        mockGetPoAfterMutation();
+      });
+      afterEach(() => {
+        mockPrisma.vendorBranch.findFirst.mockResolvedValue(null);
+        mockPrisma.rfqVendor.findUnique.mockResolvedValue(null);
+      });
+
+      const createdData = () => mockPrisma.purchaseOrder.create.mock.calls[0][0].data;
+
+      it('addresses the PO to a branch the company recorded for that vendor', async () => {
+        mockPrisma.vendorBranch.findFirst.mockResolvedValue({ id: 'br-1' });
+
+        await service.createPurchaseOrder(
+          { ...baseDto, vendorBranchId: 'br-1' } as never,
+          companyAdmin,
+        );
+
+        expect(mockPrisma.vendorBranch.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: 'br-1', assignment: { vendorId: 'v-1', contractorId: 'comp-1' } },
+          }),
+        );
+        expect(createdData().vendorBranchId).toBe('br-1');
+      });
+
+      it('refuses a branch that is not one of the company’s branches of the vendor', async () => {
+        mockPrisma.vendorBranch.findFirst.mockResolvedValue(null);
+
+        await expect(
+          service.createPurchaseOrder(
+            { ...baseDto, vendorBranchId: 'someone-elses' } as never,
+            companyAdmin,
+          ),
+        ).rejects.toThrow(BadRequestException);
+        expect(mockPrisma.purchaseOrder.create).not.toHaveBeenCalled();
+      });
+
+      it('refuses a branch on a PO with no vendor', async () => {
+        await expect(
+          service.createPurchaseOrder(
+            { ...baseDto, vendorId: undefined, vendorBranchId: 'br-1' } as never,
+            companyAdmin,
+          ),
+        ).rejects.toThrow(BadRequestException);
+      });
+
+      it('keeps the branch the vendor was asked at when the PO comes from an RFQ', async () => {
+        mockPrisma.rfqVendor.findUnique.mockResolvedValue({ branchId: 'br-rfq' });
+
+        await service.createPurchaseOrder({ ...baseDto, rfqId: 'rfq-1' } as never, companyAdmin);
+
+        expect(mockPrisma.rfqVendor.findUnique).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { rfqId_vendorId: { rfqId: 'rfq-1', vendorId: 'v-1' } },
+          }),
+        );
+        expect(createdData().vendorBranchId).toBe('br-rfq');
+      });
+
+      it('leaves the PO without a branch when none is chosen (as before)', async () => {
+        await service.createPurchaseOrder(baseDto as never, companyAdmin);
+        expect(createdData().vendorBranchId).toBeNull();
+        expect(mockPrisma.vendorBranch.findFirst).not.toHaveBeenCalled();
+      });
+    });
+
     describe('lines bought from an approved quote (FOR-391)', () => {
       const quotedDto = {
         ...baseDto,
@@ -1614,6 +1693,63 @@ describe('PurchaseOrdersService', () => {
       await expect(service.updatePurchaseOrder('po-1', {} as never, companyAdmin)).rejects.toThrow(
         BadRequestException,
       );
+    });
+
+    describe('vendor branch (FOR-418)', () => {
+      const draft = { id: 'po-1', status: 'DRAFT', companyId: 'comp-1', projectId: 'proj-1' };
+      const update = async (existingVendorId: string | null, dto: Record<string, unknown>) => {
+        mockPrisma.purchaseOrder.findUnique
+          .mockResolvedValueOnce({ ...draft, vendorId: existingVendorId })
+          .mockResolvedValue(fullPoDetail);
+        mockPrisma.purchaseOrder.update.mockResolvedValue({});
+        await service.updatePurchaseOrder('po-1', dto as never, companyAdmin);
+        return mockPrisma.purchaseOrder.update.mock.calls[0][0].data;
+      };
+      afterEach(() => mockPrisma.vendorBranch.findFirst.mockResolvedValue(null));
+
+      it('sets a branch of the PO’s vendor', async () => {
+        mockPrisma.vendorBranch.findFirst.mockResolvedValue({ id: 'br-1' });
+        const data = await update('v-1', { vendorBranchId: 'br-1' });
+        expect(mockPrisma.vendorBranch.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: 'br-1', assignment: { vendorId: 'v-1', contractorId: 'comp-1' } },
+          }),
+        );
+        expect(data.vendorBranchId).toBe('br-1');
+      });
+
+      it('checks the branch against the new vendor when both change', async () => {
+        mockPrisma.vendorBranch.findFirst.mockResolvedValue({ id: 'br-2' });
+        await update('v-1', { vendorId: 'v-2', vendorBranchId: 'br-2' });
+        expect(mockPrisma.vendorBranch.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: 'br-2', assignment: { vendorId: 'v-2', contractorId: 'comp-1' } },
+          }),
+        );
+      });
+
+      it('refuses a branch of another vendor', async () => {
+        mockPrisma.vendorBranch.findFirst.mockResolvedValue(null);
+        await expect(update('v-1', { vendorBranchId: 'br-x' })).rejects.toThrow(
+          BadRequestException,
+        );
+        expect(mockPrisma.purchaseOrder.update).not.toHaveBeenCalled();
+      });
+
+      it('drops the old vendor’s branch when the vendor changes and no branch is sent', async () => {
+        const data = await update('v-1', { vendorId: 'v-2' });
+        expect(data.vendorBranchId).toBeNull();
+      });
+
+      it('clears the branch when null is sent', async () => {
+        const data = await update('v-1', { vendorBranchId: null });
+        expect(data.vendorBranchId).toBeNull();
+      });
+
+      it('leaves the branch alone when neither vendor nor branch is sent', async () => {
+        const data = await update('v-1', { documentName: 'Renamed' });
+        expect(data).not.toHaveProperty('vendorBranchId');
+      });
     });
 
     it('updates metadata without line items', async () => {

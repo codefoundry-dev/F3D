@@ -44,6 +44,8 @@ interface UsePoWizardFormOptions {
   /** Drawdown (US 5.09): shown when a line's qty exceeds the bulk order remaining qty. */
   drawdownExceedsMsg?: string;
   initialValues?: Partial<FormValues>;
+  /** Whether the buyer is offered the vendor's branches (FOR-418). */
+  branchPicker?: boolean;
   /** Creation mode to set sourceOfCreation on the PO */
   creationMode?: PoCreationMode;
   /**
@@ -83,6 +85,7 @@ export function usePoWizardForm({
   existingPo,
   onProposeChange,
   noChangesMsg,
+  branchPicker = false,
 }: UsePoWizardFormOptions) {
   const { t } = useTranslation('purchaseOrders');
   const [step, setStep] = useState(1);
@@ -94,6 +97,7 @@ export function usePoWizardForm({
     documentName: '',
     projectId: '',
     vendorId: '',
+    vendorBranchId: '',
     paymentTermsDays: undefined as number | undefined,
     deliveryLocationId: '',
     plannedDeliveryDate: '',
@@ -245,6 +249,8 @@ export function usePoWizardForm({
         documentName: data.documentName || undefined,
         projectId: data.projectId,
         vendorId: data.vendorId || undefined,
+        // Sent only when the buyer was offered the choice; null = no branch.
+        ...(branchPicker ? { vendorBranchId: data.vendorBranchId || null } : {}),
         // Drawdown POs are forced to DRAWDOWN; otherwise hold-for-release/standard.
         poType: isDrawdown
           ? PoType.DRAWDOWN
@@ -269,7 +275,7 @@ export function usePoWizardForm({
         deliveries: mapDeliveriesToPayload(data.deliveries),
       };
     },
-    [projectDetail, creationMode, isDrawdown, bulkOrderId],
+    [projectDetail, creationMode, isDrawdown, bulkOrderId, branchPicker],
   );
 
   const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB

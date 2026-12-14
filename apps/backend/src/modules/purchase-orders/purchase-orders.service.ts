@@ -38,7 +38,11 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { signLinePhotoUrls } from '../storage/line-photo.util';
 import { StorageService } from '../storage/storage.service';
-import { assertVendorUsableOnProject } from '../vendors/vendor-access.util';
+import {
+  assertBranchOfVendor,
+  assertVendorUsableOnProject,
+  BRANCH_LABEL_SELECT,
+} from '../vendors/vendor-access.util';
 
 import { canReadPurchaseOrder } from './po-access.util';
 import { BILLABLE_PO_STATUSES } from './po-billable.util';
@@ -298,6 +302,8 @@ export class PurchaseOrdersService {
       include: {
         project: { select: { name: true, code: true } },
         vendor: { select: { id: true, legalName: true } },
+        // The Vendor Branch the PO is addressed to (FOR-418), if any.
+        vendorBranch: { select: BRANCH_LABEL_SELECT },
         company: { select: { id: true, legalName: true } },
         createdBy: { select: { id: true, name: true } },
         approvedBy: { select: { id: true, name: true } },
@@ -401,6 +407,7 @@ export class PurchaseOrdersService {
         ? { id: po.lastModifiedBy.id, name: po.lastModifiedBy.name }
         : null,
       vendor: po.vendor ? { id: po.vendor.id, name: po.vendor.legalName } : null,
+      vendorBranch: po.vendorBranch ?? null,
       company: { id: po.company.id, name: po.company.legalName },
       lineItems: po.lineItems.map((li) => ({
         id: li.id,
@@ -615,6 +622,13 @@ export class PurchaseOrdersService {
       await assertVendorUsableOnProject(this.prisma, dto.vendorId, project.companyId, project.id);
     }
 
+    // A branch only means something under a vendor, and must be one this
+    // company recorded for that vendor (FOR-418).
+    if (dto.vendorBranchId) {
+      if (!dto.vendorId) throw new BadRequestException(ERR.vendors.branchNotOfVendor);
+      await assertBranchOfVendor(this.prisma, dto.vendorBranchId, dto.vendorId, project.companyId);
+    }
+
     // Validate deliveryLocationId belongs to project (when provided — a draft PO
     // may omit it; the buyer sets the delivery location before the PO is issued).
     if (dto.deliveryLocationId) {
@@ -704,6 +718,13 @@ export class PurchaseOrdersService {
       ? PrismaPoType.DRAWDOWN
       : ((dto.poType as unknown as PrismaPoType) ?? PrismaPoType.STANDARD);
 
+    // A PO raised from an RFQ keeps the branch the quote came from (FOR-418).
+    // An explicit null is the buyer choosing no branch.
+    const vendorBranchId =
+      dto.vendorBranchId !== undefined
+        ? dto.vendorBranchId
+        : await this.invitedBranchId(dto.rfqId ?? quotedPrices.rfqId, dto.vendorId);
+
     const po = await this.prisma.$transaction(async (tx) => {
       const created = await tx.purchaseOrder.create({
         data: {
@@ -712,6 +733,7 @@ export class PurchaseOrdersService {
           companyId: user.companyId ?? '',
           projectId: dto.projectId,
           vendorId: dto.vendorId ?? null,
+          vendorBranchId,
           createdByUserId: user.id,
           status: PrismaPoStatus.DRAFT,
           poType,
@@ -902,12 +924,25 @@ export class PurchaseOrdersService {
     }
   }
 
+  /** The branch a vendor was asked at on the RFQ a PO comes from (FOR-418). */
+  private async invitedBranchId(
+    rfqId: string | undefined,
+    vendorId: string | undefined,
+  ): Promise<string | null> {
+    if (!rfqId || !vendorId) return null;
+    const invited = await this.prisma.rfqVendor.findUnique({
+      where: { rfqId_vendorId: { rfqId, vendorId } },
+      select: { branchId: true },
+    });
+    return invited?.branchId ?? null;
+  }
+
   // ── Update Purchase Order ──────────────────────────────────────────────
 
   async updatePurchaseOrder(id: string, dto: UpdatePurchaseOrderDto, user: AuthenticatedUser) {
     const po = await this.prisma.purchaseOrder.findUnique({
       where: { id },
-      select: { id: true, status: true, companyId: true, projectId: true },
+      select: { id: true, status: true, companyId: true, projectId: true, vendorId: true },
     });
 
     if (!po) throw new NotFoundException(ERR.purchaseOrders.notFound);
@@ -919,6 +954,21 @@ export class PurchaseOrdersService {
     if (po.status !== PrismaPoStatus.DRAFT) {
       throw new BadRequestException(ERR.purchaseOrders.cannotEditNonDraft);
     }
+
+    // The branch (FOR-418) is checked against the vendor the PO will have after
+    // this update. A new vendor with no branch sent drops the old vendor's.
+    const vendorChanged = !!dto.vendorId && dto.vendorId !== po.vendorId;
+    const nextVendorId = dto.vendorId ?? po.vendorId;
+    if (dto.vendorBranchId) {
+      if (!nextVendorId) throw new BadRequestException(ERR.vendors.branchNotOfVendor);
+      await assertBranchOfVendor(this.prisma, dto.vendorBranchId, nextVendorId, po.companyId);
+    }
+    const branchUpdate =
+      dto.vendorBranchId !== undefined
+        ? { vendorBranchId: dto.vendorBranchId }
+        : vendorChanged
+          ? { vendorBranchId: null }
+          : {};
 
     // Validate deliveryLocationId if provided
     if (dto.deliveryLocationId) {
@@ -991,6 +1041,7 @@ export class PurchaseOrdersService {
           data: {
             ...(dto.documentName !== undefined && { documentName: dto.documentName }),
             ...(dto.vendorId && { vendorId: dto.vendorId }),
+            ...branchUpdate,
             ...(dto.deliveryLocationId && { deliveryLocationId: dto.deliveryLocationId }),
             ...(dto.plannedDeliveryDate && {
               plannedDeliveryDate: new Date(dto.plannedDeliveryDate),
@@ -1046,6 +1097,7 @@ export class PurchaseOrdersService {
         ...(deliveryRows && { deliveries: { create: deliveryRows } }),
         ...(dto.documentName !== undefined && { documentName: dto.documentName }),
         ...(dto.vendorId && { vendorId: dto.vendorId }),
+        ...branchUpdate,
         ...(dto.deliveryLocationId && { deliveryLocationId: dto.deliveryLocationId }),
         ...(dto.plannedDeliveryDate && {
           plannedDeliveryDate: new Date(dto.plannedDeliveryDate),
@@ -1133,6 +1185,7 @@ export class PurchaseOrdersService {
         companyId: source.companyId,
         projectId: source.projectId,
         vendorId: source.vendorId,
+        vendorBranchId: source.vendorBranchId,
         createdByUserId: user.id,
         status: PrismaPoStatus.DRAFT,
         poType: source.poType,

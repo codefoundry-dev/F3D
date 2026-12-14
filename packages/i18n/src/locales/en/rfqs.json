@@ -260,6 +260,7 @@
     }
   },
   "detailFields": {
+    "branch": "Branch",
     "basicInformation": "Basic Information",
     "rfqDetails": "RFQ Details",
     "rfqStatus": "RFQ status",
@@ -596,6 +597,7 @@
   "guest": {
     "title": "RFQ Response — {{rfqNumber}}",
     "subtitle": "From {{contractor}} · Responding as {{vendor}}",
+    "branch": "Branch: {{name}} ({{code}})",
     "infoBanner": "You are responding to this RFQ via an invitation link. No account activation is required.",
     "rfqDetails": "RFQ Details",
     "contractor": "Contractor",
@@ -714,6 +716,9 @@
       "repsAvailable_other": "{{count}} representatives",
       "companyContact": "No reps — company email",
       "allContacts": "All contacts (company email)",
+      "branch": "Branch",
+      "noBranch": "No branch",
+      "branchFor": "Branch of {{name}}",
       "noVendors": "No vendors found",
       "selectedTitle": "Selected Vendors",
       "selectedCount_one": "{{count}} vendor selected",

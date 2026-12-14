@@ -8,6 +8,7 @@ import { AxiosRequestConfig } from 'axios';
 import { getApiClient } from '../client';
 
 import { PURCHASE_ORDERS_PATHS } from './paths';
+import type { DocumentVendorBranch } from './rfqs';
 import type { PaginationMeta } from './users';
 
 // ── Request interfaces ───────────────────────────────────────────────────────
@@ -58,6 +59,8 @@ export interface CreatePurchaseOrderInput {
   documentName?: string;
   projectId: string;
   vendorId?: string;
+  /** One of the company's own branches of `vendorId` (FOR-418). `null` clears it on update. */
+  vendorBranchId?: string | null;
   /**
    * Source bulk order for a drawdown PO (US 5.09). When set together with
    * `sourceOfCreation: 'BULK_DRAWDOWN'`, each line item's `bulkOrderLineItemId`
@@ -241,6 +244,8 @@ export interface PoDetail {
   lastModifiedBy: { id: string; name: string } | null;
   /** Null for a SPLIT parent (vendorless consolidated award). */
   vendor: { id: string; name: string } | null;
+  /** The Vendor Branch the PO is addressed to (FOR-418). */
+  vendorBranch?: DocumentVendorBranch | null;
   company: { id: string; name: string };
   lineItems: PoLineItemDetail[];
   documents: PoDocumentDetail[];

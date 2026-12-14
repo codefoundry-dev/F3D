@@ -259,7 +259,9 @@
     "branchesNeedContractor": "Vendor branches belong to your company's own record of this vendor, so only a contractor can see or change them",
     "branchNotFound": "Vendor branch not found",
     "branchCodeInUse": "Your company already has a branch of this vendor with that code",
-    "branchContactNotRepresentative": "A branch contact must be a representative of this vendor"
+    "branchContactNotRepresentative": "A branch contact must be a representative of this vendor",
+    "branchNotOfVendor": "That branch is not one of your company's branches of this vendor",
+    "branchInUse": "This branch is named on one or more RFQs or purchase orders and cannot be removed"
   },
   "priceBooks": {
     "needsCompany": "Price Books belong to a buyer company. Sign in as a user of one to use them.",

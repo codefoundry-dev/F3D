@@ -55,6 +55,7 @@ import { EmailAttachment, EmailService } from '../notifications/email.service';
 import { loadCompanyPoTerms } from '../purchase-orders/po-terms.util';
 import { signLinePhotoUrls } from '../storage/line-photo.util';
 import { StorageService } from '../storage/storage.service';
+import { BRANCH_LABEL_SELECT } from '../vendors/vendor-access.util';
 
 import { deliveryVarianceDays } from './quote-comparison';
 import { AwardSplitDto } from './quote-response.dto';
@@ -104,6 +105,8 @@ const RFQ_LIST_INCLUDE = {
  * reach a vendor.
  */
 const RFQ_INVITED_VENDORS_INCLUDE = {
+  // The Vendor Branch the invitation is addressed to (FOR-418), if any.
+  branch: { select: BRANCH_LABEL_SELECT },
   // The reps the buyer chose for this RFQ (US 5.05); shown as the vendor's
   // contacts when present, otherwise the active company users are listed.
   contacts: {
@@ -579,6 +582,7 @@ export class RfqsService {
         (
           rfq as unknown as {
             invitedVendors: {
+              branch: { id: string; name: string; code: string; address: string } | null;
               contacts: {
                 user: {
                   id: string;
@@ -622,6 +626,9 @@ export class RfqsService {
               iv.vendor.specialisations.length > 0 ? iv.vendor.specialisations.join(', ') : null,
             location: iv.vendor.legalAddress,
             approved: hasApprovedQuote,
+            // Branches are private to the buying company (ADR-0022): a vendor
+            // sees the branch of their own invitation only.
+            branch: !isVendor || iv.vendor.id === user.companyId ? (iv.branch ?? null) : null,
             contacts: contactUsers.map((u) => ({
               id: u.id,
               name: u.name,
@@ -899,6 +906,11 @@ export class RfqsService {
     // Validate the chosen sales reps and group them by vendor so each invited
     // vendor records exactly the reps that should be emailed (US 5.05).
     const repsByCompany = await this.assertSalesRepsValid(dto.salesRepIds, dto.vendorIds);
+    const branchByVendor = await this.resolveVendorBranches(
+      dto.vendorBranches,
+      dto.vendorIds,
+      user.companyId,
+    );
 
     // Hold-for-release requires earliestDeliveryDate
     if (dto.holdForRelease && !dto.earliestDeliveryDate) {
@@ -940,6 +952,7 @@ export class RfqsService {
           invitedVendors: {
             create: dto.vendorIds.map((vendorId) => ({
               vendorId,
+              branchId: branchByVendor.get(vendorId) ?? null,
               contacts: {
                 create: (repsByCompany.get(vendorId) ?? []).map((userId) => ({ userId })),
               },
@@ -1012,6 +1025,11 @@ export class RfqsService {
       await this.assertVendorsAssigned(dto.vendorIds, user.companyId, projectIds);
       repsByCompany = await this.assertSalesRepsValid(dto.salesRepIds, dto.vendorIds);
     }
+    const branchByVendor = await this.resolveVendorBranches(
+      dto.vendorBranches,
+      dto.vendorIds ?? [],
+      user.companyId,
+    );
 
     // Hold-for-release requires earliestDeliveryDate
     if (dto.holdForRelease && !dto.earliestDeliveryDate) {
@@ -1062,6 +1080,7 @@ export class RfqsService {
                 invitedVendors: {
                   create: dto.vendorIds.map((vendorId) => ({
                     vendorId,
+                    branchId: branchByVendor.get(vendorId) ?? null,
                     contacts: {
                       create: (repsByCompany.get(vendorId) ?? []).map((userId) => ({ userId })),
                     },
@@ -1174,6 +1193,24 @@ export class RfqsService {
       repsByCompany = await this.assertSalesRepsValid(dto.salesRepIds, dto.vendorIds);
     }
 
+    // The branch each vendor is addressed at (FOR-418). A caller that replaces
+    // the vendor list without saying anything about branches (the Manage
+    // Vendors dialog) keeps the branch of every vendor that stays.
+    let branchByVendor = new Map<string, string>();
+    if (dto.vendorIds && dto.vendorBranches) {
+      branchByVendor = await this.resolveVendorBranches(
+        dto.vendorBranches,
+        dto.vendorIds,
+        rfq.companyId,
+      );
+    } else if (dto.vendorIds) {
+      const kept = await this.prisma.rfqVendor.findMany({
+        where: { rfqId: id, vendorId: { in: dto.vendorIds }, branchId: { not: null } },
+        select: { vendorId: true, branchId: true },
+      });
+      branchByVendor = new Map(kept.map((k) => [k.vendorId, k.branchId as string]));
+    }
+
     // Hold-for-release validation
     if (dto.holdForRelease === true && !dto.earliestDeliveryDate) {
       const existing = await this.prisma.rfq.findUnique({
@@ -1254,6 +1291,7 @@ export class RfqsService {
             data: {
               rfqId: id,
               vendorId,
+              branchId: branchByVendor.get(vendorId) ?? null,
               contacts: {
                 create: (repsByCompany.get(vendorId) ?? []).map((userId) => ({ userId })),
               },
@@ -1517,6 +1555,7 @@ export class RfqsService {
     const poNumberAt = (i: number) => `PO-${String(firstSeq + i).padStart(5, '0')}`;
     const termsAndConditions = await loadCompanyPoTerms(this.prisma, quote.rfq.companyId);
 
+    const branchByVendor = await this.invitedBranches(rfqId);
     const { quoteResult, purchaseOrders } = await this.prisma.$transaction(async (tx) => {
       const quoteResult = await tx.quoteResponse.update({
         where: { id: quoteId },
@@ -1549,6 +1588,8 @@ export class RfqsService {
               companyId: quote.rfq.companyId,
               projectId: draft.projectId,
               vendorId: quote.vendorId,
+              // The PO goes to the branch the quote was asked of (FOR-418).
+              vendorBranchId: branchByVendor.get(quote.vendorId) ?? null,
               rfqId,
               createdByUserId: user.id,
               status: PoStatus.DRAFT,
@@ -1819,6 +1860,7 @@ export class RfqsService {
 
     const termsAndConditions = await loadCompanyPoTerms(this.prisma, rfq.companyId);
 
+    const branchByVendor = await this.invitedBranches(rfqId);
     const splitResult = await this.prisma.$transaction(async (tx) => {
       // 1. Persist per-vendor approved qty + APPROVED status on awarded lines.
       for (const a of dto.allocations) {
@@ -1897,6 +1939,8 @@ export class RfqsService {
             companyId: rfq.companyId,
             projectId: group.projectId,
             vendorId: group.vendorId,
+            // Each child goes to the branch its vendor was asked at (FOR-418).
+            vendorBranchId: branchByVendor.get(group.vendorId) ?? null,
             rfqId,
             parentPoId: parent.id,
             createdByUserId: user.id,
@@ -2456,6 +2500,7 @@ export class RfqsService {
           orderBy: { invitedAt: 'asc' },
           select: {
             id: true,
+            branch: { select: { name: true, code: true } },
             // The reps the buyer explicitly chose (US 5.05). When present they are
             // the sole recipients; otherwise we fall back to the vendor's users.
             // `status` is required: deactivated reps must be dropped before the
@@ -2565,6 +2610,7 @@ export class RfqsService {
                 : iv.vendor.legalName,
               projectName: rfq.project?.name ?? null,
               deadline: rfq.deadlineEnd,
+              branch: iv.branch ?? null,
             },
           }),
         ),
@@ -2922,6 +2968,44 @@ export class RfqsService {
     if (assignments.some((a) => a.oneOffProjectId && !rfqProjectIds.includes(a.oneOffProjectId))) {
       throw new BadRequestException(ERR.vendors.oneOffWrongProject);
     }
+  }
+
+  /** The branch each invited vendor of an RFQ was addressed at: vendorId → branch id. */
+  private async invitedBranches(rfqId: string): Promise<Map<string, string>> {
+    const rows = await this.prisma.rfqVendor.findMany({
+      where: { rfqId, branchId: { not: null } },
+      select: { vendorId: true, branchId: true },
+    });
+    return new Map(rows.map((r) => [r.vendorId, r.branchId as string]));
+  }
+
+  /**
+   * Validate the branch each invited vendor is addressed at (FOR-418): the
+   * vendor must be on the RFQ, and the branch must be one the contractor itself
+   * recorded for that vendor (ADR-0022). Returns vendor companyId → branch id.
+   */
+  private async resolveVendorBranches(
+    vendorBranches: { vendorId: string; branchId: string }[] | undefined,
+    vendorIds: string[],
+    contractorId: string | null | undefined,
+  ): Promise<Map<string, string>> {
+    const byVendor = new Map<string, string>();
+    if (!vendorBranches || vendorBranches.length === 0) return byVendor;
+    if (!contractorId) throw new BadRequestException(ERR.vendors.branchNotOfVendor);
+
+    const branches = await this.prisma.vendorBranch.findMany({
+      where: { id: { in: vendorBranches.map((b) => b.branchId) }, assignment: { contractorId } },
+      select: { id: true, assignment: { select: { vendorId: true } } },
+    });
+    const vendorOfBranch = new Map(branches.map((b) => [b.id, b.assignment.vendorId]));
+
+    for (const { vendorId, branchId } of vendorBranches) {
+      if (!vendorIds.includes(vendorId) || vendorOfBranch.get(branchId) !== vendorId) {
+        throw new BadRequestException(ERR.vendors.branchNotOfVendor);
+      }
+      byVendor.set(vendorId, branchId);
+    }
+    return byVendor;
   }
 
   /**

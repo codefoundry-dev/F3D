@@ -406,6 +406,26 @@ describe('InvoiceMatchingService', () => {
       expect(result.poLines[0].costCode).toBe('CC-100');
     });
 
+    it('takes the branch, and where it is paid, from the Related PO (FOR-418)', async () => {
+      const vendorBranch = {
+        name: 'Rexel Brisbane',
+        code: 'BNE',
+        bankAccountName: 'Rexel Brisbane Trading',
+        bankBsb: '064-000',
+        bankAccountNumber: '12345678',
+      };
+      linkedTo(poRow({ vendorBranch }));
+
+      const result = await service.getPoMatch('inv-1', companyAdmin);
+
+      expect(result.po?.vendorBranch).toEqual(vendorBranch);
+    });
+
+    it('reports no branch for a PO addressed to the vendor as a whole', async () => {
+      linkedTo(poRow());
+      expect((await service.getPoMatch('inv-1', companyAdmin)).po?.vendorBranch).toBeNull();
+    });
+
     it('reports DELIVERED when every line has been received in full', async () => {
       linkedTo(poRow());
 

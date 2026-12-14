@@ -764,6 +764,22 @@ describe('QuoteResponseService', () => {
       await expect(service.getGuestRfq('bad-token')).rejects.toThrow(NotFoundException);
     });
 
+    it('tells the vendor which branch the invitation is addressed to (FOR-418)', async () => {
+      mockPrisma.rfqVendor.findUnique.mockResolvedValue({
+        ...baseRfqVendor,
+        branch: { name: 'Rexel Brisbane', code: 'BNE' },
+      });
+
+      const result = await service.getGuestRfq('valid-token');
+
+      expect(result.vendorBranch).toEqual({ name: 'Rexel Brisbane', code: 'BNE' });
+    });
+
+    it('reports no branch when the invitation went to the vendor as a whole', async () => {
+      mockPrisma.rfqVendor.findUnique.mockResolvedValue(baseRfqVendor);
+      expect((await service.getGuestRfq('valid-token')).vendorBranch).toBeNull();
+    });
+
     it('should return RFQ with all fields populated', async () => {
       mockPrisma.rfqVendor.findUnique.mockResolvedValue(baseRfqVendor);
 

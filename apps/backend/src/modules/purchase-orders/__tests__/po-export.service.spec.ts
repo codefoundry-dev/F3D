@@ -535,6 +535,24 @@ describe('PoExportService', () => {
       expect(options).toMatchSnapshot();
     });
 
+    it('prints the branch the PO is addressed to under the vendor (FOR-418)', () => {
+      const options = service.buildPoPdfOptions({
+        ...poDetail,
+        vendorBranch: { id: 'br-1', name: 'Rexel Brisbane', code: 'BNE', address: '1 Depot Rd' },
+      } as never);
+
+      expect(options.infoRight?.lines.slice(0, 3)).toEqual([
+        'SteelWorks Pty Ltd',
+        'Branch: Rexel Brisbane (BNE)',
+        '1 Depot Rd',
+      ]);
+    });
+
+    it('prints no branch line on a PO addressed to the vendor as a whole', () => {
+      const options = service.buildPoPdfOptions(poDetail as never);
+      expect(options.infoRight?.lines.some((l) => l.startsWith('Branch:'))).toBe(false);
+    });
+
     it('renders all required fields: number, vendor, lines, deliveries, terms, signatures', () => {
       const options = service.buildPoPdfOptions(poDetail as never);
 

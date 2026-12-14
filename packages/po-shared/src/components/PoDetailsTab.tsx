@@ -199,6 +199,12 @@ export function PoDetailsTab({
                     }
                     value={isVendorView ? po.company.name : (po.vendor?.name ?? '-')}
                   />
+                  {po.vendorBranch && (
+                    <DetailField
+                      label={`${t('detailFields.branch')}:`}
+                      value={`${po.vendorBranch.name} (${po.vendorBranch.code})`}
+                    />
+                  )}
                   <DetailField label={`${t('detailFields.abn')}:`} value={'-'} />
                   <DetailField label={`${t('detailFields.legalAddress')}:`} value={'-'} />
                   <DetailField label={`${t('detailFields.taxCode')}:`} value={'-'} />
@@ -444,6 +450,12 @@ export function PoDetailsTab({
         <SectionTitle>{t('detailFields.vendorDetails')}</SectionTitle>
         <div className="grid grid-cols-2 gap-x-8 gap-y-3">
           <DetailField label={`${t('detailFields.vendors')}:`} value={po.vendor?.name ?? '-'} />
+          {po.vendorBranch && (
+            <DetailField
+              label={`${t('detailFields.branch')}:`}
+              value={`${po.vendorBranch.name} (${po.vendorBranch.code})`}
+            />
+          )}
           <DetailField label={`${t('detailFields.abn')}:`} value={'-'} />
           <DetailField label={`${t('detailFields.legalAddress')}:`} value={'-'} />
           <DetailField label={`${t('detailFields.taxCode')}:`} value={'-'} />
