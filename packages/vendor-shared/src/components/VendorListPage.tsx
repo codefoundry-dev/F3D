@@ -26,7 +26,15 @@ import { VendorModals } from './VendorModals';
 import { VendorRow, type VendorRowSubject } from './VendorRow';
 import { VendorTableHeader } from './VendorTableHeader';
 
-export default function VendorListPage() {
+interface VendorListPageProps {
+  /**
+   * Open the supplier list import (FOR-419). The button is shown only when
+   * this is given: the app decides who may import.
+   */
+  onImportSuppliers?: () => void;
+}
+
+export default function VendorListPage({ onImportSuppliers }: VendorListPageProps = {}) {
   const { t } = useTranslation(['vendors', 'common']);
   const navigate = useNavigate();
 
@@ -170,6 +178,7 @@ export default function VendorListPage() {
           }}
           onInviteVendor={() => setIsInviteModalOpen(true)}
           onCreateCompany={() => setIsCreateCompanyModalOpen(true)}
+          onImportSuppliers={onImportSuppliers}
         />
 
         {isLoading ? (

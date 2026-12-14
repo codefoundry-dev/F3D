@@ -348,5 +348,123 @@
       "message": "Remove {{name}} ({{code}})? Its payment details and sales rep assignments are removed with it. The sales reps themselves stay on the vendor.",
       "confirm": "Remove"
     }
+  },
+  "importSuppliers": "Import suppliers",
+  "import": {
+    "title": "Import suppliers",
+    "subtitle": "Load your existing supplier list from a CSV file. You check the columns and what will be created before anything is saved. No emails or invitations are sent.",
+    "back": "Back to vendors",
+    "notAllowed": "You do not have permission to import suppliers.",
+    "steps": {
+      "file": "1. Choose the file",
+      "mapping": "2. Check the columns",
+      "review": "3. Review",
+      "done": "4. Done"
+    },
+    "fileLabel": "Supplier list (CSV)",
+    "fileHint": "One row per supplier, branch or contact. The first row holds the column names. A supplier with several branches or contacts has one row for each.",
+    "readFile": "Read file",
+    "reading": "Reading…",
+    "mappingIntro_one": "{{fileName}} has {{count}} row. Check which column holds each field.",
+    "mappingIntro_other": "{{fileName}} has {{count}} rows. Check which column holds each field.",
+    "suggestedBy": {
+      "AI": "These columns were suggested by AI from the column names and a few sample rows. Check them and change any that are wrong.",
+      "HEADERS": "These columns were suggested from the column names. Check them and change any that are wrong."
+    },
+    "noColumn": "Not in the file",
+    "required": "required",
+    "groups": {
+      "vendor": "Supplier",
+      "branch": "Branch",
+      "branchHint": "A row makes a branch only when it has a branch name, a branch code and an address.",
+      "contact": "Contact",
+      "contactHint": "A contact needs a name and an email. Contacts are saved as contacts only: nobody is invited or emailed."
+    },
+    "fields": {
+      "vendorName": "Supplier name",
+      "vendorEmail": "Supplier email",
+      "vendorPhone": "Supplier phone",
+      "vendorAddress": "Supplier address",
+      "branchName": "Branch name",
+      "branchCode": "Branch code",
+      "branchAddress": "Branch address",
+      "branchRegion": "Region or state",
+      "contactName": "Contact name",
+      "contactEmail": "Contact email",
+      "contactPhone": "Contact phone",
+      "contactPosition": "Contact job title"
+    },
+    "sampleTitle": "First rows of the file",
+    "reviewButton": "Review",
+    "reviewing": "Checking…",
+    "changeFile": "Choose another file",
+    "backToMapping": "Back to the columns",
+    "errors": {
+      "file": "Choose a file to import.",
+      "vendorName": "Choose the column that holds the supplier name.",
+      "previewFailed": "The file could not be read.",
+      "reviewFailed": "The file could not be checked.",
+      "importFailed": "The import failed. Nothing was saved."
+    },
+    "review": {
+      "title": "What this import will do",
+      "nothingSaved": "Nothing has been saved yet.",
+      "noEmails": "No emails or invitations will be sent. Contacts are saved as contacts only.",
+      "nothingToImport": "There is nothing new to import from this file.",
+      "confirm": "Import",
+      "importing": "Importing…"
+    },
+    "done": {
+      "title": "Import finished",
+      "noEmails": "No emails or invitations were sent.",
+      "viewVendors": "Go to vendors",
+      "importAnother": "Import another file"
+    },
+    "counts": {
+      "vendorsCreated": "New vendors",
+      "vendorsAdded": "Vendors added to your list",
+      "branchesCreated": "New branches",
+      "contactsCreated": "New contacts",
+      "rowsSkipped": "Rows skipped"
+    },
+    "vendors": {
+      "title": "Vendors",
+      "branches": "Branches",
+      "contacts": "Contacts",
+      "noEmail": "No email",
+      "rows": "Rows {{rows}}",
+      "atBranches": "at {{codes}}",
+      "more_one": "and {{count}} more vendor",
+      "more_other": "and {{count}} more vendors"
+    },
+    "vendorAction": {
+      "CREATE": "New vendor",
+      "ADD": "Already on Forethread: added to your vendors",
+      "EXISTING": "Already your vendor: not changed"
+    },
+    "itemAction": {
+      "CREATE": "New",
+      "EXISTING": "Already there: not changed"
+    },
+    "skipped": {
+      "title": "Rows skipped",
+      "hint": "These rows are left out. The other rows are still imported. Fix them in the file and import it again: what is already there is not added twice.",
+      "columns": {
+        "row": "Row",
+        "vendor": "Supplier",
+        "reason": "Why"
+      },
+      "reasons": {
+        "NO_VENDOR_NAME": "No supplier name",
+        "VENDOR_EMAIL_INVALID": "The supplier email is not an email address",
+        "VENDOR_NAME_AMBIGUOUS": "More than one of your vendors has this name. Add the supplier's email to the row.",
+        "BRANCH_INCOMPLETE": "A branch needs a name, a code and an address",
+        "CONTACT_INCOMPLETE": "A contact needs a name and an email",
+        "CONTACT_EMAIL_INVALID": "The contact email is not an email address",
+        "CONTACT_EMAIL_IN_USE": "The contact email is already used by someone outside this vendor",
+        "CONTACT_EMAIL_ON_OTHER_VENDOR": "The contact email is used for another supplier earlier in the file",
+        "VALUE_TOO_LONG": "A value is too long to save"
+      }
+    }
   }
 }

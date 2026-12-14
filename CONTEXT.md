@@ -74,6 +74,16 @@ Vendor, and no other company sees or can change them. The same real branch may t
 once per contractor. _Avoid_: treating a branch as its own Vendor; "store", "outlet", "location" (a
 warehouse location on a quote is a different thing).
 
+**Supplier directory import**: Loading a company's existing supplier list from a file. Each row
+names a Vendor and may name one **Vendor Branch** and one contact. It creates Vendors, the company's
+own branches and **contact-only** Sales Reps, after the user has checked the column mapping and a
+review of what will be created; nothing is saved before that. It **sends no emails and no
+invitations**. A Vendor is recognised the way "add vendor" recognises one, by its company email, and
+failing that by name among the company's own vendors. What already exists is never changed: an
+existing Vendor only gains the branches and contacts it lacks. A row with an error is left out and
+reported with its row number; the other rows are still imported. Payment details are not read from
+the file. _Avoid_: vendor upload, bulk invite (nobody is invited).
+
 ### Price books
 
 **Price Book**: One company's prices from one **Vendor** (and **Vendor Branch**, where the vendor

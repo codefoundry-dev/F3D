@@ -327,6 +327,18 @@ export const ERR = {
     cannotRemoveActiveRepresentative: errors.vendors.cannotRemoveActiveRepresentative,
     cannotRemoveDeactivatedRepresentative: errors.vendors.cannotRemoveDeactivatedRepresentative,
     representativeReferencedByRfqs: errors.vendors.representativeReferencedByRfqs,
+    importNeedsContractor: errors.vendors.importNeedsContractor,
+    importFileRequired: errors.vendors.importFileRequired,
+    importFileUnreadable: errors.vendors.importFileUnreadable,
+    importFileEmpty: errors.vendors.importFileEmpty,
+    importTooManyRows: (max: number) => t(errors.vendors.importTooManyRows, { max }),
+    importMappingInvalid: errors.vendors.importMappingInvalid,
+    importMappingNeedsVendorName: errors.vendors.importMappingNeedsVendorName,
+    importMappingUnknownColumn: (column: string) =>
+      t(errors.vendors.importMappingUnknownColumn, { column }),
+    importMappingColumnUsedTwice: (column: string) =>
+      t(errors.vendors.importMappingColumnUsedTwice, { column }),
+    importChanged: errors.vendors.importChanged,
     categoriesNeedContractor: errors.vendors.categoriesNeedContractor,
     branchesNeedContractor: errors.vendors.branchesNeedContractor,
     branchNotFound: errors.vendors.branchNotFound,

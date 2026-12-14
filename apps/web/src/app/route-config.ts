@@ -80,6 +80,7 @@ export const ROUTES = {
   // ── Vendors / materials ────────────────────────────────────────────
   vendors: '/vendors',
   vendorNew: '/vendors/new',
+  vendorImport: '/vendors/import',
   vendorDetail: '/vendors/:id',
   vendorRepDetail: '/vendors/:id/representatives/:userId',
   materialCatalogue: '/material-catalogue',

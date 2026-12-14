@@ -112,6 +112,7 @@ const InvoiceDetailRoleSwitch = lazy(() => import('@/features/invoices/InvoiceDe
 const UploadInvoicePage = lazy(() => import('@/features/invoices/buyer/pages/UploadInvoicePage'));
 const VendorListPage = lazy(() => import('@/features/vendors/pages/VendorListPage'));
 const CreateVendorPage = lazy(() => import('@/features/vendors/pages/CreateVendorPage'));
+const ImportSuppliersPage = lazy(() => import('@/features/vendors/pages/ImportSuppliersPage'));
 const VendorProfilePage = lazy(() => import('@/features/vendors/pages/VendorProfilePage'));
 const VendorRepresentativeDetailPage = lazy(
   () => import('@/features/vendors/pages/VendorRepresentativeDetailPage'),
@@ -524,6 +525,11 @@ export const routes: RouteObject[] = [
                 children: [
                   { path: ROUTES.vendors, element: withSuspense(<VendorListPage />) },
                   { path: ROUTES.vendorNew, element: withSuspense(<CreateVendorPage />) },
+                  {
+                    // Literal path: precedes the "/:id" detail route (FOR-419).
+                    path: ROUTES.vendorImport,
+                    element: withSuspense(<ImportSuppliersPage />),
+                  },
                   { path: ROUTES.vendorDetail, element: withSuspense(<VendorProfilePage />) },
                   {
                     path: ROUTES.vendorRepDetail,
