@@ -261,6 +261,19 @@
     "branchCodeInUse": "Your company already has a branch of this vendor with that code",
     "branchContactNotRepresentative": "A branch contact must be a representative of this vendor"
   },
+  "priceBooks": {
+    "needsCompany": "Price Books belong to a buyer company. Sign in as a user of one to use them.",
+    "notFound": "Price Book not found",
+    "vendorNotAssigned": "This vendor is not in your vendor list. Add it there first.",
+    "branchRequired": "This vendor has branches. Choose the branch these prices are for.",
+    "fileRequired": "Choose a CSV file to import",
+    "fileUnreadable": "This file could not be read. Upload the price list as a CSV file.",
+    "fileEmpty": "The file has a header row but no rows under it",
+    "mappingInvalid": "The column choices could not be read. Choose the columns again.",
+    "mappingNeedsCode": "Choose the column that holds the supplier's code",
+    "mappingNeedsPrice": "Choose the column that holds the price",
+    "mappingUnknownColumn": "The file has no column named \"{{column}}\""
+  },
   "messages": {
     "threadNotFound": "Message thread not found",
     "notParticipant": "You are not a participant in this thread",

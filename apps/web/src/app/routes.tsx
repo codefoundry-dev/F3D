@@ -21,6 +21,9 @@ const ResetPasswordPage = lazy(() => import('@/features/auth/ui/ResetPasswordPag
 const UserProfilePage = lazy(() => import('@/features/profile/pages/UserProfilePage'));
 const SettingsPage = lazy(() => import('@/features/settings/pages/SettingsPage'));
 const RoleListPage = lazy(() => import('@/features/roles/pages/RoleListPage'));
+const PriceBooksPage = lazy(() => import('@/features/price-books/pages/PriceBooksPage'));
+const ImportPriceBookPage = lazy(() => import('@/features/price-books/pages/ImportPriceBookPage'));
+const PriceBookDetailPage = lazy(() => import('@/features/price-books/pages/PriceBookDetailPage'));
 const RoleEditPage = lazy(() => import('@/features/roles/pages/RoleEditPage'));
 const CustomRoleEditPage = lazy(() => import('@/features/roles/pages/CustomRoleEditPage'));
 const ProjectListPage = lazy(() => import('@/features/projects/pages/ProjectListPage'));
@@ -631,6 +634,23 @@ export const routes: RouteObject[] = [
                       },
                       { path: ROUTES.roleEdit, element: withSuspense(<RoleEditPage />) },
                     ],
+                  },
+                ],
+              },
+
+              // Price Books (FOR-420) — gated by the same permission the API
+              // enforces. Static /import is registered before ':id'.
+              {
+                element: <PermissionRoute require={['vendor.priceBook.manage']} />,
+                children: [
+                  { path: ROUTES.priceBooks, element: withSuspense(<PriceBooksPage />) },
+                  {
+                    path: ROUTES.priceBookImport,
+                    element: withSuspense(<ImportPriceBookPage />),
+                  },
+                  {
+                    path: ROUTES.priceBookDetail,
+                    element: withSuspense(<PriceBookDetailPage />),
                   },
                 ],
               },

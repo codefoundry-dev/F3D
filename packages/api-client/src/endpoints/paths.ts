@@ -295,6 +295,15 @@ export const MATERIALS_PATHS = {
 } as const;
 
 // ── Vendors ─────────────────────────────────────────────────────────────────
+// Price Books (FOR-420): the caller's own company's books only.
+export const PRICE_BOOKS_PATHS = {
+  ROOT: '/price-books',
+  FILE_PREVIEW: '/price-books/file-preview',
+  IMPORTS: '/price-books/imports',
+  byId: (id: string) => `/price-books/${id}`,
+  rows: (id: string) => `/price-books/${id}/rows`,
+} as const;
+
 export const VENDORS_PATHS = {
   ROOT: '/vendors',
   INVITE: '/vendors/invite',

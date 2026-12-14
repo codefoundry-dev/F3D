@@ -334,6 +334,21 @@ export const ERR = {
     branchContactNotRepresentative: errors.vendors.branchContactNotRepresentative,
   },
 
+  // ── Price Books (FOR-420) ──────────────────────────────
+  priceBooks: {
+    needsCompany: errors.priceBooks.needsCompany,
+    notFound: errors.priceBooks.notFound,
+    vendorNotAssigned: errors.priceBooks.vendorNotAssigned,
+    branchRequired: errors.priceBooks.branchRequired,
+    fileRequired: errors.priceBooks.fileRequired,
+    fileUnreadable: errors.priceBooks.fileUnreadable,
+    fileEmpty: errors.priceBooks.fileEmpty,
+    mappingInvalid: errors.priceBooks.mappingInvalid,
+    mappingNeedsCode: errors.priceBooks.mappingNeedsCode,
+    mappingNeedsPrice: errors.priceBooks.mappingNeedsPrice,
+    mappingUnknownColumn: (column: string) => t(errors.priceBooks.mappingUnknownColumn, { column }),
+  },
+
   // ── Messages ───────────────────────────────────────────
   messages: {
     threadNotFound: errors.messages.threadNotFound,
