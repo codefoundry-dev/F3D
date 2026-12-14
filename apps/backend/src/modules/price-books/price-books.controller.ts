@@ -18,17 +18,32 @@ import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-
 import { RequirePermissions } from '../../common/permissions';
 
 import { PriceBookPricesService } from './price-book-prices.service';
-import { PriceBookLookupDto, PriceBookRowsQueryDto } from './price-books.dto';
+import {
+  PriceBookDeleteRowsDto,
+  PriceBookLookupDto,
+  PriceBookRowsQueryDto,
+} from './price-books.dto';
 import { PriceBooksService } from './price-books.service';
 
 /**
- * Price Books (FOR-420): a company's prices from one vendor, and one branch
- * where the vendor has them, imported from the supplier's CSV price list.
- * Every route reads and writes the caller's own company's books only.
+ * Price Books (FOR-420, FOR-421): a company's prices from one vendor, and one
+ * branch where the vendor has them, imported from the supplier's CSV price
+ * list. Every route reads and writes the caller's own company's books only.
  *
- * The file is sent twice: once to see its columns, once to import it with the
- * chosen mapping. Nothing is kept between the two calls.
+ * The file is sent three times: to see its columns, to preview what importing
+ * it would change, and to import it. Nothing is kept between the calls, and
+ * only the last one writes.
  */
+
+/** The text fields of the multipart import and import-preview requests. */
+type ImportBody = { vendorId?: string; branchId?: string; mapping?: string } | undefined;
+
+const importInput = (body: ImportBody) => ({
+  vendorId: String(body?.vendorId ?? ''),
+  branchId: String(body?.branchId ?? ''),
+  mapping: String(body?.mapping ?? ''),
+});
+
 @ApiTags('Price Books')
 @ApiBearerAuth()
 @Controller('price-books')
@@ -58,6 +73,23 @@ export class PriceBooksController {
     return this.service.previewFile(file, user);
   }
 
+  @Post('import-preview')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(FileInterceptor('file'))
+  @RequirePermissions('vendor.priceBook.manage')
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Count what importing a price list would change. Nothing is saved.' })
+  @ApiResponse({ status: 200, description: 'Changed, new, unchanged and unmatched row counts' })
+  @ApiResponse({ status: 400, description: 'Unreadable file, invalid mapping, vendor or branch' })
+  @ApiResponse({ status: 404, description: 'Branch not found' })
+  async previewImport(
+    @UploadedFile() file: Express.Multer.File,
+    @Body() body: ImportBody,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.previewImport(file, importInput(body), user);
+  }
+
   @Post('imports')
   @HttpCode(HttpStatus.CREATED)
   @UseInterceptors(FileInterceptor('file'))
@@ -69,18 +101,10 @@ export class PriceBooksController {
   @ApiResponse({ status: 404, description: 'Branch not found' })
   async importFile(
     @UploadedFile() file: Express.Multer.File,
-    @Body() body: { vendorId?: string; branchId?: string; mapping?: string } | undefined,
+    @Body() body: ImportBody,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.service.importFile(
-      file,
-      {
-        vendorId: String(body?.vendorId ?? ''),
-        branchId: String(body?.branchId ?? ''),
-        mapping: String(body?.mapping ?? ''),
-      },
-      user,
-    );
+    return this.service.importFile(file, importInput(body), user);
   }
 
   /**
@@ -107,7 +131,9 @@ export class PriceBooksController {
 
   @Get(':id/rows')
   @RequirePermissions('vendor.priceBook.manage')
-  @ApiOperation({ summary: "A page of a Price Book's rows: all, matched or unmatched" })
+  @ApiOperation({
+    summary: "A page of a Price Book's rows: all, matched, unmatched or not in the latest file",
+  })
   @ApiResponse({ status: 200, description: 'Rows, page meta and counts' })
   @ApiResponse({ status: 404, description: "Not found, or another company's" })
   async rows(
@@ -116,5 +142,19 @@ export class PriceBooksController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.service.rows(id, query, user);
+  }
+
+  @Post(':id/rows/delete')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('vendor.priceBook.manage')
+  @ApiOperation({ summary: 'Delete rows of a Price Book by hand' })
+  @ApiResponse({ status: 200, description: 'How many rows were deleted' })
+  @ApiResponse({ status: 404, description: "Not found, or another company's" })
+  async deleteRows(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: PriceBookDeleteRowsDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.deleteRows(id, body.rowIds, user);
   }
 }

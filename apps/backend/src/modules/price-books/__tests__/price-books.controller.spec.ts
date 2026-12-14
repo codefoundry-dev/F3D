@@ -3,7 +3,9 @@ import { PriceBooksController } from '../price-books.controller';
 const service = {
   list: jest.fn(),
   previewFile: jest.fn(),
+  previewImport: jest.fn(),
   importFile: jest.fn(),
+  deleteRows: jest.fn(),
   get: jest.fn(),
   rows: jest.fn(),
 };
@@ -58,5 +60,27 @@ describe('PriceBooksController', () => {
       { vendorId: '', branchId: '', mapping: '' },
       user,
     );
+  });
+
+  it('previews an import with the same fields, through the service that writes nothing', async () => {
+    service.previewImport.mockResolvedValue({ changed: 1 });
+
+    await expect(
+      controller.previewImport(file, { vendorId: 'v-1', branchId: 'br-1', mapping: '{}' }, user),
+    ).resolves.toEqual({ changed: 1 });
+    expect(service.previewImport).toHaveBeenCalledWith(
+      file,
+      { vendorId: 'v-1', branchId: 'br-1', mapping: '{}' },
+      user,
+    );
+    expect(service.importFile).not.toHaveBeenCalled();
+  });
+
+  it('deletes the named rows of the book', async () => {
+    service.deleteRows.mockResolvedValue({ deleted: 2 });
+    await expect(controller.deleteRows('b-1', { rowIds: ['r-1', 'r-2'] }, user)).resolves.toEqual({
+      deleted: 2,
+    });
+    expect(service.deleteRows).toHaveBeenCalledWith('b-1', ['r-1', 'r-2'], user);
   });
 });

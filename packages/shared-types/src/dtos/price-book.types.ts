@@ -70,8 +70,37 @@ export interface PriceBookImportDto {
   createdAt: string;
 }
 
-/** Which rows of a Price Book to list. */
-export const PRICE_BOOK_ROW_VIEWS = ['ALL', 'MATCHED', 'UNMATCHED'] as const;
+/**
+ * What an import would do, worked out before anything is saved (FOR-421). The
+ * same counts the import's report gives afterwards.
+ */
+export interface PriceBookImportPreviewDto {
+  fileName: string;
+  /** Null on the first import for this vendor (and branch): no book yet. */
+  priceBookId: string | null;
+  rowCount: number;
+  /** Rows whose code is already in the book with a different price or unit. */
+  changed: number;
+  /** Rows whose code is not in the book yet. */
+  created: number;
+  /** Rows the book already holds as they are. */
+  unchanged: number;
+  /** Of the rows read: found a Catalogue Item through a Supplier Listing. */
+  matched: number;
+  /** Of the rows read: would be held as Unmatched Price Rows. */
+  unmatched: number;
+  skipped: number;
+  unitNotRecognised: number;
+  /** Rows the book holds that this file does not mention. They are kept. */
+  notInFile: number;
+  skippedRows: PriceBookSkippedRowDto[];
+}
+
+/**
+ * Which rows of a Price Book to list. NOT_IN_LATEST: rows the latest imported
+ * file did not mention (FOR-421).
+ */
+export const PRICE_BOOK_ROW_VIEWS = ['ALL', 'MATCHED', 'UNMATCHED', 'NOT_IN_LATEST'] as const;
 export type PriceBookRowView = (typeof PRICE_BOOK_ROW_VIEWS)[number];
 
 /** One price. `item` is null on an Unmatched Price Row. */
@@ -83,7 +112,15 @@ export interface PriceBookRowDto {
   /** The row's own unit, else the Supplier Listing's selling unit, else null. */
   unit: string | null;
   item: { id: string; internalId: string | null; name: string } | null;
+  /** When the row's price (or unit) last changed. An unchanged re-import keeps it. */
   updatedAt: string;
+}
+
+/** The most rows one delete request may name. */
+export const PRICE_BOOK_DELETE_ROWS_MAX = 100;
+
+export interface PriceBookDeleteRowsResultDto {
+  deleted: number;
 }
 
 export interface PriceBookDetailDto extends PriceBookSummaryDto {

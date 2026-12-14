@@ -3,6 +3,7 @@ import {
   type PriceBookImportDto,
   type PriceBookImportField,
   type PriceBookImportMapping,
+  type PriceBookImportPreviewDto,
 } from '@forethread/api-client';
 import { useTranslation } from '@forethread/i18n';
 import { usePageTitleStore } from '@forethread/rfq-shared';
@@ -22,13 +23,17 @@ const REQUIRED: PriceBookImportField[] = ['supplierCode', 'price'];
 
 const numberFormat = new Intl.NumberFormat('en-AU');
 
-type Step = 'file' | 'mapping' | 'report';
+type Step = 'file' | 'mapping' | 'preview' | 'report';
+const STEPS: Step[] = ['file', 'mapping', 'preview', 'report'];
+const PREVIEW_COUNTS = ['changed', 'created', 'unchanged', 'unmatched'] as const;
 
 /**
- * Import a vendor's price list into the company's Price Book (FOR-420). Three
- * steps: choose the vendor (and branch, when the company has recorded
- * branches of it) and the CSV file, match the file's columns to the fields,
- * then read the import's report.
+ * Import a vendor's price list into the company's Price Book (FOR-420,
+ * FOR-421). Four steps: choose the vendor (and branch, when the company has
+ * recorded branches of it) and the CSV file, match the file's columns to the
+ * fields, see what the file would change, then read the import's report.
+ * Nothing is saved before the user confirms the preview; a first import goes
+ * through the same preview.
  */
 export default function ImportPriceBookPage() {
   const { t } = useTranslation('priceBooks');
@@ -41,12 +46,17 @@ export default function ImportPriceBookPage() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<PriceBookFilePreviewDto | null>(null);
   const [mapping, setMapping] = useState<PriceBookImportMapping | null>(null);
+  const [changes, setChanges] = useState<PriceBookImportPreviewDto | null>(null);
   const [report, setReport] = useState<PriceBookImportDto | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const vendors = useCompanyVendors();
   const branches = useVendorBranches(vendorId);
-  const { preview: previewMutation, run: runMutation } = usePriceBookImport();
+  const {
+    preview: previewMutation,
+    previewChanges: changesMutation,
+    run: runMutation,
+  } = usePriceBookImport();
 
   const setPageTitle = usePageTitleStore((s) => s.setTitle);
   useEffect(() => {
@@ -95,10 +105,25 @@ export default function ImportPriceBookPage() {
     });
   };
 
-  const runImport = () => {
+  const previewChanges = () => {
     if (!file || !mapping) return;
     if (!mapping.supplierCode) return setFormError(t('import.errors.code'));
     if (!mapping.price) return setFormError(t('import.errors.price'));
+    setFormError(null);
+    changesMutation.mutate(
+      { file, vendorId, branchId: hasBranches ? branchId : '', mapping },
+      {
+        onSuccess: (result) => {
+          setChanges(result);
+          setStep('preview');
+        },
+        onError: (error) => setFormError(errorMessage(error, t('import.errors.changesFailed'))),
+      },
+    );
+  };
+
+  const runImport = () => {
+    if (!file || !mapping) return;
     setFormError(null);
     runMutation.mutate(
       { file, vendorId, branchId: hasBranches ? branchId : '', mapping },
@@ -117,6 +142,7 @@ export default function ImportPriceBookPage() {
     setFile(null);
     setPreview(null);
     setMapping(null);
+    setChanges(null);
     setReport(null);
     setFormError(null);
   };
@@ -140,9 +166,11 @@ export default function ImportPriceBookPage() {
 
       <section className="space-y-5 rounded-2xl border border-border bg-card p-4 md:p-6">
         <ol className="flex flex-wrap gap-x-6 gap-y-1 text-sm" data-testid="price-import-steps">
-          <li className={stepClass('file')}>{t('import.steps.file')}</li>
-          <li className={stepClass('mapping')}>{t('import.steps.mapping')}</li>
-          <li className={stepClass('report')}>{t('import.steps.report')}</li>
+          {STEPS.map((s) => (
+            <li key={s} className={stepClass(s)}>
+              {t(`import.steps.${s}`)}
+            </li>
+          ))}
         </ol>
 
         {step === 'file' && (
@@ -286,6 +314,68 @@ export default function ImportPriceBookPage() {
             <div className="flex flex-wrap gap-3">
               <Button
                 type="button"
+                onClick={previewChanges}
+                isLoading={changesMutation.isPending}
+                data-testid="price-import-preview"
+              >
+                {changesMutation.isPending ? t('import.previewing') : t('import.previewChanges')}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={startAgain}
+                disabled={changesMutation.isPending}
+                data-testid="price-import-change-file"
+              >
+                {t('import.changeFile')}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {step === 'preview' && changes && (
+          <div className="space-y-4" data-testid="price-import-step-preview">
+            <div className="space-y-1">
+              <h2 className="text-lg font-semibold text-foreground">
+                {t('import.preview.title', { vendor: vendorName })}
+              </h2>
+              <p className="max-w-3xl text-sm text-muted-foreground">
+                {changes.priceBookId ? t('import.preview.intro') : t('import.preview.introFirst')}
+              </p>
+            </div>
+            <dl className="grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-4">
+              {PREVIEW_COUNTS.map((key) => (
+                <div key={key} className="rounded-lg border border-border p-3">
+                  <dt className="text-xs text-muted-foreground">{t(`import.preview.${key}`)}</dt>
+                  <dd
+                    className="text-xl font-semibold text-foreground"
+                    data-testid={`price-import-preview-${key}`}
+                  >
+                    {numberFormat.format(changes[key])}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {changes.notInFile > 0 && (
+              <p className="text-sm text-foreground" data-testid="price-import-preview-kept">
+                {t('import.preview.keptNote', { count: changes.notInFile })}
+              </p>
+            )}
+            {changes.skipped > 0 && (
+              <p className="text-sm text-foreground" data-testid="price-import-preview-skipped">
+                {t('import.preview.skippedNote', { count: changes.skipped })}
+              </p>
+            )}
+            {changes.unitNotRecognised > 0 && (
+              <p className="text-sm text-foreground">
+                {t('import.preview.unitNote', { count: changes.unitNotRecognised })}
+              </p>
+            )}
+
+            {errorLine}
+            <div className="flex flex-wrap gap-3">
+              <Button
+                type="button"
                 onClick={runImport}
                 isLoading={runMutation.isPending}
                 data-testid="price-import-run"
@@ -295,11 +385,23 @@ export default function ImportPriceBookPage() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={startAgain}
+                onClick={() => {
+                  setFormError(null);
+                  setStep('mapping');
+                }}
                 disabled={runMutation.isPending}
-                data-testid="price-import-change-file"
+                data-testid="price-import-back"
               >
-                {t('import.changeFile')}
+                {t('import.preview.back')}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void navigate(ROUTES.priceBooks)}
+                disabled={runMutation.isPending}
+                data-testid="price-import-cancel"
+              >
+                {t('import.preview.cancel')}
               </Button>
             </div>
           </div>
