@@ -95,6 +95,11 @@ export class SupplierListingsService {
         where: { id: unmatched.id },
         data: {
           materialId,
+          // A person made this match, so what a match run left behind goes.
+          matchMethod: 'MANUAL',
+          matchStatus: null,
+          matchCandidates: Prisma.DbNull,
+          matchTopConfidence: null,
           ...(productName !== null && { productName }),
           ...(sellingUnit !== null && { sellingUnit }),
           packQuantity,
@@ -277,7 +282,7 @@ function requireCode(raw: string): string {
  * know is refused, except the value an older listing already holds, so that
  * listing can still be edited.
  */
-function resolveSellingUnit(
+export function resolveSellingUnit(
   raw: string | null | undefined,
   current?: string | null,
 ): string | null {
@@ -294,7 +299,7 @@ function resolveSellingUnit(
  * needs both units to be on the list. A listing that sells in the Base Unit
  * itself holds exactly one.
  */
-function assertPackQuantity(
+export function assertPackQuantity(
   baseUnit: string,
   sellingUnit: string | null,
   packQuantity: number | null,

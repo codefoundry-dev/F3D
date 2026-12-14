@@ -103,11 +103,20 @@ model Material {
   // spec FR-R1-D04). Existing rows default to NULL (public), no backfill.
   companyId              String?        @map("company_id")
   createdById            String         @map("created_by_id")
+  // Set when this Catalogue Item was merged into another (FOR-415, ADR-0021).
+  // The row is kept, ARCHIVED: its Internal ID still leads to the surviving
+  // item, and documents issued before the merge keep pointing at it.
+  mergedIntoId           String?        @map("merged_into_id")
+  mergedAt               DateTime?      @map("merged_at")
+  mergedById             String?        @map("merged_by_id")
   createdAt              DateTime       @default(now()) @map("created_at")
   updatedAt              DateTime       @updatedAt @map("updated_at")
 
   category     MaterialCategory @relation(fields: [categoryId], references: [id])
   createdBy    User             @relation("MaterialCreatedBy", fields: [createdById], references: [id])
+  mergedInto   Material?        @relation("MaterialMergedInto", fields: [mergedIntoId], references: [id], onDelete: Restrict)
+  mergedFrom   Material[]       @relation("MaterialMergedInto")
+  mergedBy     User?            @relation("MaterialMergedBy", fields: [mergedById], references: [id], onDelete: SetNull)
   company      Company?         @relation("MaterialCompany", fields: [companyId], references: [id])
 
   poLineItems          PoLineItem[]
@@ -131,6 +140,7 @@ model Material {
   @@index([materialType], map: "idx_materials_material_type")
   @@index([itemType], map: "idx_materials_item_type")
   @@index([companyId], map: "idx_materials_company")
+  @@index([mergedIntoId], map: "idx_materials_merged_into")
   @@map("materials")
 }
 
@@ -160,6 +170,30 @@ model SupplierListing {
   manufacturerPartNumber String? @map("manufacturer_part_number") @db.VarChar(100)
   barcode                String? @db.VarChar(50)
   imageUrl               String? @map("image_url") @db.VarChar(1000)
+  // ── Matching (FOR-414) ────────────────────────────────────────────────────
+  // How the listing was attached to its item: BARCODE, MANUFACTURER_PART,
+  // NEW_ITEM or MANUAL. NULL on an unmatched listing and on one attached
+  // before matching existed.
+  matchMethod     String?   @map("match_method") @db.VarChar(30)
+  // Where an unmatched listing stands after a match run: REVIEW (held for a
+  // person, with candidates) or NO_MATCH. NULL before its first run and once
+  // it is attached.
+  matchStatus     String?   @map("match_status") @db.VarChar(20)
+  // [{ materialId, relation, confidence, reason }]: the items a run found.
+  // relation SAME = may be this listing's item; ALTERNATIVE = a very similar
+  // product from another manufacturer (a Suggested Alternative candidate).
+  matchCandidates Json?     @map("match_candidates")
+  matchCheckedAt  DateTime? @map("match_checked_at")
+  // The best SAME candidate's confidence: what the review queue sorts by (FOR-415).
+  matchTopConfidence Decimal? @map("match_top_confidence") @db.Decimal(4, 3)
+  // Items a person said are not this listing's item; a later run does not
+  // offer them again.
+  matchRejectedMaterialIds String[] @default([]) @map("match_rejected_material_ids")
+  // A pack quantity read from the product name ("100M DRUM"): a suggestion a
+  // person confirms, never applied by the run.
+  suggestedPackQuantity Decimal? @map("suggested_pack_quantity") @db.Decimal(18, 4)
+  suggestedSellingUnit  String?  @map("suggested_selling_unit") @db.VarChar(50)
+  suggestedBaseUnit     String?  @map("suggested_base_unit") @db.VarChar(50)
   createdById  String?  @map("created_by_id")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
@@ -170,7 +204,43 @@ model SupplierListing {
 
   @@unique([materialId, supplierId], map: "idx_supplier_listings_material_supplier")
   @@unique([supplierId, supplierCode], map: "idx_supplier_listings_supplier_code")
+  @@index([matchStatus], map: "idx_supplier_listings_match_status")
+  @@index([matchStatus, matchTopConfidence(sort: Desc)], map: "idx_supplier_listings_match_queue")
   @@map("supplier_listings")
+}
+
+/// One run that matched unmatched Supplier Listings to Catalogue Items
+/// (FOR-414). It runs in the background; the counts are its report.
+model SupplierListingMatchRun {
+  id          String    @id @default(uuid())
+  // RUNNING, DONE or FAILED.
+  status      String    @db.VarChar(20)
+  // The one supplier the run was limited to; NULL for every supplier.
+  supplierId  String?   @map("supplier_id")
+  createItems Boolean   @map("create_items")
+  useAi       Boolean   @map("use_ai")
+  consideredCount          Int @default(0) @map("considered_count")
+  attachedBarcodeCount     Int @default(0) @map("attached_barcode_count")
+  attachedPartCount        Int @default(0) @map("attached_part_count")
+  newItemCount             Int @default(0) @map("new_item_count")
+  newItemUnitAssumedCount  Int @default(0) @map("new_item_unit_assumed_count")
+  attachedNewItemCount     Int @default(0) @map("attached_new_item_count")
+  reviewCount              Int @default(0) @map("review_count")
+  noMatchCount             Int @default(0) @map("no_match_count")
+  alternativeCount         Int @default(0) @map("alternative_count")
+  packSuggestionCount      Int @default(0) @map("pack_suggestion_count")
+  aiJudgedCount            Int @default(0) @map("ai_judged_count")
+  aiFailedCount            Int @default(0) @map("ai_failed_count")
+  error       String?
+  createdById String?   @map("created_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  finishedAt  DateTime? @map("finished_at")
+
+  supplier  Company? @relation("SupplierListingMatchRunSupplier", fields: [supplierId], references: [id])
+  createdBy User?    @relation("SupplierListingMatchRunCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([createdAt], map: "idx_supplier_listing_match_runs_created_at")
+  @@map("supplier_listing_match_runs")
 }
 
 /// One run that loaded a supplier's products into Supplier Listings (FOR-413):

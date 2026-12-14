@@ -712,6 +712,305 @@ export interface SupplierListingLoadsOverviewDto {
   }>;
 }
 
+// ── Supplier Listing matching (FOR-414) ───────────────────────────────────────
+
+/** How a listing came to be attached to its Catalogue Item. */
+export const SUPPLIER_LISTING_MATCH_METHODS = [
+  'BARCODE',
+  'MANUFACTURER_PART',
+  'NEW_ITEM',
+  'MANUAL',
+] as const;
+export type SupplierListingMatchMethod = (typeof SUPPLIER_LISTING_MATCH_METHODS)[number];
+
+/**
+ * Where an unmatched listing stands after a match run: held for a person with
+ * candidate items, or checked with nothing found.
+ */
+export const SUPPLIER_LISTING_MATCH_STATUSES = ['REVIEW', 'NO_MATCH'] as const;
+export type SupplierListingMatchStatus = (typeof SUPPLIER_LISTING_MATCH_STATUSES)[number];
+
+/** Why an item is a candidate for a listing. */
+export const SUPPLIER_LISTING_CANDIDATE_REASONS = [
+  'BARCODE',
+  'MANUFACTURER_PART',
+  'BARCODE_OTHER_MANUFACTURER',
+  'SUPPLIER_ALREADY_LISTED',
+  'PART_NUMBER',
+  'PART_IN_NAME',
+  'SUPPLIER_CODE_IS_PART',
+  'NAME',
+  'AI',
+] as const;
+export type SupplierListingCandidateReason = (typeof SUPPLIER_LISTING_CANDIDATE_REASONS)[number];
+
+/**
+ * A Catalogue Item a match run found for an unmatched listing. `SAME` says it
+ * may be the listing's own item. `ALTERNATIVE` says it is a very similar
+ * product from a different manufacturer: a Suggested Alternative candidate,
+ * never the same item.
+ */
+export interface SupplierListingCandidateDto {
+  materialId: string;
+  relation: 'SAME' | 'ALTERNATIVE';
+  /** 0–1. */
+  confidence: number;
+  reason: SupplierListingCandidateReason;
+}
+
+export const SUPPLIER_LISTING_MATCH_RUN_STATUSES = ['RUNNING', 'DONE', 'FAILED'] as const;
+export type SupplierListingMatchRunStatus = (typeof SUPPLIER_LISTING_MATCH_RUN_STATUSES)[number];
+
+/** One match run and its report. The counts are of listings unless they say items. */
+export interface SupplierListingMatchRunDto {
+  id: string;
+  status: SupplierListingMatchRunStatus;
+  /** The one supplier the run was limited to, or null for every supplier. */
+  supplier: { id: string; name: string } | null;
+  createItems: boolean;
+  useAi: boolean;
+  /** Unmatched listings the run looked at. */
+  considered: number;
+  attachedByBarcode: number;
+  attachedByPart: number;
+  /** Catalogue Items the run created. */
+  newItems: number;
+  /** New items whose Base Unit was assumed to be "each" because the listing names no unit. */
+  newItemsUnitAssumed: number;
+  /** Listings attached to an item this run created. */
+  attachedToNewItems: number;
+  heldForReview: number;
+  noMatch: number;
+  /** Listings with at least one Suggested Alternative candidate. */
+  withAlternatives: number;
+  /** Listings a pack quantity was read from the name for. */
+  packSuggestions: number;
+  /** Listings the model judged, and listings it could not. */
+  aiJudged: number;
+  aiFailed: number;
+  error: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+/** GET /v1/supplier-listing-matches: recent runs and what is waiting. */
+export interface SupplierListingMatchRunsOverviewDto {
+  runs: SupplierListingMatchRunDto[];
+  /** False when no model is set up; a run then scores without one. */
+  aiAvailable: boolean;
+  /** Listings not attached to a Catalogue Item. */
+  unmatched: number;
+  /** Of those, the ones held for a person with candidate items. */
+  heldForReview: number;
+}
+
+/** POST /v1/supplier-listing-matches (super admin). */
+export class StartSupplierListingMatchRunDto {
+  /** Limit the run to one supplier's listings. */
+  @ApiPropertyOptional()
+  @IsUUID()
+  @IsOptional()
+  supplierId?: string;
+
+  /** Create a Catalogue Item for a listing that matches nothing. Default false. */
+  @ApiPropertyOptional()
+  @IsBoolean()
+  @IsOptional()
+  createItems?: boolean;
+
+  /** Let the model judge the listings the scores cannot settle. Default true. */
+  @ApiPropertyOptional()
+  @IsBoolean()
+  @IsOptional()
+  useAi?: boolean;
+}
+
+// ── Match review queue and item merge (FOR-415) ──────────────────────────────
+
+/**
+ * The three lists of the review queue: listings held with candidate items,
+ * unmatched listings a run found nothing for, and attached listings whose pack
+ * quantity was read from the name and is not confirmed yet.
+ */
+export const SUPPLIER_LISTING_REVIEW_VIEWS = ['REVIEW', 'NO_MATCH', 'PACK'] as const;
+export type SupplierListingReviewView = (typeof SUPPLIER_LISTING_REVIEW_VIEWS)[number];
+
+/** A Catalogue Item as the review queue and the merge show it. */
+export interface CatalogueItemSummaryDto {
+  id: string;
+  internalId: string | null;
+  name: string;
+  manufacturer: string | null;
+  manufacturerPartNumber: string | null;
+  /** The item's Base Unit. */
+  uom: string;
+  imageUrl: string | null;
+}
+
+/** A candidate item for a held listing, with why and how sure. */
+export interface SupplierListingReviewCandidateDto {
+  item: CatalogueItemSummaryDto;
+  /** 0–1. */
+  confidence: number;
+  reason: SupplierListingCandidateReason;
+}
+
+/** One listing in the review queue. */
+export interface SupplierListingReviewDto {
+  id: string;
+  supplier: { id: string; name: string };
+  supplierCode: string;
+  productName: string | null;
+  manufacturer: string | null;
+  manufacturerPartNumber: string | null;
+  barcode: string | null;
+  imageUrl: string | null;
+  sellingUnit: string | null;
+  packQuantity: number | null;
+  /** A pack quantity read from the name, waiting for a person. */
+  suggestedPackQuantity: number | null;
+  suggestedSellingUnit: string | null;
+  suggestedBaseUnit: string | null;
+  /** The items a run found, best first. Empty outside the REVIEW list. */
+  candidates: SupplierListingReviewCandidateDto[];
+  /** The item the listing is attached to. Set in the PACK list only. */
+  item: CatalogueItemSummaryDto | null;
+}
+
+/** GET /v1/supplier-listing-reviews. */
+export interface SupplierListingReviewQueueDto {
+  items: SupplierListingReviewDto[];
+  meta: { page: number; limit: number; total: number; totalPages: number };
+  /** How many listings each list holds, before the supplier filter and search. */
+  counts: Record<SupplierListingReviewView, number>;
+  /** Suppliers with a listing in any of the lists, for the filter. */
+  suppliers: Array<{ id: string; name: string }>;
+}
+
+export class SupplierListingReviewQueryDto extends BasePaginationQueryDto {
+  @ApiPropertyOptional({ enum: SUPPLIER_LISTING_REVIEW_VIEWS })
+  @IsEnum(SUPPLIER_LISTING_REVIEW_VIEWS)
+  @IsOptional()
+  view?: SupplierListingReviewView;
+
+  @ApiPropertyOptional()
+  @IsUUID()
+  @IsOptional()
+  supplierId?: string;
+
+  /** Matches the supplier's code, product name, part number or barcode. */
+  @ApiPropertyOptional()
+  @IsString()
+  @MaxLength(200)
+  @IsOptional()
+  search?: string;
+}
+
+/** The selling unit and Pack Quantity a person confirms or corrects. */
+export class ListingPackDto {
+  /** A code from the unit list, or a spelling of one. */
+  @ApiPropertyOptional({ nullable: true })
+  @IsString()
+  @MaxLength(50)
+  @IsOptional()
+  sellingUnit?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @IsPositive()
+  @Max(999_999_999)
+  @IsOptional()
+  packQuantity?: number | null;
+}
+
+/** POST /v1/supplier-listing-reviews/:id/attach: confirm a candidate or pick another item. */
+export class AttachReviewedListingDto extends ListingPackDto {
+  @IsUUID()
+  materialId!: string;
+}
+
+/** POST /v1/supplier-listing-reviews/:id/new-item: make the listing a new Catalogue Item. */
+export class CreateItemForListingDto extends ListingPackDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  name!: string;
+
+  /** The item's Base Unit: a code from the unit list. */
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(50)
+  uom!: string;
+
+  /** Defaults to "Uncategorised". */
+  @ApiPropertyOptional()
+  @IsUUID()
+  @IsOptional()
+  categoryId?: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsString()
+  @MaxLength(255)
+  @IsOptional()
+  manufacturer?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsString()
+  @MaxLength(255)
+  @IsOptional()
+  manufacturerPartNumber?: string | null;
+}
+
+/** What a review decision returns: the listing's item, when it now has one. */
+export interface SupplierListingDecisionDto {
+  listingId: string;
+  item: CatalogueItemSummaryDto | null;
+}
+
+/** Why two items cannot be merged. */
+export const CATALOGUE_ITEM_MERGE_BLOCKERS = [
+  'SAME_ITEM',
+  'NOT_MASTER_ITEM',
+  'ALREADY_MERGED',
+  'DIFFERENT_BASE_UNIT',
+  'SUPPLIER_LISTED_ON_BOTH',
+] as const;
+export type CatalogueItemMergeBlocker = (typeof CATALOGUE_ITEM_MERGE_BLOCKERS)[number];
+
+/**
+ * What a merge moves from the retired item to the surviving one. Only lines
+ * of documents still in draft move; issued documents keep the retired item
+ * and its Internal ID.
+ */
+export interface CatalogueItemMergeCountsDto {
+  listings: number;
+  materialRequestLines: number;
+  rfqLines: number;
+  purchaseOrderLines: number;
+  bomLines: number;
+  materialListItems: number;
+  favourites: number;
+}
+
+/** GET /v1/catalogue-item-merges/preview, and the result of POST. */
+export interface CatalogueItemMergeDto {
+  retired: CatalogueItemSummaryDto;
+  surviving: CatalogueItemSummaryDto;
+  counts: CatalogueItemMergeCountsDto;
+  /** Empty when the merge can go ahead. */
+  blockers: Array<{ code: CatalogueItemMergeBlocker; suppliers?: string[] }>;
+}
+
+export class CatalogueItemMergeQueryDto {
+  /** The item that is retired. Its Internal ID then leads to the surviving item. */
+  @IsUUID()
+  retiredId!: string;
+
+  /** The item that is kept. */
+  @IsUUID()
+  survivingId!: string;
+}
+
 /** POST /v1/materials/:id/supplier-listings (super admin). */
 export class CreateSupplierListingDto {
   @IsUUID()

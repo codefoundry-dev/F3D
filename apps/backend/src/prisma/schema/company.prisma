@@ -95,6 +95,7 @@ model Company {
   // Supplier Listings this vendor has on Master Catalogue items (FOR-410)
   supplierListings      SupplierListing[] @relation("SupplierListingSupplier")
   supplierListingLoads  SupplierListingLoad[] @relation("SupplierListingLoadSupplier")
+  supplierListingMatchRuns SupplierListingMatchRun[] @relation("SupplierListingMatchRunSupplier")
 
   // Material requests (Epic 6)
   materialRequests      MaterialRequest[] @relation("MaterialRequestCompany")

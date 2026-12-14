@@ -284,6 +284,14 @@ export const MATERIALS_PATHS = {
     `/materials/${id}/supplier-listings/${listingId}`,
   SUPPLIER_LISTING_LOADS: '/supplier-listing-loads',
   SUPPLIER_LISTING_LOADS_PREVIEW: '/supplier-listing-loads/preview',
+  SUPPLIER_LISTING_MATCHES: '/supplier-listing-matches',
+  SUPPLIER_LISTING_REVIEWS: '/supplier-listing-reviews',
+  SUPPLIER_LISTING_REVIEW_ATTACH: (id: string) => `/supplier-listing-reviews/${id}/attach`,
+  SUPPLIER_LISTING_REVIEW_NEW_ITEM: (id: string) => `/supplier-listing-reviews/${id}/new-item`,
+  SUPPLIER_LISTING_REVIEW_REJECT: (id: string) => `/supplier-listing-reviews/${id}/reject`,
+  SUPPLIER_LISTING_REVIEW_PACK: (id: string) => `/supplier-listing-reviews/${id}/pack`,
+  CATALOGUE_ITEM_MERGES: '/catalogue-item-merges',
+  CATALOGUE_ITEM_MERGES_PREVIEW: '/catalogue-item-merges/preview',
 } as const;
 
 // ── Vendors ─────────────────────────────────────────────────────────────────

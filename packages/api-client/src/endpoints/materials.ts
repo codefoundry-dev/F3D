@@ -840,3 +840,297 @@ export async function unfavouriteMaterial(
   );
   return data.data;
 }
+
+// ── Supplier Listing matching (FOR-414) ───────────────────────────────────────
+
+export type SupplierListingMatchRunStatus = 'RUNNING' | 'DONE' | 'FAILED';
+
+/** One match run and its report. The counts are of listings unless they say items. */
+export interface SupplierListingMatchRunDto {
+  id: string;
+  status: SupplierListingMatchRunStatus;
+  /** The one supplier the run was limited to, or null for every supplier. */
+  supplier: { id: string; name: string } | null;
+  createItems: boolean;
+  useAi: boolean;
+  /** Unmatched listings the run looked at. */
+  considered: number;
+  attachedByBarcode: number;
+  attachedByPart: number;
+  /** Catalogue Items the run created. */
+  newItems: number;
+  /** New items whose Base Unit was assumed to be "each". */
+  newItemsUnitAssumed: number;
+  /** Listings attached to an item this run created. */
+  attachedToNewItems: number;
+  heldForReview: number;
+  noMatch: number;
+  /** Listings with at least one Suggested Alternative candidate. */
+  withAlternatives: number;
+  /** Listings a pack quantity was read from the name for. */
+  packSuggestions: number;
+  aiJudged: number;
+  aiFailed: number;
+  error: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface SupplierListingMatchRunsOverviewDto {
+  runs: SupplierListingMatchRunDto[];
+  /** False when no model is set up; a run then scores without one. */
+  aiAvailable: boolean;
+  /** Listings not attached to a Catalogue Item. */
+  unmatched: number;
+  /** Of those, the ones held for a person with candidate items. */
+  heldForReview: number;
+}
+
+export interface StartSupplierListingMatchInput {
+  supplierId?: string;
+  createItems?: boolean;
+  useAi?: boolean;
+}
+
+/** Recent match runs and the listings still waiting (super admin). */
+export async function getSupplierListingMatches(
+  config?: AxiosRequestConfig,
+): Promise<SupplierListingMatchRunsOverviewDto> {
+  const { data } = await getApiClient().get<{ data: SupplierListingMatchRunsOverviewDto }>(
+    MATERIALS_PATHS.SUPPLIER_LISTING_MATCHES,
+    config,
+  );
+  return data.data;
+}
+
+/** Start a match run. It finishes in the background: read the overview for its report. */
+export async function startSupplierListingMatch(
+  input: StartSupplierListingMatchInput,
+  config?: AxiosRequestConfig,
+): Promise<SupplierListingMatchRunDto> {
+  const { data } = await getApiClient().post<{ data: SupplierListingMatchRunDto }>(
+    MATERIALS_PATHS.SUPPLIER_LISTING_MATCHES,
+    input,
+    config,
+  );
+  return data.data;
+}
+
+// ── Match review queue and item merge (FOR-415) ──────────────────────────────
+// Mirrors the shapes in shared-types `material.dto.ts`.
+
+export type SupplierListingReviewView = 'REVIEW' | 'NO_MATCH' | 'PACK';
+
+export type SupplierListingCandidateReason =
+  | 'BARCODE'
+  | 'MANUFACTURER_PART'
+  | 'BARCODE_OTHER_MANUFACTURER'
+  | 'SUPPLIER_ALREADY_LISTED'
+  | 'PART_NUMBER'
+  | 'PART_IN_NAME'
+  | 'SUPPLIER_CODE_IS_PART'
+  | 'NAME'
+  | 'AI';
+
+/** A Catalogue Item as the review queue and the merge show it. */
+export interface CatalogueItemSummaryDto {
+  id: string;
+  internalId: string | null;
+  name: string;
+  manufacturer: string | null;
+  manufacturerPartNumber: string | null;
+  /** The item's Base Unit. */
+  uom: string;
+  imageUrl: string | null;
+}
+
+export interface SupplierListingReviewCandidateDto {
+  item: CatalogueItemSummaryDto;
+  /** 0–1. */
+  confidence: number;
+  reason: SupplierListingCandidateReason;
+}
+
+/** One listing in the review queue. */
+export interface SupplierListingReviewDto {
+  id: string;
+  supplier: { id: string; name: string };
+  supplierCode: string;
+  productName: string | null;
+  manufacturer: string | null;
+  manufacturerPartNumber: string | null;
+  barcode: string | null;
+  imageUrl: string | null;
+  sellingUnit: string | null;
+  packQuantity: number | null;
+  /** A pack quantity read from the name, waiting for a person. */
+  suggestedPackQuantity: number | null;
+  suggestedSellingUnit: string | null;
+  suggestedBaseUnit: string | null;
+  /** The items a run found, best first. Empty outside the REVIEW list. */
+  candidates: SupplierListingReviewCandidateDto[];
+  /** The item the listing is attached to. Set in the PACK list only. */
+  item: CatalogueItemSummaryDto | null;
+}
+
+export interface SupplierListingReviewQueueDto {
+  items: SupplierListingReviewDto[];
+  meta: PaginationMeta;
+  counts: Record<SupplierListingReviewView, number>;
+  suppliers: Array<{ id: string; name: string }>;
+}
+
+export interface SupplierListingReviewQueryParams {
+  view?: SupplierListingReviewView;
+  supplierId?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+/** The selling unit and Pack Quantity a person confirms or corrects. */
+export interface ListingPackInput {
+  sellingUnit?: string | null;
+  packQuantity?: number | null;
+}
+
+export interface AttachReviewedListingInput extends ListingPackInput {
+  materialId: string;
+}
+
+export interface CreateItemForListingInput extends ListingPackInput {
+  name: string;
+  /** The item's Base Unit: a code from the unit list. */
+  uom: string;
+  categoryId?: string;
+  manufacturer?: string | null;
+  manufacturerPartNumber?: string | null;
+}
+
+export interface SupplierListingDecisionDto {
+  listingId: string;
+  item: CatalogueItemSummaryDto | null;
+}
+
+export type CatalogueItemMergeBlocker =
+  | 'SAME_ITEM'
+  | 'NOT_MASTER_ITEM'
+  | 'ALREADY_MERGED'
+  | 'DIFFERENT_BASE_UNIT'
+  | 'SUPPLIER_LISTED_ON_BOTH';
+
+/** What a merge moves to the surviving item. Document lines are draft lines only. */
+export interface CatalogueItemMergeCountsDto {
+  listings: number;
+  materialRequestLines: number;
+  rfqLines: number;
+  purchaseOrderLines: number;
+  bomLines: number;
+  materialListItems: number;
+  favourites: number;
+}
+
+export interface CatalogueItemMergeDto {
+  retired: CatalogueItemSummaryDto;
+  surviving: CatalogueItemSummaryDto;
+  counts: CatalogueItemMergeCountsDto;
+  /** Empty when the merge can go ahead. */
+  blockers: Array<{ code: CatalogueItemMergeBlocker; suppliers?: string[] }>;
+}
+
+export interface CatalogueItemMergeInput {
+  retiredId: string;
+  survivingId: string;
+}
+
+/** The listings waiting for a person, with their candidate items (super admin). */
+export async function getSupplierListingReviews(
+  params?: SupplierListingReviewQueryParams,
+  config?: AxiosRequestConfig,
+): Promise<SupplierListingReviewQueueDto> {
+  const { data } = await getApiClient().get<{ data: SupplierListingReviewQueueDto }>(
+    MATERIALS_PATHS.SUPPLIER_LISTING_REVIEWS,
+    { params, ...config },
+  );
+  return data.data;
+}
+
+/** Confirm a candidate, or attach the listing to another item. */
+export async function attachReviewedListing(
+  listingId: string,
+  input: AttachReviewedListingInput,
+  config?: AxiosRequestConfig,
+): Promise<SupplierListingDecisionDto> {
+  const { data } = await getApiClient().post<{ data: SupplierListingDecisionDto }>(
+    MATERIALS_PATHS.SUPPLIER_LISTING_REVIEW_ATTACH(listingId),
+    input,
+    config,
+  );
+  return data.data;
+}
+
+/** Make the listing a new Catalogue Item. */
+export async function createItemForListing(
+  listingId: string,
+  input: CreateItemForListingInput,
+  config?: AxiosRequestConfig,
+): Promise<SupplierListingDecisionDto> {
+  const { data } = await getApiClient().post<{ data: SupplierListingDecisionDto }>(
+    MATERIALS_PATHS.SUPPLIER_LISTING_REVIEW_NEW_ITEM(listingId),
+    input,
+    config,
+  );
+  return data.data;
+}
+
+/** None of the candidates is this listing's item. */
+export async function rejectListingCandidates(
+  listingId: string,
+  config?: AxiosRequestConfig,
+): Promise<SupplierListingDecisionDto> {
+  const { data } = await getApiClient().post<{ data: SupplierListingDecisionDto }>(
+    MATERIALS_PATHS.SUPPLIER_LISTING_REVIEW_REJECT(listingId),
+    undefined,
+    config,
+  );
+  return data.data;
+}
+
+/** Confirm or correct an attached listing's pack quantity; with none, dismiss the suggestion. */
+export async function setListingPack(
+  listingId: string,
+  input: ListingPackInput,
+  config?: AxiosRequestConfig,
+): Promise<SupplierListingDecisionDto> {
+  const { data } = await getApiClient().post<{ data: SupplierListingDecisionDto }>(
+    MATERIALS_PATHS.SUPPLIER_LISTING_REVIEW_PACK(listingId),
+    input,
+    config,
+  );
+  return data.data;
+}
+
+/** What merging one item into another would move, and anything that stops it. */
+export async function previewCatalogueItemMerge(
+  params: CatalogueItemMergeInput,
+  config?: AxiosRequestConfig,
+): Promise<CatalogueItemMergeDto> {
+  const { data } = await getApiClient().get<{ data: CatalogueItemMergeDto }>(
+    MATERIALS_PATHS.CATALOGUE_ITEM_MERGES_PREVIEW,
+    { params, ...config },
+  );
+  return data.data;
+}
+
+/** Merge one Catalogue Item into another. Cannot be undone. */
+export async function mergeCatalogueItems(
+  input: CatalogueItemMergeInput,
+  config?: AxiosRequestConfig,
+): Promise<CatalogueItemMergeDto> {
+  const { data } = await getApiClient().post<{ data: CatalogueItemMergeDto }>(
+    MATERIALS_PATHS.CATALOGUE_ITEM_MERGES,
+    input,
+    config,
+  );
+  return data.data;
+}

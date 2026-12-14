@@ -8,12 +8,13 @@ import {
 import { useTranslation } from '@forethread/i18n';
 import { Button, CustomDropdown, useDebounce } from '@forethread/ui-components';
 import BackArrowIcon from '@forethread/ui-components/assets/icons/back-arrow.svg?react';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { ROUTES } from '@/app/route-config';
 import { usePermissions } from '@/shared/role';
 
+import { SupplierListingMatchSection } from '../components/SupplierListingMatchSection';
 import { errorMessage } from '../hooks/useMaterialMutations';
 import {
   useSupplierListingLoadMutations,
@@ -63,6 +64,8 @@ export default function LoadSupplierListingsPage() {
   const [supplierSearch, setSupplierSearch] = useState('');
   const suppliers = useSupplierOptions(useDebounce(supplierSearch.trim(), 300));
   const overview = useSupplierListingLoads(allowed);
+  const { refetch } = overview;
+  const refetchOverview = useCallback(() => void refetch(), [refetch]);
   const { preview: previewMutation, run: runMutation } = useSupplierListingLoadMutations();
 
   const columnOptions = useMemo(
@@ -408,6 +411,11 @@ export default function LoadSupplierListingsPage() {
           </div>
         )}
       </section>
+
+      <SupplierListingMatchSection
+        onFinished={refetchOverview}
+        onReview={() => void navigate(ROUTES.materialCatalogueMatchReview)}
+      />
 
       {overview.isError && (
         <p role="alert" className="text-sm text-destructive">

@@ -184,7 +184,10 @@ export class MaterialsService {
   // ── List Materials ──────────────────────────────────────────────────────────
 
   async listMaterials(query: MaterialListQueryDto, user: AuthenticatedUser) {
-    const where = this.buildListWhere(query, user);
+    // The Internal ID of an item that was merged away finds the item it was
+    // merged into (FOR-415).
+    const survivors = query.search ? await this.survivorsOfRetiredId(query.search) : [];
+    const where = this.buildListWhere(query, user, survivors);
     const orderBy = this.buildOrderBy(query.sortBy ?? 'name', query.sortDir ?? 'asc');
 
     const [items, total] = await Promise.all([
@@ -345,6 +348,7 @@ export class MaterialsService {
   ): Promise<MaterialSuggestionsResponseDto> {
     const take = this.normaliseSuggestionLimit(limit);
     const term = search.trim();
+    const survivors = await this.survivorsOfRetiredId(term);
     // Public shared catalogue PLUS the user's own company-private rows (US 4.02).
     const visibilityWhere: Prisma.MaterialWhereInput = {
       OR: [{ status: MaterialStatus.PUBLIC }, { companyId: user.companyId ?? '__none__' }],
@@ -362,6 +366,7 @@ export class MaterialsService {
                     { upc: { contains: term, mode: Prisma.QueryMode.insensitive } },
                     { manufacturer: { contains: term, mode: Prisma.QueryMode.insensitive } },
                     { internalId: { contains: term, mode: Prisma.QueryMode.insensitive } },
+                    ...(survivors.length > 0 ? [{ id: { in: survivors } }] : []),
                   ],
                 } satisfies Prisma.MaterialWhereInput,
               ]
@@ -383,6 +388,26 @@ export class MaterialsService {
       recentlyUsed,
       frequentlyUsed,
     };
+  }
+
+  /**
+   * The items that Internal IDs matching `term` were merged into (FOR-415,
+   * ADR-0021): a retired ID, typed in full or in part, still finds the item
+   * that survived the merge.
+   */
+  private async survivorsOfRetiredId(term: string): Promise<string[]> {
+    const typed = term.trim();
+    // An Internal ID is "FT-" and digits, so a term with neither cannot be part of one.
+    if (!/\d/.test(typed) && !/^ft?-?$/i.test(typed)) return [];
+    const retired = await this.prisma.material.findMany({
+      where: {
+        mergedIntoId: { not: null },
+        internalId: { contains: typed, mode: Prisma.QueryMode.insensitive },
+      },
+      select: { mergedIntoId: true },
+      take: 25,
+    });
+    return [...new Set(retired.flatMap((row) => (row.mergedIntoId ? [row.mergedIntoId] : [])))];
   }
 
   /** Clamp the requested limit into [1, MAX], defaulting when absent/invalid. */
@@ -1118,6 +1143,7 @@ export class MaterialsService {
   private buildListWhere(
     query: MaterialListQueryDto,
     user: AuthenticatedUser,
+    survivors: string[] = [],
   ): Prisma.MaterialWhereInput {
     const where: Prisma.MaterialWhereInput = {};
 
@@ -1149,8 +1175,14 @@ export class MaterialsService {
     if (query.search) {
       // Name, or the Internal ID (FOR-408) typed in full or in part ("FT-000123").
       const search = { contains: query.search.trim(), mode: Prisma.QueryMode.insensitive };
-      where.OR = [{ name: search }, { internalId: search }];
+      where.OR = [
+        { name: search },
+        { internalId: search },
+        ...(survivors.length > 0 ? [{ id: { in: survivors } }] : []),
+      ];
     }
+    // A merged-away item is not a catalogue row any more: its survivor is.
+    where.mergedIntoId = null;
 
     // ── Facet filters (US 4.01) ─────────────────────────────────────────────
     if (query.manufacturer) {

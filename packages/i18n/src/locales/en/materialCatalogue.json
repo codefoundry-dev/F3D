@@ -815,5 +815,194 @@
       }
     },
     "loadFailedOverview": "The loads could not be shown."
+  },
+  "listingMatches": {
+    "title": "Match listings to catalogue items",
+    "subtitle": "Attach each unmatched listing to the catalogue item it belongs to. A listing is attached only when its barcode, or its manufacturer and part number, is the same as an item's. The rest are scored and held for a person to check.",
+    "waiting_one": "{{count}} listing is not attached to an item.",
+    "waiting_other": "{{count}} listings are not attached to an item.",
+    "held_one": "{{count}} of them is held for review.",
+    "held_other": "{{count}} of them are held for review.",
+    "nothingWaiting": "Every listing is attached to an item.",
+    "review": "Review held listings",
+    "createItems": "Create a new catalogue item for a listing that matches nothing",
+    "createItemsHint": "Only for a listing that names its manufacturer and part number. A new item gets the unit \"each\" when the listing names no unit, so check the unit afterwards.",
+    "useAi": "Use AI for the listings the rules cannot settle",
+    "useAiHint": "The AI only scores. It never attaches a listing.",
+    "aiUnavailable": "AI is not set up on this server, so the run scores with the rules only.",
+    "start": "Start matching",
+    "starting": "Starting…",
+    "running": "Matching is under way. This page updates when it finishes.",
+    "startFailed": "The match run could not be started",
+    "loadFailed": "The match runs could not be loaded.",
+    "lastRun": "Last run, {{date}}",
+    "failed": "The run stopped before it finished: {{error}}",
+    "interrupted": "the server restarted",
+    "report": {
+      "considered": "Listings checked",
+      "attached": "Attached to an existing item",
+      "newItems": "New items created",
+      "attachedToNewItems": "Attached to a new item",
+      "heldForReview": "Held for review",
+      "noMatch": "No match found",
+      "attachedDetail": "{{barcode}} by barcode, {{part}} by manufacturer and part number.",
+      "unitAssumed_one": "{{count}} new item was given the unit \"each\" because its listing names no unit.",
+      "unitAssumed_other": "{{count}} new items were given the unit \"each\" because their listings name no unit.",
+      "alternatives_one": "{{count}} listing has a similar item from another manufacturer.",
+      "alternatives_other": "{{count}} listings have a similar item from another manufacturer.",
+      "packSuggestions_one": "A pack quantity was read from the name of {{count}} listing.",
+      "packSuggestions_other": "A pack quantity was read from the names of {{count}} listings.",
+      "ai": "AI scored {{judged}} listings.",
+      "aiFailed_one": "AI could not score {{count}} listing, so it kept its rule score.",
+      "aiFailed_other": "AI could not score {{count}} listings, so they kept their rule scores."
+    }
+  },
+  "matchReview": {
+    "title": "Review matches",
+    "subtitle": "Listings a match run was not sure of. Attach each one to its catalogue item, make it a new item, or say that none of the suggested items is right.",
+    "back": "Back to supplier listings",
+    "notAllowed": "Only the super admin can review matches.",
+    "loading": "Loading listings…",
+    "loadFailed": "The listings could not be loaded.",
+    "views": {
+      "REVIEW": "Held for review",
+      "NO_MATCH": "No match found",
+      "PACK": "Pack quantities"
+    },
+    "filters": {
+      "supplier": "Supplier",
+      "allSuppliers": "All suppliers",
+      "search": "Search by code, name, part number or barcode"
+    },
+    "empty": {
+      "REVIEW": "No listings are held for review.",
+      "NO_MATCH": "No listings are without a match.",
+      "PACK": "No pack quantities are waiting."
+    },
+    "listing": {
+      "code": "Code {{code}}",
+      "manufacturer": "Manufacturer",
+      "partNumber": "Part number",
+      "barcode": "Barcode",
+      "attachedTo": "Attached to"
+    },
+    "candidates": {
+      "title": "Suggested items",
+      "none": "The run found no item for this listing.",
+      "confidence": "{{percent}}% sure",
+      "baseUnit": "Base Unit: {{unit}}",
+      "noId": "No Internal ID"
+    },
+    "reasons": {
+      "BARCODE": "Same barcode",
+      "MANUFACTURER_PART": "Same manufacturer and part number",
+      "BARCODE_OTHER_MANUFACTURER": "Same barcode, but the manufacturer differs",
+      "SUPPLIER_ALREADY_LISTED": "This item already has a listing from this supplier",
+      "PART_NUMBER": "Same part number",
+      "PART_IN_NAME": "The part number is in the name",
+      "SUPPLIER_CODE_IS_PART": "The supplier's code is the part number",
+      "NAME": "Similar name",
+      "AI": "Picked by AI"
+    },
+    "picker": {
+      "open": "Attach to a different item",
+      "label": "Search the catalogue",
+      "placeholder": "Name or Internal ID",
+      "searching": "Searching…",
+      "noItems": "No catalogue items found.",
+      "choose": "Choose",
+      "chosen": "Chosen item",
+      "change": "Change"
+    },
+    "pack": {
+      "title": "Pack quantity",
+      "sellingUnit": "Selling unit",
+      "noUnit": "No unit",
+      "quantity": "How many {{baseUnit}} in one selling unit",
+      "quantityNoUnit": "How many of the Base Unit in one selling unit",
+      "suggested": "Read from the name: {{quantity}} {{baseUnit}} per {{sellingUnit}}.",
+      "use": "Use this",
+      "differs": "The name counts in {{suggested}}, but this item is counted in {{baseUnit}}. Check the number before you save it."
+    },
+    "actions": {
+      "attach": "Attach to this item",
+      "newItem": "Create a new item",
+      "reject": "None of these",
+      "savePack": "Save pack quantity",
+      "dismissPack": "Not a pack quantity",
+      "create": "Create item and attach",
+      "cancel": "Cancel"
+    },
+    "newItem": {
+      "title": "New catalogue item",
+      "name": "Name",
+      "baseUnit": "Base Unit",
+      "chooseUnit": "Choose a unit",
+      "category": "Category",
+      "uncategorised": "Uncategorised",
+      "manufacturer": "Manufacturer",
+      "partNumber": "Manufacturer part number"
+    },
+    "errors": {
+      "chooseItem": "Choose an item first.",
+      "name": "Give the new item a name.",
+      "baseUnit": "Choose the new item's Base Unit.",
+      "quantity": "Enter a pack quantity above zero.",
+      "unit": "Choose the selling unit for this pack quantity.",
+      "failed": "That could not be saved. Try again."
+    },
+    "done": {
+      "attached": "Attached {{code}} to {{item}}.",
+      "created": "Created {{item}} and attached {{code}}.",
+      "rejected": "Marked {{code}} as no match.",
+      "pack": "Saved the pack quantity for {{code}}.",
+      "packDismissed": "Removed the suggestion for {{code}}."
+    },
+    "pagination": {
+      "page": "Page {{page}} of {{total}}",
+      "previous": "Previous",
+      "next": "Next",
+      "total_one": "{{count}} listing",
+      "total_other": "{{count}} listings"
+    },
+    "merge": {
+      "title": "Merge two catalogue items",
+      "subtitle": "When two items are the same product, merge one into the other. The item you keep takes over the other's supplier listings and the lines of documents still in draft. The retired Internal ID still finds the kept item in search, and documents already issued keep it.",
+      "retire": "Item to retire",
+      "keep": "Item to keep",
+      "choose": "Choose both items to see what will move.",
+      "previewTitle": "What will move to {{surviving}}",
+      "loadingPreview": "Checking the two items…",
+      "previewFailed": "The two items could not be checked.",
+      "nothing": "Nothing is attached to the retired item. Only its Internal ID will lead to the kept item.",
+      "counts": {
+        "listings_one": "{{count}} supplier listing",
+        "listings_other": "{{count}} supplier listings",
+        "materialRequestLines_one": "{{count}} draft material request line",
+        "materialRequestLines_other": "{{count}} draft material request lines",
+        "rfqLines_one": "{{count}} draft RFQ line",
+        "rfqLines_other": "{{count}} draft RFQ lines",
+        "purchaseOrderLines_one": "{{count}} draft purchase order line",
+        "purchaseOrderLines_other": "{{count}} draft purchase order lines",
+        "bomLines_one": "{{count}} BOM line",
+        "bomLines_other": "{{count}} BOM lines",
+        "materialListItems_one": "{{count}} saved list entry",
+        "materialListItems_other": "{{count}} saved list entries",
+        "favourites_one": "{{count}} favourite",
+        "favourites_other": "{{count}} favourites"
+      },
+      "blockers": {
+        "SAME_ITEM": "Choose two different items.",
+        "NOT_MASTER_ITEM": "Both must be live Master Catalogue items.",
+        "ALREADY_MERGED": "One of these items has already been merged away.",
+        "DIFFERENT_BASE_UNIT": "The two items have different Base Units ({{retired}} and {{surviving}}). Change one of them first.",
+        "SUPPLIER_LISTED_ON_BOTH": "Both items have a listing from {{suppliers}}. Remove one of the two listings first."
+      },
+      "warning": "A merge cannot be undone.",
+      "confirm": "Merge {{retired}} into {{surviving}}",
+      "confirmAgain": "Yes, merge them",
+      "failed": "The items could not be merged. Try again.",
+      "done": "{{retired}} was merged into {{surviving}}."
+    }
   }
 }

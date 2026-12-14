@@ -282,7 +282,14 @@ describe('SupplierListingsService', () => {
       expect(mockPrisma.supplierListing.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 'sl-9' },
-          data: { materialId: 'm-1', sellingUnit: 'drum', packQuantity: 100 },
+          // A person made the match, so what a match run left behind is cleared.
+          data: expect.objectContaining({
+            materialId: 'm-1',
+            matchMethod: 'MANUAL',
+            matchStatus: null,
+            sellingUnit: 'drum',
+            packQuantity: 100,
+          }),
         }),
       );
       expect(result.barcode).toBe('9336700010645');

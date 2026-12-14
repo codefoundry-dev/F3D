@@ -87,6 +87,12 @@ export const queryKeys = {
     supplierListings: (id: string) =>
       [...queryKeys.materials.all(), 'supplier-listings', id] as const,
     supplierListingLoads: () => [...queryKeys.materials.all(), 'supplier-listing-loads'] as const,
+    supplierListingMatches: () =>
+      [...queryKeys.materials.all(), 'supplier-listing-matches'] as const,
+    supplierListingReviews: (params?: object) =>
+      [...queryKeys.materials.all(), 'supplier-listing-reviews', params ?? {}] as const,
+    catalogueItemMergePreview: (retiredId: string, survivingId: string) =>
+      [...queryKeys.materials.all(), 'merge-preview', retiredId, survivingId] as const,
     facets: () => [...queryKeys.materials.all(), 'facets'] as const,
     suggestions: (query: string) => [...queryKeys.materials.all(), 'suggestions', query] as const,
     changeRequests: (params?: Record<string, unknown>) =>

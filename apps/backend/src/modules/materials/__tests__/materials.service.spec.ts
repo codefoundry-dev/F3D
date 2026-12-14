@@ -303,12 +303,44 @@ describe('MaterialsService', () => {
         companyAdmin,
       );
 
-      const where = mockPrisma.material.findMany.mock.calls[0][0].where;
+      // The first read looks for merged-away items with that ID; the list is the second.
+      const where = mockPrisma.material.findMany.mock.calls[1][0].where;
       expect(where.OR).toContainEqual({
         internalId: { contains: 'ft-000123', mode: 'insensitive' },
       });
       // Visibility stays in AND, so the search cannot widen what the user sees.
       expect(where.AND).toHaveLength(1);
+    });
+
+    it('finds the surviving item by the Internal ID of an item merged into it (FOR-415)', async () => {
+      mockPrisma.material.findMany.mockResolvedValueOnce([
+        { mergedIntoId: 'm-keep' },
+        { mergedIntoId: 'm-keep' },
+      ]);
+
+      await service.listMaterials(
+        { page: 1, take: 25, skip: 0, search: 'FT-000123' } as never,
+        companyAdmin,
+      );
+
+      const [lookup, list] = mockPrisma.material.findMany.mock.calls.map(([args]) => args.where);
+      expect(lookup).toEqual({
+        mergedIntoId: { not: null },
+        internalId: { contains: 'FT-000123', mode: 'insensitive' },
+      });
+      expect(list.OR).toContainEqual({ id: { in: ['m-keep'] } });
+      // The survivor is still subject to what the user may see.
+      expect(list.AND).toHaveLength(1);
+    });
+
+    it('never lists an item that was merged away, and looks no ID up for a plain word', async () => {
+      await service.listMaterials(
+        { page: 1, take: 25, skip: 0, search: 'steel' } as never,
+        superAdmin,
+      );
+
+      expect(mockPrisma.material.findMany).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.material.findMany.mock.calls[0][0].where.mergedIntoId).toBeNull();
     });
 
     it('returns the Internal ID on each listed item (FOR-408)', async () => {

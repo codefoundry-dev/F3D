@@ -140,6 +140,7 @@ const UploadMaterialFilePage = lazy(
 const LoadSupplierListingsPage = lazy(
   () => import('@/features/material-catalogue/pages/LoadSupplierListingsPage'),
 );
+const MatchReviewPage = lazy(() => import('@/features/material-catalogue/pages/MatchReviewPage'));
 const UserListRoleSwitch = lazy(() => import('@/features/users/UserListRoleSwitch'));
 const UserDetailRoleSwitch = lazy(() => import('@/features/users/UserDetailRoleSwitch'));
 const CompanyDetailPage = lazy(() => import('@/features/companies/pages/CompanyDetailPage'));
@@ -554,6 +555,11 @@ export const routes: RouteObject[] = [
                     // Literal path: precedes the "/:id" detail route (FOR-413).
                     path: ROUTES.materialCatalogueSupplierListings,
                     element: withSuspense(<LoadSupplierListingsPage />),
+                  },
+                  {
+                    // Literal path: precedes the "/:id" detail route (FOR-415).
+                    path: ROUTES.materialCatalogueMatchReview,
+                    element: withSuspense(<MatchReviewPage />),
                   },
                   {
                     // Literal "lists/:id" precedes the "/:id" detail route so it

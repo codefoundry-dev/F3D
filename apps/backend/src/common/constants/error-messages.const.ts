@@ -277,7 +277,15 @@ export const ERR = {
     listingMappingUnknownColumn: (column: string) =>
       t(errors.materials.listingMappingUnknownColumn, { column }),
     listingLoadSourceInvalid: errors.materials.listingLoadSourceInvalid,
+    listingMatchRunning: errors.materials.listingMatchRunning,
     packQuantitySameUnit: errors.materials.packQuantitySameUnit,
+    listingAlreadyAttached: errors.materials.listingAlreadyAttached,
+    listingNotAttached: errors.materials.listingNotAttached,
+    reviewItemNotFound: errors.materials.reviewItemNotFound,
+    itemListsSupplier: (item: string) => t(errors.materials.itemListsSupplier, { item }),
+    baseUnitNotInList: (unit: string) => t(errors.materials.baseUnitNotInList, { unit }),
+    mergeBlocked: errors.materials.mergeBlocked,
+    itemNameRequired: errors.materials.itemNameRequired,
   },
 
   // ── Material lists (US 5.05) ───────────────────────────────

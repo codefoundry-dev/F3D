@@ -12,6 +12,8 @@ vi.mock('@forethread/api-client', async (importOriginal) => {
     ...actual,
     getCompanies: vi.fn(),
     getSupplierListingLoads: vi.fn(),
+    getSupplierListingMatches: vi.fn(),
+    startSupplierListingMatch: vi.fn(),
     previewSupplierListingLoad: vi.fn(),
     runSupplierListingLoad: vi.fn(),
   };
@@ -97,6 +99,12 @@ describe('LoadSupplierListingsPage', () => {
       meta: { page: 1, limit: 50, total: 1, totalPages: 1 },
     });
     mockedOverview.mockResolvedValue({ loads: [], suppliers: [] });
+    mocked(apiClient.getSupplierListingMatches).mockResolvedValue({
+      runs: [],
+      aiAvailable: true,
+      unmatched: 0,
+      heldForReview: 0,
+    });
     mockedPreview.mockResolvedValue(PREVIEW);
     mockedRun.mockResolvedValue(REPORT);
   });

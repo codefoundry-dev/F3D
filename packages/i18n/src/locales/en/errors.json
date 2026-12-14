@@ -211,7 +211,15 @@
     "listingMappingNeedsCode": "Choose the column that holds the supplier's product code",
     "listingMappingNeedsName": "Choose the column that holds the product name",
     "listingMappingUnknownColumn": "The file has no column named \"{{column}}\"",
-    "listingLoadSourceInvalid": "Choose where the file came from"
+    "listingLoadSourceInvalid": "Choose where the file came from",
+    "listingMatchRunning": "A match run is already under way. Wait for it to finish.",
+    "listingAlreadyAttached": "This listing is already attached to an item.",
+    "listingNotAttached": "This listing is not attached to an item yet.",
+    "reviewItemNotFound": "Catalogue item not found. It must be a Master Catalogue item that has not been merged away.",
+    "itemListsSupplier": "{{item}} already has a listing from this supplier. An item lists a supplier once.",
+    "baseUnitNotInList": "\"{{unit}}\" cannot be a Base Unit. Choose a unit from the list that is not a kind of pack.",
+    "mergeBlocked": "These two items cannot be merged. Open the preview to see why.",
+    "itemNameRequired": "Give the new item a name."
   },
   "materialLists": {
     "notFound": "Material list not found",

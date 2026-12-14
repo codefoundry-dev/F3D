@@ -86,6 +86,7 @@ export const ROUTES = {
   materialCatalogueNew: '/material-catalogue/new',
   materialCatalogueUpload: '/material-catalogue/upload',
   materialCatalogueSupplierListings: '/material-catalogue/supplier-listings',
+  materialCatalogueMatchReview: '/material-catalogue/match-review',
   materialCatalogueListDetail: '/material-catalogue/lists/:id',
   materialCatalogueDetail: '/material-catalogue/:id',
   materialCatalogueEdit: '/material-catalogue/:id/edit',
