@@ -96,6 +96,7 @@ const DeliveryReportDetailPage = lazy(
   () => import('@/features/deliveries/pages/DeliveryReportDetailPage'),
 );
 const PublicDeliveryPage = lazy(() => import('@/features/deliveries/public/PublicDeliveryPage'));
+const DeliveryHomePage = lazy(() => import('@/features/deliveries/public/DeliveryHomePage'));
 const MaterialRequestListRoleSwitch = lazy(
   () => import('@/features/material-requests/MaterialRequestListRoleSwitch'),
 );
@@ -249,6 +250,7 @@ export const routes: RouteObject[] = [
         element: withSuspense(<GuestChangeRequestPage />),
       },
       { path: ROUTES.guestDelivery, element: withSuspense(<PublicDeliveryPage />) },
+      { path: ROUTES.guestDeliveryHome, element: withSuspense(<DeliveryHomePage />) },
 
       // ── Authenticated ─────────────────────────────────────────────
       {
