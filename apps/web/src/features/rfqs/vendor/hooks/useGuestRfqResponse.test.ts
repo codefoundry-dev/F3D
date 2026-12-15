@@ -31,6 +31,7 @@ const makeGuestRfq = (
     unit: string;
     quantity: number;
     description: string | null;
+    priceBookPrice?: number | null;
   }> = [],
 ) =>
   ({
@@ -54,10 +55,7 @@ describe('useGuestRfqResponse', () => {
   it('starts each line at its Price Book price (FOR-423)', () => {
     const { result } = renderHook(() =>
       useGuestRfqResponse(
-        makeGuestRfq([
-          { ...sampleLineItems[0], priceBookPrice: 8 } as (typeof sampleLineItems)[number],
-          sampleLineItems[1],
-        ]),
+        makeGuestRfq([{ ...sampleLineItems[0], priceBookPrice: 8 }, sampleLineItems[1]]),
         'token-1',
       ),
     );
