@@ -50,6 +50,22 @@ import { loadCompanyPoTerms, normalisePoTerms } from './po-terms.util';
 
 export { canReadPurchaseOrder };
 
+/** The raiser of a material request, for a PO's "Requested by" (FOR-424). */
+const MR_REQUESTER_SELECT = {
+  requestedBy: { select: { id: true, name: true } },
+} satisfies Prisma.MaterialRequestSelect;
+
+/** Each requester once, in the order first seen. */
+function distinctRequesters(
+  mrs: Array<{ requestedBy: { id: string; name: string } }>,
+): Array<{ id: string; name: string }> {
+  const seen = new Map<string, { id: string; name: string }>();
+  for (const { requestedBy } of mrs) {
+    if (!seen.has(requestedBy.id)) seen.set(requestedBy.id, { ...requestedBy });
+  }
+  return [...seen.values()];
+}
+
 @Injectable()
 export class PurchaseOrdersService {
   private readonly logger = new Logger(PurchaseOrdersService.name);
@@ -327,6 +343,14 @@ export class PurchaseOrdersService {
           },
         },
         invoices: { select: { id: true, status: true, totalAmount: true } },
+        // Who asked for the goods (FOR-424): the raisers of the material requests
+        // the PO came from, directly or through its RFQ.
+        sourceMaterialRequests: { orderBy: { createdAt: 'asc' }, select: MR_REQUESTER_SELECT },
+        rfq: {
+          select: {
+            sourceMaterialRequests: { orderBy: { createdAt: 'asc' }, select: MR_REQUESTER_SELECT },
+          },
+        },
         // Split award (US 5.19): a SPLIT parent surfaces its per-vendor children;
         // a child surfaces a link back to its parent.
         parentPo: { select: { id: true, poNumber: true } },
@@ -376,6 +400,7 @@ export class PurchaseOrdersService {
       subtotal: po.subtotal ? Number(po.subtotal) : null,
       discountAmount: po.discountAmount ? Number(po.discountAmount) : null,
       taxAmount: po.taxAmount ? Number(po.taxAmount) : null,
+      shippingAmount: po.shippingAmount ? Number(po.shippingAmount) : null,
       totalAmount: po.totalAmount ? Number(po.totalAmount) : null,
       paymentTermsDays: po.paymentTermsDays,
       costCode: po.costCode,
@@ -403,6 +428,12 @@ export class PurchaseOrdersService {
       rfqId: po.rfqId,
       approvedBy: po.approvedBy ? { id: po.approvedBy.id, name: po.approvedBy.name } : null,
       createdBy: { id: po.createdBy.id, name: po.createdBy.name },
+      // Raisers of the source material requests (FOR-424); empty when the PO
+      // was not raised from one.
+      requestedBy: distinctRequesters([
+        ...(po.sourceMaterialRequests ?? []),
+        ...(po.rfq?.sourceMaterialRequests ?? []),
+      ]),
       lastModifiedBy: po.lastModifiedBy
         ? { id: po.lastModifiedBy.id, name: po.lastModifiedBy.name }
         : null,
@@ -761,7 +792,8 @@ export class PurchaseOrdersService {
           costCode: dto.costCode,
           rfqId: dto.rfqId ?? quotedPrices.rfqId,
           subtotal,
-          totalAmount: subtotal,
+          shippingAmount: dto.shippingAmount ?? null,
+          totalAmount: subtotal + (dto.shippingAmount ?? 0),
           lineItemCount: lineItems.length,
           totalRequestedQty: lineItems.reduce((sum, li) => sum + li.data.quantityOrdered, 0),
           lineItems: { create: lineItems.map((li) => li.data) },
@@ -942,7 +974,15 @@ export class PurchaseOrdersService {
   async updatePurchaseOrder(id: string, dto: UpdatePurchaseOrderDto, user: AuthenticatedUser) {
     const po = await this.prisma.purchaseOrder.findUnique({
       where: { id },
-      select: { id: true, status: true, companyId: true, projectId: true, vendorId: true },
+      select: {
+        id: true,
+        status: true,
+        companyId: true,
+        projectId: true,
+        vendorId: true,
+        subtotal: true,
+        shippingAmount: true,
+      },
     });
 
     if (!po) throw new NotFoundException(ERR.purchaseOrders.notFound);
@@ -954,6 +994,14 @@ export class PurchaseOrdersService {
     if (po.status !== PrismaPoStatus.DRAFT) {
       throw new BadRequestException(ERR.purchaseOrders.cannotEditNonDraft);
     }
+
+    // Shipping (FOR-424) is part of the total, so the total moves whenever the
+    // lines or the shipping change.
+    const shippingChanged = dto.shippingAmount !== undefined;
+    const nextShipping = shippingChanged
+      ? (dto.shippingAmount ?? 0)
+      : Number(po.shippingAmount ?? 0);
+    const shippingUpdate = shippingChanged ? { shippingAmount: dto.shippingAmount ?? null } : {};
 
     // The branch (FOR-418) is checked against the vendor the PO will have after
     // this update. A new vendor with no branch sent drops the old vendor's.
@@ -1083,7 +1131,8 @@ export class PurchaseOrdersService {
               deliveryResponsibleEmail: dto.deliveryResponsibleEmail,
             }),
             subtotal,
-            totalAmount: subtotal,
+            ...shippingUpdate,
+            totalAmount: subtotal + nextShipping,
             lineItemCount: lineItems.length,
             totalRequestedQty: lineItems.reduce((sum, li) => sum + li.quantityOrdered, 0),
             lastModifiedById: user.id,
@@ -1135,6 +1184,10 @@ export class PurchaseOrdersService {
         }),
         ...(dto.deliveryResponsibleEmail !== undefined && {
           deliveryResponsibleEmail: dto.deliveryResponsibleEmail,
+        }),
+        ...(shippingChanged && {
+          ...shippingUpdate,
+          totalAmount: Number(po.subtotal ?? 0) + nextShipping,
         }),
         lastModifiedById: user.id,
       };
@@ -1211,6 +1264,7 @@ export class PurchaseOrdersService {
         subtotal: source.subtotal,
         discountAmount: source.discountAmount,
         taxAmount: source.taxAmount,
+        shippingAmount: source.shippingAmount,
         totalAmount: source.totalAmount,
         lineItemCount: source.lineItemCount,
         totalRequestedQty: source.totalRequestedQty,

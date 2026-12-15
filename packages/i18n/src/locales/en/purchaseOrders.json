@@ -424,6 +424,9 @@
     "projectHint": "Select the project this PO is associated with",
     "paymentTerms": "Payment terms",
     "paymentTermsPlaceholder": "Enter number",
+    "shippingCost": "Shipping cost",
+    "shippingCostPlaceholder": "0.00",
+    "shippingCostHint": "Added to the PO total and printed on the PO.",
     "deliveryLocation": "Delivery location",
     "deliveryLocationPlaceholder": "Choose location",
     "expectedDeliveryDate": "Expected Delivery Date",
@@ -702,6 +705,7 @@
     "edit": "Edit",
     "fields": {
       "paymentTermsDays": "Payment Terms",
+      "shippingAmount": "Shipping cost",
       "pickUpLocation": "Pick-up location",
       "pickUpTimeExpectation": "Pick-up Time Expectation",
       "pickUpPersonName": "Pick-up person",

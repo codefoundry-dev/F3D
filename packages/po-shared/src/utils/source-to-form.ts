@@ -226,6 +226,7 @@ export function poToFormDefaults(po: PoDetail): { defaultValues: Partial<FormVal
     vendorId: po.vendor?.id ?? '',
     vendorBranchId: po.vendorBranch?.id ?? '',
     paymentTermsDays: po.paymentTermsDays ?? undefined,
+    shippingAmount: po.shippingAmount ?? undefined,
     deliveryLocationId: po.deliveryLocationId ?? '',
     plannedDeliveryDate: po.plannedDeliveryDate ? po.plannedDeliveryDate.slice(0, 10) : '',
     pickUp: po.pickUp ?? false,

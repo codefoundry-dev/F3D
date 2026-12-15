@@ -108,6 +108,8 @@ model PurchaseOrder {
   subtotal            Decimal?          @map("subtotal") @db.Decimal(18, 4)
   discountAmount      Decimal?          @map("discount_amount") @db.Decimal(18, 4)
   taxAmount           Decimal?          @map("tax_amount") @db.Decimal(18, 4)
+  // Shipping cost (FOR-424). Counted in totalAmount: total = subtotal + shipping.
+  shippingAmount      Decimal?          @map("shipping_amount") @db.Decimal(18, 4)
   totalAmount         Decimal?          @map("total_amount") @db.Decimal(18, 4)
   paymentTermsDays    Int?              @map("payment_terms_days")
   warehouseLocationId String?           @map("warehouse_location_id")

@@ -270,6 +270,12 @@ export class CreatePurchaseOrderDto {
   @IsOptional()
   paymentTermsDays?: number;
 
+  @ApiPropertyOptional({ description: 'Shipping cost, added to the PO total (FOR-424).' })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @IsOptional()
+  shippingAmount?: number;
+
   @IsString()
   @IsOptional()
   costCode?: string;
@@ -393,6 +399,14 @@ export class UpdatePurchaseOrderDto {
   @Max(365)
   @IsOptional()
   paymentTermsDays?: number;
+
+  @ApiPropertyOptional({
+    description: 'Shipping cost, added to the PO total (FOR-424). `null` clears it.',
+  })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @IsOptional()
+  shippingAmount?: number | null;
 
   @IsString()
   @IsOptional()
@@ -693,6 +707,9 @@ export class PoResponseDto {
 
   @ApiPropertyOptional()
   pickUpPersonPhone!: string | null;
+
+  @ApiPropertyOptional({ description: 'Shipping cost, counted in totalAmount (FOR-424).' })
+  shippingAmount!: number | null;
 
   @ApiPropertyOptional()
   totalAmount!: number | null;

@@ -82,6 +82,18 @@ describe('PoDetailsTab', () => {
     },
   );
 
+  it.each(['page', 'panel'] as const)('shows the PO shipping cost (%s, FOR-424)', (layout) => {
+    render(
+      <PoDetailsTab po={{ ...basePo, shippingAmount: 45, currency: 'AUD' }} layout={layout} />,
+    );
+    expect(screen.getAllByText(/detailFields\.shipmentCost:/)[0].textContent).toMatch(/45\s*$/);
+  });
+
+  it('shows a dash when the PO has no shipping cost', () => {
+    render(<PoDetailsTab po={{ ...basePo, shippingAmount: null }} layout="page" />);
+    expect(screen.getAllByText(/detailFields\.shipmentCost:/)[0].textContent).toMatch(/-\s*$/);
+  });
+
   it('omits the section when the PO has no terms', () => {
     render(<PoDetailsTab po={basePo} layout="page" isVendorView />);
     expect(screen.queryByTestId('po-terms-and-conditions')).not.toBeInTheDocument();

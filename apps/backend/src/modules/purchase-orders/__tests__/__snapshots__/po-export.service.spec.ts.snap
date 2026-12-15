@@ -4,27 +4,35 @@ exports[`PoExportService single PO PDF template builds a stable PO PDF template 
 {
   "columns": [
     {
+      "header": "Item Code",
+      "width": 62,
+    },
+    {
       "header": "Item",
-      "width": 165,
+      "width": 141,
+    },
+    {
+      "header": "Cost Code",
+      "width": 56,
     },
     {
       "align": "right",
       "header": "Qty",
-      "width": 40,
+      "width": 26,
     },
     {
       "header": "Unit",
-      "width": 45,
+      "width": 30,
     },
     {
       "align": "right",
       "header": "Unit Price",
-      "width": 100,
+      "width": 56,
     },
     {
       "align": "right",
       "header": "Total",
-      "width": 105,
+      "width": 60,
     },
   ],
   "date": "June 1, 2026",
@@ -39,6 +47,10 @@ exports[`PoExportService single PO PDF template builds a stable PO PDF template 
       "Type: Standard",
       "Revision: 2",
       "Buyer: BuildCo Contractors",
+      "Ordered by: Sam Creator",
+      "Requested by: Sam Creator",
+      "Required by: July 1, 2026",
+      "Currency: AUD",
     ],
   },
   "infoRight": {
@@ -51,18 +63,22 @@ exports[`PoExportService single PO PDF template builds a stable PO PDF template 
   },
   "rows": [
     {
+      "Cost Code": "",
       "Item": "Structural Steel Beam",
+      "Item Code": "—",
       "Qty": "10",
-      "Total": "$12,000.00 AUD",
+      "Total": "$12,000.00",
       "Unit": "EA",
-      "Unit Price": "$1,200.00 AUD",
+      "Unit Price": "$1,200.00",
     },
     {
+      "Cost Code": "",
       "Item": "Delivery surcharge",
+      "Item Code": "—",
       "Qty": "1",
-      "Total": "$750.50 AUD",
+      "Total": "$750.50",
       "Unit": "EA",
-      "Unit Price": "$750.50 AUD",
+      "Unit Price": "$750.50",
     },
   ],
   "sections": [
@@ -110,6 +126,16 @@ exports[`PoExportService single PO PDF template builds a stable PO PDF template 
     },
     {
       "label": "Approved by (Vendor)",
+    },
+  ],
+  "summaryRows": [
+    {
+      "label": "Subtotal",
+      "value": "$12,750.50 AUD",
+    },
+    {
+      "label": "Shipping",
+      "value": "$0.00 AUD",
     },
   ],
   "terms": {

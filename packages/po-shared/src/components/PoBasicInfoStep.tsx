@@ -180,6 +180,27 @@ export function PoBasicInfoStep({
                   placeholder={t('create.paymentTermsPlaceholder')}
                 />
               </FormField>
+              {/* FOR-424: shipping cost, added to the total and printed on the PO. */}
+              <div className="mt-4">
+                <FormField
+                  label={t('create.shippingCost')}
+                  optional
+                  error={errors.shippingAmount?.message}
+                >
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="0.01"
+                    data-testid="po-shipping-amount"
+                    {...register('shippingAmount', {
+                      setValueAs: (v: string) => (v === '' ? undefined : Number(v)),
+                    })}
+                    placeholder={t('create.shippingCostPlaceholder')}
+                  />
+                </FormField>
+                <p className="text-xs text-muted-foreground mt-2">{t('create.shippingCostHint')}</p>
+              </div>
             </div>
           </div>
 

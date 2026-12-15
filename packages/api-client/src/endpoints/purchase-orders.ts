@@ -79,6 +79,8 @@ export interface CreatePurchaseOrderInput {
   pickUpPersonName?: string;
   pickUpPersonPhone?: string;
   paymentTermsDays?: number;
+  /** Shipping cost, added to the PO total (FOR-424). `null` clears it on update. */
+  shippingAmount?: number | null;
   costCode?: string;
   deadlineStart?: string;
   deadlineEnd?: string;
@@ -218,6 +220,8 @@ export interface PoDetail {
   subtotal: number | null;
   discountAmount: number | null;
   taxAmount: number | null;
+  /** Shipping cost, counted in totalAmount (FOR-424). */
+  shippingAmount?: number | null;
   totalAmount: number | null;
   paymentTermsDays: number | null;
   costCode: string | null;
@@ -241,6 +245,8 @@ export interface PoDetail {
   rfqId: string | null;
   approvedBy: { id: string; name: string } | null;
   createdBy: { id: string; name: string };
+  /** Raisers of the material requests the PO came from (FOR-424); empty when none. */
+  requestedBy?: Array<{ id: string; name: string }>;
   lastModifiedBy: { id: string; name: string } | null;
   /** Null for a SPLIT parent (vendorless consolidated award). */
   vendor: { id: string; name: string } | null;
