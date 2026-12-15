@@ -1,0 +1,22 @@
+{
+  "id": "/delivery/",
+  "name": "Forethread Deliveries",
+  "short_name": "Deliveries",
+  "description": "Record deliveries against Forethread purchase orders by scanning the PO's QR code.",
+  "start_url": "/delivery/",
+  "scope": "/delivery/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/icons/delivery-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/delivery-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    {
+      "src": "/icons/delivery-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

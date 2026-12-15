@@ -1,5 +1,5 @@
 import type { DeliveryPortalPoResponse } from '@forethread/shared-types/client';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
@@ -452,6 +452,163 @@ describe('PublicDeliveryPage', () => {
       ),
     );
     expect(mockFinalize).not.toHaveBeenCalled();
+  });
+
+  describe('no connection (FOR-425)', () => {
+    const networkError = () => new MockApiRequestError('Network error', 0);
+
+    async function goToForm() {
+      fireEvent.change(screen.getByTestId('portal-identify-name'), { target: { value: 'Alex' } });
+      fireEvent.change(screen.getByTestId('portal-identify-email'), {
+        target: { value: 'alex@example.com' },
+      });
+      fireEvent.click(screen.getByTestId('portal-identify-submit'));
+      await screen.findByText('portal.code.title');
+      for (let i = 0; i < 6; i++) {
+        fireEvent.change(screen.getByTestId(`portal-code-digit-${i}`), {
+          target: { value: '1' },
+        });
+      }
+      fireEvent.click(screen.getByTestId('portal-code-verify'));
+      return screen.findByTestId('portal-submit');
+    }
+
+    function setOnline(value: boolean) {
+      Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => value });
+    }
+
+    beforeEach(() => {
+      localStorage.clear();
+      setOnline(true);
+    });
+
+    it('says a connection is needed (not "invalid link") when the PO cannot load, and retries', () => {
+      const refetch = vi.fn();
+      mockUseQuery.mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        isError: true,
+        error: networkError(),
+        refetch,
+      });
+      render(<PublicDeliveryPage />);
+
+      expect(screen.getByText('portal.offline.openTitle')).toBeInTheDocument();
+      expect(screen.queryByText('portal.invalidToken')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('portal-retry'));
+      expect(refetch).toHaveBeenCalled();
+    });
+
+    it('remembers an opened PO for the home-screen app', () => {
+      render(<PublicDeliveryPage />);
+      expect(JSON.parse(localStorage.getItem('forethread.delivery.recent') ?? '[]')).toEqual([
+        expect.objectContaining({ token: 'tok-123', poNumber: 'PO-2024-001' }),
+      ]);
+    });
+
+    it('shows the offline notice while the phone is offline', () => {
+      setOnline(false);
+      render(<PublicDeliveryPage />);
+      expect(screen.getByTestId('delivery-offline-notice')).toBeInTheDocument();
+    });
+
+    it('says the code was not sent when identify has no connection', async () => {
+      mockIdentify.mockRejectedValueOnce(networkError());
+      render(<PublicDeliveryPage />);
+      fireEvent.change(screen.getByTestId('portal-identify-name'), { target: { value: 'Alex' } });
+      fireEvent.change(screen.getByTestId('portal-identify-email'), {
+        target: { value: 'alex@example.com' },
+      });
+      fireEvent.click(screen.getByTestId('portal-identify-submit'));
+
+      expect(await screen.findByText('portal.offline.sendCode')).toBeInTheDocument();
+      expect(notify.error).not.toHaveBeenCalled();
+      expect(screen.getByTestId('portal-identify-name')).toHaveValue('Alex');
+    });
+
+    it('keeps the code and does not call it incorrect when verify has no connection', async () => {
+      mockVerify.mockRejectedValueOnce(networkError());
+      render(<PublicDeliveryPage />);
+      fireEvent.change(screen.getByTestId('portal-identify-name'), { target: { value: 'Alex' } });
+      fireEvent.change(screen.getByTestId('portal-identify-email'), {
+        target: { value: 'alex@example.com' },
+      });
+      fireEvent.click(screen.getByTestId('portal-identify-submit'));
+      await screen.findByText('portal.code.title');
+      for (let i = 0; i < 6; i++) {
+        fireEvent.change(screen.getByTestId(`portal-code-digit-${i}`), { target: { value: '4' } });
+      }
+      fireEvent.click(screen.getByTestId('portal-code-verify'));
+
+      expect(await screen.findByText('portal.offline.verify')).toBeInTheDocument();
+      expect(screen.queryByText('portal.code.invalid')).not.toBeInTheDocument();
+      expect(screen.getByTestId('portal-code-digit-0')).toHaveValue('4');
+    });
+
+    it('does not send while offline and keeps what was entered', async () => {
+      render(<PublicDeliveryPage />);
+      await goToForm();
+      fireEvent.change(screen.getByTestId('portal-overall-notes'), {
+        target: { value: 'Gate 2' },
+      });
+      fireEvent.click(screen.getByText('reject-li-1'));
+
+      setOnline(false);
+      act(() => {
+        window.dispatchEvent(new Event('offline'));
+      });
+      fireEvent.click(screen.getByTestId('portal-submit'));
+
+      expect(await screen.findByText('portal.offline.submit')).toBeInTheDocument();
+      expect(mockSubmit).not.toHaveBeenCalled();
+      expect(screen.getByTestId('portal-overall-notes')).toHaveValue('Gate 2');
+
+      // Back online: the same entries go out.
+      setOnline(true);
+      act(() => {
+        window.dispatchEvent(new Event('online'));
+      });
+      fireEvent.click(screen.getByTestId('portal-submit'));
+      await waitFor(() =>
+        expect(mockSubmit).toHaveBeenCalledWith(
+          'sess-abc',
+          expect.objectContaining({
+            overallNotes: 'Gate 2',
+            lines: [expect.objectContaining({ outcome: 'REJECTED' })],
+          }),
+        ),
+      );
+      await screen.findByText('portal.submitted.title');
+    });
+
+    it('keeps the entries when the submit fails for lack of a connection', async () => {
+      mockSubmit.mockRejectedValueOnce(networkError());
+      render(<PublicDeliveryPage />);
+      await goToForm();
+      fireEvent.change(screen.getByTestId('portal-overall-notes'), {
+        target: { value: 'Gate 2' },
+      });
+      fireEvent.click(screen.getByTestId('portal-submit'));
+
+      expect(await screen.findByText('portal.offline.submit')).toBeInTheDocument();
+      expect(screen.getByTestId('portal-overall-notes')).toHaveValue('Gate 2');
+      expect(mockFinalize).not.toHaveBeenCalled();
+    });
+
+    it('does not create a second report when the connection dropped after the report was saved', async () => {
+      mockFinalize.mockRejectedValueOnce(networkError());
+      render(<PublicDeliveryPage />);
+      await goToForm();
+      fireEvent.click(screen.getByTestId('portal-submit'));
+
+      expect(await screen.findByText('portal.offline.submitPartly')).toBeInTheDocument();
+      expect(mockSubmit).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(screen.getByTestId('portal-submit'));
+      await screen.findByText('portal.submitted.title');
+      expect(mockSubmit).toHaveBeenCalledTimes(1);
+      expect(mockFinalize).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('renders the expired-token error on a 403', () => {

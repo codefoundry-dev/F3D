@@ -23,6 +23,8 @@ export const ROUTES = {
   guestPurchaseOrder: '/po/:token',
   guestPurchaseOrderChangeRequest: '/po/:token/change-request',
   guestDelivery: '/delivery/:token',
+  /** Start page of the installed delivery app (FOR-425); the manifest's start_url. */
+  guestDeliveryHome: '/delivery',
   forbidden: '/forbidden',
 
   // ── RFQs ───────────────────────────────────────────────────────────
