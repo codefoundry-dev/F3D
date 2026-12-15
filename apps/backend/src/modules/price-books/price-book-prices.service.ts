@@ -58,7 +58,15 @@ export class PriceBookPricesService {
     if (!LOOKUP_PERMISSIONS.some((key) => granted.has(key))) {
       throw new ForbiddenException(ERR.priceBooks.lookupNotAllowed);
     }
+    return this.pricesFor(companyId, input);
+  }
 
+  /**
+   * The same prices from `companyId`'s books, for callers that have already
+   * settled who may see them: the RFQ a vendor was invited to quote on reads
+   * the buying company's book for that vendor (FOR-423). No permission check.
+   */
+  async pricesFor(companyId: string, input: PriceBookLookupInput): Promise<PriceBookLookupDto> {
     const targets = uniqueTargets(input.targets);
     const materialIds = [...new Set(input.materialIds.filter(Boolean))];
     if (targets.length === 0) return { targets: [] };
@@ -200,6 +208,34 @@ export function priceFor(input: {
     ...found,
     status: base === null || priceUnit === null ? 'UNIT_UNKNOWN' : 'NO_PACK_QUANTITY',
   };
+}
+
+/**
+ * A Price Book price per `lineUnit`, for a quote line (FOR-423). The price as
+ * it stands when the line is in the unit the price is per; divided by the Pack
+ * Quantity when the line is in the item's Base Unit and the price is per pack
+ * (100 per 100 m drum is 1 per m). Null when there is no price, or the units
+ * cannot be compared.
+ */
+export function pricePerUnit(
+  price: Pick<
+    PriceBookItemPriceDto,
+    'status' | 'price' | 'sellingUnit' | 'baseUnit' | 'packQuantity'
+  >,
+  lineUnit: string | null | undefined,
+): number | null {
+  if (price.status !== 'PRICED' || price.price === null) return null;
+  const unit = normalizeUnit(lineUnit ?? null);
+  if (unit === null) return null;
+  const amount = Number(price.price);
+  if (!Number.isFinite(amount)) return null;
+  if (unit === normalizeUnit(price.sellingUnit)) return amount;
+  const pack = Number(price.packQuantity);
+  if (unit === normalizeUnit(price.baseUnit) && Number.isFinite(pack) && pack > 0) {
+    // The quote's unit price is stored to 4 decimal places.
+    return Math.round((amount / pack) * 1e4) / 1e4;
+  }
+  return null;
 }
 
 function targetKey(vendorId: string, branchId: string | null): string {

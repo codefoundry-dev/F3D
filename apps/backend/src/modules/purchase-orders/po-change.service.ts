@@ -84,6 +84,41 @@ interface ChangedFields {
 }
 
 /**
+ * Fields whose change is commercial (money, quantity, dates, place), mirroring
+ * `deriveChangeType` in po-shared. A change touching any of them, or adding,
+ * removing or cancelling, needs the other side's approval.
+ */
+const COMMERCIAL_PO_FIELDS = new Set([
+  'paymentTermsDays',
+  'plannedDeliveryDate',
+  'deliveryLocationId',
+]);
+const COMMERCIAL_LINE_FIELDS = new Set([
+  'unitPrice',
+  'quantityOrdered',
+  'expectedDeliveryDate',
+  'deliveryTime',
+]);
+
+/**
+ * The change type a request is stored with. The client names one, but a
+ * commercial change is never taken as INTERNAL: a vendor's price-only change
+ * (FOR-423) must reach the buyer as a change request to approve, not as a
+ * "PO updated" notice.
+ */
+export function effectiveChangeType(requested: string, changed: ChangedFields): PoChangeType {
+  const commercial =
+    changed.cancelPo === true ||
+    (changed.removedLineItems ?? []).length > 0 ||
+    (changed.addedLineItems ?? []).length > 0 ||
+    Object.keys(changed.fields ?? {}).some((key) => COMMERCIAL_PO_FIELDS.has(key)) ||
+    (changed.lineItems ?? []).some((li) =>
+      Object.keys(li.changes ?? {}).some((key) => COMMERCIAL_LINE_FIELDS.has(key)),
+    );
+  return commercial ? PoChangeType.COMMERCIAL : (requested as PoChangeType);
+}
+
+/**
  * Audit-trail + attribution label for a change request proposed by a vendor
  * through a tokenised portal link — the actor has no user account, so this human
  * label stands in for `requestedById` / `performedById` (mirrors the FOR-247
@@ -234,6 +269,8 @@ export class PoChangeService {
             users: { where: { role: UserRole.COMPANY_ADMIN }, select: { email: true } },
           },
         },
+        // The buyer who raised the PO hears of a vendor's change too (FOR-423).
+        createdBy: { select: { email: true } },
         vendor: {
           select: {
             contactEmail: true,
@@ -261,7 +298,7 @@ export class PoChangeService {
       data: {
         purchaseOrderId: poId,
         reference,
-        changeType: dto.changeType as PoChangeType,
+        changeType: effectiveChangeType(dto.changeType, (dto.changedFields ?? {}) as ChangedFields),
         changedFields: (dto.changedFields ?? {}) as object,
         message: dto.message ?? null,
         status: PoChangeRequestStatus.PENDING,
@@ -315,6 +352,8 @@ export class PoChangeService {
             users: { where: { role: UserRole.COMPANY_ADMIN }, select: { email: true } },
           },
         },
+        // The buyer who raised the PO hears of a vendor's change too (FOR-423).
+        createdBy: { select: { email: true } },
         vendor: { select: { legalName: true, tradeName: true, contactEmail: true } },
       },
     });
@@ -334,7 +373,7 @@ export class PoChangeService {
       data: {
         purchaseOrderId: poId,
         reference,
-        changeType: dto.changeType as PoChangeType,
+        changeType: effectiveChangeType(dto.changeType, (dto.changedFields ?? {}) as ChangedFields),
         changedFields: (dto.changedFields ?? {}) as object,
         message: dto.message ?? null,
         status: PoChangeRequestStatus.PENDING,
@@ -384,6 +423,7 @@ export class PoChangeService {
       vendorId: string | null;
       rfqId: string | null;
       company: { users: Array<{ email: string }> } | null;
+      createdBy?: { email: string } | null;
       vendor: {
         contactEmail?: string | null;
         users?: Array<{ email: string; status: string }>;
@@ -444,9 +484,16 @@ export class PoChangeService {
       });
 
     if (proposerIsVendor) {
-      const admins = po.company?.users ?? [];
-      await Promise.all(admins.map((u) => send(u.email, authenticatedUrl)));
-      await notify(admins.map((u) => u.email));
+      // The buyer's team: the company admins and whoever raised the PO.
+      const buyers = [
+        ...new Set(
+          [...(po.company?.users ?? []).map((u) => u.email), po.createdBy?.email].filter(
+            (email): email is string => Boolean(email),
+          ),
+        ),
+      ];
+      await Promise.all(buyers.map((email) => send(email, authenticatedUrl)));
+      await notify(buyers);
       return;
     }
 

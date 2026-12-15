@@ -424,3 +424,48 @@ describe('buildQuoteComparison', () => {
     expect(result.rows[0].lowestVendorId).toBeNull();
   });
 });
+
+describe('buildQuoteComparison: Price Book prices (FOR-423)', () => {
+  const cellFor = (overrides: Partial<ComparisonQuoteLineItemInput>) =>
+    buildQuoteComparison(rfq, [
+      quote({
+        lineItems: [
+          line({
+            rfqLineItemId: 'li-1',
+            unitPrice: 12,
+            quotedQuantity: 10,
+            lineTotal: 120,
+            ...overrides,
+          }),
+        ],
+      }),
+    ]).rows[0].cells[0];
+
+  it('marks a quoted price other than the Price Book price, with both prices', () => {
+    const cell = cellFor({ priceBookPrice: 10 });
+    expect(cell.differsFromPriceBook).toBe(true);
+    expect(cell.priceBookPrice).toBe(10);
+    expect(cell.unitPrice).toBe(12);
+  });
+
+  it('does not mark a price equal to the Price Book price, to 4 decimal places', () => {
+    expect(cellFor({ priceBookPrice: 12.00004 }).differsFromPriceBook).toBe(false);
+  });
+
+  it('does not mark a line with no Price Book price', () => {
+    const cell = cellFor({ priceBookPrice: null });
+    expect(cell.differsFromPriceBook).toBe(false);
+    expect(cell.priceBookPrice).toBeNull();
+  });
+
+  it('does not mark a substitute or a line the vendor did not quote', () => {
+    expect(
+      cellFor({ priceBookPrice: 10, substituteItemId: 'm-2', substituteItemName: 'Other' })
+        .differsFromPriceBook,
+    ).toBe(false);
+    expect(
+      cellFor({ priceBookPrice: 10, availability: QuoteLineItemAvailability.NO_QUOTE })
+        .differsFromPriceBook,
+    ).toBe(false);
+  });
+});

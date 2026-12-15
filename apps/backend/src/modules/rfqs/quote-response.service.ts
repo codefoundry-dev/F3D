@@ -34,6 +34,7 @@ import type {
   UpdateQuoteLineItemStatusDto,
 } from './quote-response.dto';
 import { formatRfqLocation } from './rfq-location.util';
+import { RfqPriceBookService } from './rfq-price-book.service';
 import { RfqVisibilityService } from './rfq-visibility.service';
 
 /** Statuses that block vendor quote submission / update */
@@ -63,6 +64,7 @@ export class QuoteResponseService {
     private readonly storageService: StorageService,
     private readonly docIntelligence: DocIntelligenceService,
     private readonly rfqVisibility: RfqVisibilityService,
+    private readonly rfqPriceBook: RfqPriceBookService,
   ) {}
 
   /** Standard relation graph returned by every quote create/update path. */
@@ -250,10 +252,16 @@ export class QuoteResponseService {
     previousSnapshot?: ReturnType<QuoteResponseService['buildQuoteSnapshot']>;
     afterWrite?: (tx: Prisma.TransactionClient) => Promise<void>;
   }) {
-    const { allLineItems, totalCost, itemsCovered, totalItems } = this.buildQuoteWriteData(
-      params.rfqLineItemIds,
-      params.dto,
-    );
+    const built = this.buildQuoteWriteData(params.rfqLineItemIds, params.dto);
+    const { totalCost, itemsCovered, totalItems } = built;
+    // FOR-423: keep the Price Book price each line started from, as it stands
+    // now, so the buyer sees a quoted price that differs from it. Read on the
+    // server, never taken from the form.
+    const bookPrices = await this.rfqPriceBook.forInvitation(params.rfqId, params.vendorId);
+    const allLineItems = built.allLineItems.map((li) => ({
+      ...li,
+      priceBookPrice: bookPrices.get(li.rfqLineItemId) ?? null,
+    }));
     const scalars = this.buildQuoteScalars(params.dto);
 
     return this.prisma.$transaction(async (tx) => {
@@ -645,6 +653,7 @@ export class QuoteResponseService {
             id: true,
             rfqLineItemId: true,
             unitPrice: true,
+            priceBookPrice: true,
             quotedQuantity: true,
             availability: true,
             deliveryDate: true,
@@ -696,6 +705,7 @@ export class QuoteResponseService {
           id: li.id,
           rfqLineItemId: li.rfqLineItemId,
           unitPrice: Number(li.unitPrice),
+          priceBookPrice: li.priceBookPrice !== null ? Number(li.priceBookPrice) : null,
           quotedQuantity: li.quotedQuantity,
           availability: li.availability,
           deliveryDate: li.deliveryDate,
@@ -861,6 +871,8 @@ export class QuoteResponseService {
     );
     // Requester photos carried over from the source MR lines (FOR-404).
     const photoUrls = await signLinePhotoUrls(this.storageService, rfq.lineItems);
+    // FOR-423: the quote form starts each line at the Price Book price.
+    const bookPrices = await this.rfqPriceBook.forInvitation(rfq.id, rfqVendor.vendorId);
 
     return {
       id: rfq.id,
@@ -884,6 +896,8 @@ export class QuoteResponseService {
         quantity: li.quantity,
         description: li.description,
         costCode: li.costCode,
+        // The buying company's Price Book price per `unit` (FOR-423), or null.
+        priceBookPrice: bookPrices.get(li.id) ?? null,
         // Per-line delivery (FOR-387), falling back to the RFQ's location like
         // the logged-in vendor view does.
         expectedDeliveryDate: li.expectedDeliveryDate?.toISOString() ?? null,

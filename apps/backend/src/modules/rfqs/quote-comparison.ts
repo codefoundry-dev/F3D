@@ -48,6 +48,8 @@ export interface ComparisonQuoteLineItemInput {
   notes: string | null;
   substituteItemId: string | null;
   substituteItemName: string | null;
+  /** The Price Book price the line started from (FOR-423); null when there was none. */
+  priceBookPrice?: number | null;
 }
 
 export interface ComparisonQuoteInput {
@@ -138,6 +140,16 @@ export interface QuoteComparisonCell {
   hasQuote: boolean;
   /** True when this cell holds the lowest line total in its row. */
   isLowest: boolean;
+  /**
+   * The buying company's Price Book price for the line when the vendor quoted
+   * (FOR-423), per the line's unit; null when there was none.
+   */
+  priceBookPrice: number | null;
+  /**
+   * True when the vendor quoted the item asked for at a unit price other than
+   * the Price Book's. A substitute is another item, so it is never marked.
+   */
+  differsFromPriceBook: boolean;
 }
 
 export interface QuoteComparisonRow {
@@ -259,6 +271,8 @@ export function buildQuoteComparison(
         substituteItemName: line !== null ? line.substituteItemName : null,
         hasQuote: real,
         isLowest: false,
+        priceBookPrice: line?.priceBookPrice ?? null,
+        differsFromPriceBook: differsFromPriceBook(line, real),
       };
     });
 
@@ -313,4 +327,14 @@ export function buildQuoteComparison(
   }));
 
   return { rfqId: rfq.id, currency: rfq.currency, vendors, rows };
+}
+
+/**
+ * A quoted unit price other than the Price Book's (FOR-423), compared to the
+ * 4 decimal places both are stored to.
+ */
+function differsFromPriceBook(line: ComparisonQuoteLineItemInput | null, real: boolean): boolean {
+  if (line === null || !real || line.substituteItemId) return false;
+  if (line.priceBookPrice === null || line.priceBookPrice === undefined) return false;
+  return Math.round(line.unitPrice * 1e4) !== Math.round(line.priceBookPrice * 1e4);
 }

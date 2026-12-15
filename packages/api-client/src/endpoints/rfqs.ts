@@ -127,6 +127,11 @@ export interface RfqLineItem {
   description: string | null;
   quantity: number;
   unit: string;
+  /**
+   * FOR-423, vendors only: the buying company's Price Book price for this
+   * vendor, per `unit`. The quote form starts from it. Null or absent: none.
+   */
+  priceBookPrice?: number | null;
   /** Catalogue codes carried on the line (snapshot/default from the material). */
   costCode?: string | null;
   upc?: string | null;
@@ -879,6 +884,13 @@ export interface QuoteComparisonCell {
   hasQuote: boolean;
   /** True when this cell holds the lowest line total in its row. */
   isLowest: boolean;
+  /**
+   * The company's Price Book price for the line when the vendor quoted
+   * (FOR-423), per the line's unit; null when there was none.
+   */
+  priceBookPrice?: number | null;
+  /** True when the vendor quoted the item at a price other than the Price Book's. */
+  differsFromPriceBook?: boolean;
 }
 
 /** One RFQ line item row, with a cell per vendor (aligned to `vendors` order). */
@@ -936,6 +948,8 @@ export interface GuestRfqDetail {
     quantity: number;
     description: string | null;
     costCode: string | null;
+    /** The buying company's Price Book price per `unit` (FOR-423); null when none. */
+    priceBookPrice?: number | null;
     expectedDeliveryDate: string | null;
     /** Line location (label — address), falling back to the RFQ's. */
     deliveryLocation: string | null;

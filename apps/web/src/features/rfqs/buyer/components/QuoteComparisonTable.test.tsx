@@ -463,3 +463,35 @@ describe('QuoteComparisonTable', () => {
     expect(screen.queryByText('startOrder.poTitle')).not.toBeInTheDocument();
   });
 });
+
+describe('QuoteComparisonTable: Price Book prices (FOR-423)', () => {
+  it('marks only the quoted prices that differ from the Price Book', async () => {
+    const [first, second] = comparison.rows;
+    mockGetComparison.mockResolvedValue({
+      ...comparison,
+      rows: [
+        {
+          ...first,
+          cells: [
+            cell({ isLowest: true, priceBookPrice: 20, differsFromPriceBook: true }),
+            ...first.cells.slice(1),
+          ],
+        },
+        {
+          ...second,
+          cells: [
+            cell({ quoteLineItemId: 'ql-2', priceBookPrice: 22.5, differsFromPriceBook: false }),
+            ...second.cells.slice(1),
+          ],
+        },
+      ],
+    });
+
+    renderTable();
+
+    expect(await screen.findByText('Rubber Hoses')).toBeInTheDocument();
+    const marks = screen.getAllByTestId('price-book-differs');
+    expect(marks).toHaveLength(1);
+    expect(marks[0]).toHaveTextContent('reviewTable.priceBookDiffers');
+  });
+});

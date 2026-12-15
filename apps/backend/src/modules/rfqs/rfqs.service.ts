@@ -67,6 +67,7 @@ import {
   resolveRfqLineItemMaterialName,
 } from './rfq-line-item.util';
 import { formatRfqLocation } from './rfq-location.util';
+import { RfqPriceBookService } from './rfq-price-book.service';
 import { RfqVisibilityService } from './rfq-visibility.service';
 import { VENDOR_STATUS_MAP, VENDOR_STATUS_TO_RFQ } from './vendor-status.constants';
 
@@ -231,6 +232,7 @@ export class RfqsService {
     private readonly rfqVisibility: RfqVisibilityService,
     private readonly permissions: PermissionsService,
     private readonly auditService: AuditService,
+    private readonly rfqPriceBook: RfqPriceBookService,
   ) {
     this.webAppUrl = config.get<string>('WEB_APP_URL', 'http://localhost:5179');
   }
@@ -491,6 +493,13 @@ export class RfqsService {
     const isPickUp = (rfqAny.isPickUp as boolean | undefined) ?? false;
     // Requester photos carried over from the source MR lines (FOR-404).
     const photoUrls = await signLinePhotoUrls(this.storageService, rfq.lineItems);
+    // FOR-423: an invited vendor's quote form starts each line at the buying
+    // company's Price Book price for them. Buyers see prices on the RFQ's
+    // review step instead (FOR-422), so none are read for them here.
+    const bookPrices =
+      isVendor && user.companyId
+        ? await this.rfqPriceBook.forInvitation(rfq.id, user.companyId)
+        : new Map<string, number | null>();
 
     return {
       id: rfq.id,
@@ -560,6 +569,9 @@ export class RfqsService {
           hasNotes: Boolean(notes),
           quantity: li.quantity,
           unit: li.unit,
+          // Price per `unit` in the buyer's Price Book for this vendor (FOR-423).
+          // Vendors only; null for buyers and for lines with no price.
+          priceBookPrice: bookPrices.get(li.id) ?? null,
           // Catalogue codes carried on the line (US: materials list Cost Code,
           // UPC, Manufacturer Part Number, Tax Code wherever they appear).
           costCode: (liAny.costCode as string | null | undefined) ?? null,

@@ -371,7 +371,10 @@ function LineItemRow({
 
         {/* Unit Price */}
         <td className={cn(TD_CLASS, 'px-1 overflow-clip')}>
-          {fields.unitPrice.input(item, index)}
+          <div className="flex flex-col gap-0.5">
+            {fields.unitPrice.input(item, index)}
+            {fields.unitPrice.hint?.(item, index)}
+          </div>
         </td>
 
         {/* Discount */}
