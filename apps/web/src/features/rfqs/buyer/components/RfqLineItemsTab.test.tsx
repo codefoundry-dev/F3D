@@ -12,6 +12,14 @@ vi.mock('@forethread/api-client', () => ({
   deleteLineItem: mockDeleteLineItem,
   updateLineItem: mockUpdateLineItem,
 }));
+// The control has its own test; here it is one button that swaps in "m-hpm".
+vi.mock('./create/SuggestedAlternatives', () => ({
+  useSuggestedAlternatives: (items: Array<{ materialId?: string | null }>) =>
+    new Map(items.filter((i) => i.materialId).map((i) => [i.materialId, {}])),
+  SuggestedAlternativesControl: (props: { testId: string; onSwap: (a: object) => void }) => (
+    <button data-testid={props.testId} onClick={() => props.onSwap({ id: 'm-hpm' })} />
+  ),
+}));
 
 vi.mock('@forethread/ui-components', async () => ({
   InlineEditCell: (
@@ -98,6 +106,23 @@ describe('RfqLineItemsTab', () => {
     expect(screen.getByText('lineItemsTab.materialName')).toBeInTheDocument();
     expect(screen.getByText('lineItemsTab.qty')).toBeInTheDocument();
     expect(screen.getByText('lineItemsTab.uom')).toBeInTheDocument();
+  });
+
+  it('swaps a Suggested Alternative in on a draft line, and offers none once sent (FOR-416)', async () => {
+    mockUpdateLineItem.mockResolvedValue({});
+    const lines = [{ ...MOCK_LINE_ITEMS[0], materialId: 'm-clipsal' }, MOCK_LINE_ITEMS[1]];
+    const { unmount } = renderWithQuery(
+      <RfqLineItemsTab rfqId="rfq-1" lineItems={lines} layout="page" isDraft />,
+    );
+    expect(screen.queryByTestId('line-alternatives-LI-002')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('line-alternatives-LI-001'));
+    await vi.waitFor(() =>
+      expect(mockUpdateLineItem).toHaveBeenCalledWith('rfq-1', 'LI-001', { materialId: 'm-hpm' }),
+    );
+    unmount();
+
+    renderWithQuery(<RfqLineItemsTab rfqId="rfq-1" lineItems={lines} layout="page" />);
+    expect(screen.queryByTestId('line-alternatives-LI-001')).not.toBeInTheDocument();
   });
 
   it('does not render the project or description columns', () => {

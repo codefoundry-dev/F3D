@@ -122,6 +122,7 @@ export const ERR = {
     mustHaveDeliveryLocation: errors.rfqs.mustHaveDeliveryLocation,
     invalidProjectIds: errors.rfqs.invalidProjectIds,
     lineItemProjectNotInRfq: errors.rfqs.lineItemProjectNotInRfq,
+    swapOnlyDraft: errors.rfqs.swapOnlyDraft,
     coverageOnlyDraft: errors.rfqs.coverageOnlyDraft,
     coverageExceedsLineQuantity: errors.rfqs.coverageExceedsLineQuantity,
     awardSplitEmpty: errors.rfqs.awardSplitEmpty,

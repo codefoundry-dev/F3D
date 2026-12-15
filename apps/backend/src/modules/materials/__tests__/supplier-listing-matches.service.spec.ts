@@ -3,8 +3,10 @@ import { ConflictException, ForbiddenException, NotFoundException } from '@nestj
 import { GeminiError } from '../../gemini/gemini.types';
 import { SupplierListingMatchesService } from '../supplier-listing-matches.service';
 
+const tx = { catalogueItemAlternative: { deleteMany: jest.fn(), createMany: jest.fn() } };
 const mockPrisma = {
   $executeRaw: jest.fn(),
+  $transaction: jest.fn(),
   company: { findUnique: jest.fn() },
   material: { findMany: jest.fn(), createMany: jest.fn() },
   materialCategory: { upsert: jest.fn() },
@@ -44,6 +46,7 @@ const item = (id: string, over: Record<string, unknown> = {}) => ({
   brand: null,
   manufacturerPartNumber: null,
   upc: null,
+  uom: 'ea',
   ...over,
 });
 const runRow = (over: Record<string, unknown> = {}) => ({
@@ -62,6 +65,7 @@ const runRow = (over: Record<string, unknown> = {}) => ({
   reviewCount: 0,
   noMatchCount: 0,
   alternativeCount: 0,
+  alternativePairCount: 0,
   packSuggestionCount: 0,
   aiJudgedCount: 0,
   aiFailedCount: 0,
@@ -103,6 +107,7 @@ describe('SupplierListingMatchesService', () => {
     mockPrisma.material.findMany.mockResolvedValue([]);
     mockPrisma.materialCategory.upsert.mockResolvedValue({ id: 'cat-0' });
     mockPrisma.supplierListingMatchRun.update.mockResolvedValue({});
+    mockPrisma.$transaction.mockImplementation((fn: (client: typeof tx) => unknown) => fn(tx));
     mockPrisma.supplierListingMatchRun.create.mockImplementation(
       ({ data }: { data: Record<string, unknown> }) => Promise.resolve(runRow(data)),
     );
@@ -399,6 +404,69 @@ describe('SupplierListingMatchesService', () => {
         supplierId: 'v-7',
       });
       expect(recorded()).toMatchObject({ status: 'DONE', consideredCount: 0 });
+    });
+  });
+
+  describe('Suggested Alternative pairs (FOR-416)', () => {
+    const switches = [
+      item('m-1', { name: 'Switch 1 Gang White', manufacturer: 'Clipsal' }),
+      item('m-2', { name: 'Switch 1 Gang White', manufacturer: 'HPM' }),
+      item('m-3', { name: 'Switch 1 Gang White', manufacturer: 'Legrand', uom: 'pack' }),
+    ];
+
+    it('are found afresh on every run, also with no listing to match', async () => {
+      givenListings([]);
+      mockPrisma.material.findMany.mockResolvedValue(switches);
+
+      await service.execute('run-1', OPTIONS, 'sa-1');
+
+      // Only the run's own pairs go: those kept from a listing stay.
+      expect(tx.catalogueItemAlternative.deleteMany).toHaveBeenCalledWith({
+        where: { source: 'NAME' },
+      });
+      const rows = tx.catalogueItemAlternative.createMany.mock.calls[0][0].data;
+      // m-3 is counted in another Base Unit, so it is no one's alternative.
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          { materialId: 'm-1', alternativeId: 'm-2', similarity: 1, source: 'NAME' },
+          { materialId: 'm-2', alternativeId: 'm-1', similarity: 1, source: 'NAME' },
+        ]),
+      );
+      expect(rows).toHaveLength(2);
+      expect(recorded()).toMatchObject({ status: 'DONE', alternativePairCount: 1 });
+    });
+
+    it('read only live Master Catalogue items', async () => {
+      givenListings([]);
+
+      await service.execute('run-1', OPTIONS, 'sa-1');
+
+      expect(mockPrisma.material.findMany.mock.calls[0][0].where).toEqual({
+        companyId: null,
+        status: 'PUBLIC',
+        mergedIntoId: null,
+      });
+      expect(recorded()).toMatchObject({ alternativePairCount: 0 });
+    });
+
+    it('count an item the run created in its Base Unit', async () => {
+      givenListings([
+        listing('l-1', {
+          productName: 'Switch 1 Gang White',
+          manufacturer: 'HPM',
+          manufacturerPartNumber: 'HPM770',
+          sellingUnit: 'ea',
+        }),
+      ]);
+      mockPrisma.material.findMany.mockResolvedValue([switches[0]]);
+
+      await service.execute('run-1', { ...OPTIONS, createItems: true }, 'sa-1');
+
+      const rows = tx.catalogueItemAlternative.createMany.mock.calls[0][0].data;
+      expect(rows).toEqual(
+        expect.arrayContaining([expect.objectContaining({ materialId: 'm-1', source: 'NAME' })]),
+      );
+      expect(recorded()).toMatchObject({ newItemCount: 1, alternativePairCount: 1 });
     });
   });
 

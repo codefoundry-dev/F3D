@@ -27,6 +27,7 @@ import { AuthenticatedUser } from '../../common/decorators/current-user.decorato
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 
+import { CatalogueItemAlternativesService } from './catalogue-item-alternatives.service';
 import { UNCATEGORISED } from './material-categories.service';
 import { assertPackQuantity, resolveSellingUnit } from './supplier-listings.service';
 
@@ -77,6 +78,7 @@ export class SupplierListingReviewsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly alternatives: CatalogueItemAlternativesService,
   ) {}
 
   async queue(
@@ -182,6 +184,8 @@ export class SupplierListingReviewsService {
       }
       throw err;
     }
+    // Its run's Suggested Alternative candidates now belong to the item.
+    await this.alternatives.keepFromListing(item, readCandidates(listing.matchCandidates));
 
     const candidate = readCandidates(listing.matchCandidates).find(
       (c) => c.relation === 'SAME' && c.materialId === item.id,
@@ -249,6 +253,11 @@ export class SupplierListingReviewsService {
         where: { id: listing.id },
         data: { materialId: created.id, matchMethod: 'NEW_ITEM', ...settled(pack) },
       });
+      await this.alternatives.keepFromListing(
+        { id: created.id, uom, manufacturer, brand: null },
+        readCandidates(listing.matchCandidates),
+        tx,
+      );
       // Read again: the database assigns the Internal ID after the insert.
       return tx.material.findUniqueOrThrow({
         where: { id: created.id },

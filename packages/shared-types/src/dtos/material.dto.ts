@@ -758,6 +758,48 @@ export interface SupplierListingCandidateDto {
   reason: SupplierListingCandidateReason;
 }
 
+// ── Suggested Alternatives (FOR-416) ─────────────────────────────────────────
+
+/** Most items one Suggested Alternatives lookup may ask about. */
+export const SUGGESTED_ALTERNATIVES_LOOKUP_MAX_ITEMS = 200;
+/** Suggested Alternatives shown per item, at most. */
+export const SUGGESTED_ALTERNATIVES_PER_ITEM = 5;
+
+/**
+ * A Master Catalogue item from another manufacturer that matching found very
+ * similar to the item asked about. Nobody has checked the pair: it is a
+ * similar item, never an interchangeable one.
+ */
+export interface SuggestedAlternativeDto {
+  id: string;
+  internalId: string | null;
+  name: string;
+  manufacturer: string | null;
+  manufacturerPartNumber: string | null;
+  /** The Base Unit, the same as the item asked about. */
+  uom: string;
+  imageUrl: string | null;
+  description: string | null;
+  /** 0–1: how alike the two names are. */
+  similarity: number;
+}
+
+/** One Master Catalogue item asked about, and its Suggested Alternatives (may be none). */
+export interface SuggestedAlternativesForItemDto {
+  materialId: string;
+  internalId: string | null;
+  alternatives: SuggestedAlternativeDto[];
+}
+
+/**
+ * The answer to a lookup. Only Master Catalogue items are listed: a private
+ * Company Catalogue material, or an id that is not a live item, is left out,
+ * because it is never offered alternatives.
+ */
+export interface SuggestedAlternativesLookupResultDto {
+  items: SuggestedAlternativesForItemDto[];
+}
+
 export const SUPPLIER_LISTING_MATCH_RUN_STATUSES = ['RUNNING', 'DONE', 'FAILED'] as const;
 export type SupplierListingMatchRunStatus = (typeof SUPPLIER_LISTING_MATCH_RUN_STATUSES)[number];
 
@@ -783,6 +825,8 @@ export interface SupplierListingMatchRunDto {
   noMatch: number;
   /** Listings with at least one Suggested Alternative candidate. */
   withAlternatives: number;
+  /** Suggested Alternative pairs between items after the run, each counted once (FOR-416). */
+  alternativePairs: number;
   /** Listings a pack quantity was read from the name for. */
   packSuggestions: number;
   /** Listings the model judged, and listings it could not. */

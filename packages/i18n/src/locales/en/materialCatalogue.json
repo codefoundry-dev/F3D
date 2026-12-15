@@ -850,6 +850,8 @@
       "unitAssumed_other": "{{count}} new items were given the unit \"each\" because their listings name no unit.",
       "alternatives_one": "{{count}} listing has a similar item from another manufacturer.",
       "alternatives_other": "{{count}} listings have a similar item from another manufacturer.",
+      "alternativePairs_one": "{{count}} pair of similar items from different manufacturers is offered to buyers as a Suggested Alternative.",
+      "alternativePairs_other": "{{count}} pairs of similar items from different manufacturers are offered to buyers as Suggested Alternatives.",
       "packSuggestions_one": "A pack quantity was read from the name of {{count}} listing.",
       "packSuggestions_other": "A pack quantity was read from the names of {{count}} listings.",
       "ai": "AI scored {{judged}} listings.",

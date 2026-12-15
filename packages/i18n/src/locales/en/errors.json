@@ -91,6 +91,7 @@
     "mustHaveDeliveryLocation": "Choose a delivery location, or mark the RFQ as a pick-up, before sending",
     "invalidProjectIds": "Some project IDs are invalid or do not belong to your company",
     "lineItemProjectNotInRfq": "A line item references a project that is not one of the RFQ's projects",
+    "swapOnlyDraft": "Only a draft RFQ can have an item swapped on a line.",
     "coverageOnlyDraft": "Bulk-order coverage can only be confirmed on a DRAFT RFQ",
     "coverageExceedsLineQuantity": "Allocated quantity exceeds the RFQ line item's remaining quantity",
     "awardSplitEmpty": "Provide at least one approved line to award",

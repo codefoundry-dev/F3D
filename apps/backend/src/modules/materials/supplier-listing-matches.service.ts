@@ -33,6 +33,7 @@ import {
   buildJudgePrompt,
   canBecomeItem,
   CatalogueMatchIndex,
+  findAlternativePairs,
   findSureMatch,
   JUDGE_RESPONSE_SCHEMA,
   type JudgeLine,
@@ -74,6 +75,7 @@ interface RunCounts {
   reviewCount: number;
   noMatchCount: number;
   alternativeCount: number;
+  alternativePairCount: number;
   packSuggestionCount: number;
   aiJudgedCount: number;
   aiFailedCount: number;
@@ -222,11 +224,29 @@ export class SupplierListingMatchesService implements OnModuleInit {
       reviewCount: 0,
       noMatchCount: 0,
       alternativeCount: 0,
+      alternativePairCount: 0,
       packSuggestionCount: 0,
       aiJudgedCount: 0,
       aiFailedCount: 0,
     };
 
+    const items = await this.loadItems();
+    const baseUnitOf = new Map(items.map((item) => [item.id, item.uom]));
+    const index = new CatalogueMatchIndex(items);
+    await this.matchListings(options, userId, index, baseUnitOf, counts);
+    // Every run finds the Suggested Alternative pairs afresh, over the whole
+    // catalogue as the run has left it.
+    counts.alternativePairCount = await this.rebuildAlternatives(index, baseUnitOf);
+    return counts;
+  }
+
+  private async matchListings(
+    options: RunOptions,
+    userId: string,
+    index: CatalogueMatchIndex,
+    baseUnitOf: Map<string, string>,
+    counts: RunCounts,
+  ): Promise<void> {
     const listings: ListingRow[] = await this.prisma.supplierListing.findMany({
       where: { materialId: null, ...(options.supplierId && { supplierId: options.supplierId }) },
       select: {
@@ -245,9 +265,8 @@ export class SupplierListingMatchesService implements OnModuleInit {
       orderBy: [{ supplierId: 'asc' }, { supplierCode: 'asc' }],
     });
     counts.consideredCount = listings.length;
-    if (listings.length === 0) return counts;
+    if (listings.length === 0) return;
 
-    const index = new CatalogueMatchIndex(await this.loadItems());
     const taken = await this.loadTakenSlots([...new Set(listings.map((l) => l.supplierId))]);
 
     const attachments: Attachment[] = [];
@@ -344,6 +363,7 @@ export class SupplierListingMatchesService implements OnModuleInit {
           companyId: null,
           createdById: userId,
         });
+        baseUnitOf.set(id, unit);
         index.add({
           id,
           name,
@@ -414,13 +434,42 @@ export class SupplierListingMatchesService implements OnModuleInit {
       await this.writeOutcomes(outcomes.slice(i, i + BATCH_SIZE));
     }
     counts.packSuggestionCount = await this.writePackSuggestions(listings);
-    return counts;
   }
 
-  /** Every Master Catalogue item, with what matching reads. */
-  private async loadItems(): Promise<MatchItem[]> {
+  /**
+   * Replace the pairs a run found with the ones found now. Pairs kept from a
+   * listing a person attached (source LISTING) are not the run's to remove.
+   * Returns the number of pairs, each counted once.
+   */
+  private async rebuildAlternatives(
+    index: CatalogueMatchIndex,
+    baseUnitOf: ReadonlyMap<string, string>,
+  ): Promise<number> {
+    const pairs = await findAlternativePairs(index, baseUnitOf);
+    await this.prisma.$transaction(
+      async (tx) => {
+        await tx.catalogueItemAlternative.deleteMany({ where: { source: 'NAME' } });
+        for (let i = 0; i < pairs.length; i += BATCH_SIZE) {
+          await tx.catalogueItemAlternative.createMany({
+            data: pairs.slice(i, i + BATCH_SIZE).map((pair) => ({
+              materialId: pair.materialId,
+              alternativeId: pair.alternativeId,
+              similarity: pair.similarity,
+              source: 'NAME',
+            })),
+            skipDuplicates: true,
+          });
+        }
+      },
+      { timeout: 120_000 },
+    );
+    return pairs.length / 2;
+  }
+
+  /** Every Master Catalogue item, with what matching reads and its Base Unit. */
+  private async loadItems(): Promise<Array<MatchItem & { uom: string }>> {
     const rows = await this.prisma.material.findMany({
-      where: { companyId: null, status: MaterialStatus.PUBLIC },
+      where: { companyId: null, status: MaterialStatus.PUBLIC, mergedIntoId: null },
       select: {
         id: true,
         name: true,
@@ -428,6 +477,7 @@ export class SupplierListingMatchesService implements OnModuleInit {
         brand: true,
         manufacturerPartNumber: true,
         upc: true,
+        uom: true,
       },
       orderBy: { id: 'asc' },
     });
@@ -437,6 +487,7 @@ export class SupplierListingMatchesService implements OnModuleInit {
       manufacturer: row.manufacturer ?? row.brand,
       manufacturerPartNumber: row.manufacturerPartNumber,
       barcode: row.upc,
+      uom: row.uom,
     }));
   }
 
@@ -616,6 +667,7 @@ function toDto(run: RunWithSupplier): SupplierListingMatchRunDto {
     heldForReview: run.reviewCount,
     noMatch: run.noMatchCount,
     withAlternatives: run.alternativeCount,
+    alternativePairs: run.alternativePairCount,
     packSuggestions: run.packSuggestionCount,
     aiJudged: run.aiJudgedCount,
     aiFailed: run.aiFailedCount,

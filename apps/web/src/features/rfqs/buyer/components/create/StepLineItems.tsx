@@ -3,6 +3,8 @@ import type {
   MaterialSuggestionDto,
   ProjectListItem,
   RfqAvailabilityResult,
+  SuggestedAlternativeDto,
+  SuggestedAlternativesForItemDto,
 } from '@forethread/api-client';
 import { useTranslation } from '@forethread/i18n';
 import { MaterialImageThumb } from '@forethread/rfq-shared';
@@ -28,7 +30,7 @@ import CrossIcon from '@forethread/ui-components/assets/icons/cross.svg?react';
 import DeleteIcon from '@forethread/ui-components/assets/icons/delete.svg?react';
 import NoteIcon from '@forethread/ui-components/assets/icons/note.svg?react';
 import ProjectsIcon from '@forethread/ui-components/assets/icons/projects.svg?react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import {
   buildMatchIndex,
@@ -38,6 +40,7 @@ import {
   type VendorCellMatch,
 } from './availability';
 import { ManualMaterialNameCell } from './ManualMaterialNameCell';
+import { SuggestedAlternativesControl, useSuggestedAlternatives } from './SuggestedAlternatives';
 import { TABLE_BODY_ROW, TABLE_HEADER_ROW, TABLE_TH } from './tableStyles';
 import { nextLineKey, type WizardLineItem } from './wizard-types';
 
@@ -154,6 +157,11 @@ export function StepLineItems({
   const defaultProjectId = projects[0]?.id;
 
   const matchIndex = useMemo(() => buildMatchIndex(availability), [availability]);
+  /** Suggested Alternatives of each line's Master Catalogue item (FOR-416). */
+  const alternativesOf = useSuggestedAlternatives(items);
+  /** Lines swapped since the last availability check: its answer was for the old item. */
+  const [swappedKeys, setSwappedKeys] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => setSwappedKeys(new Set()), [availability]);
   const vendors = availability?.vendors ?? [];
 
   const searchResults = useMemo<MaterialItem[]>(
@@ -299,6 +307,22 @@ export function StepLineItems({
     onAllocationsChange(next);
   };
 
+  /**
+   * Swap a Suggested Alternative in for the line's item (FOR-416): the line now
+   * names that item, and the server takes its Internal ID and codes from it on
+   * save. Bulk-order cover was checked for the old item, so it is dropped.
+   */
+  const swapLineItem = (item: WizardLineItem, alternative: SuggestedAlternativeDto) => {
+    updateItem(item.key, {
+      materialId: alternative.id,
+      materialName: alternative.name,
+      imageUrl: alternative.imageUrl,
+      description: alternative.description ?? undefined,
+    });
+    clearRowAllocations(item.key);
+    setSwappedKeys((prev) => new Set(prev).add(item.key));
+  };
+
   const totalQty = items.reduce((sum, item) => sum + (item.quantity || 0), 0);
 
   /** Groups follow the wizard's project selection; rows with no project yet go
@@ -364,7 +388,12 @@ export function StepLineItems({
         !isPhone || item.materialId || item.source !== 'CATALOG' ? (
           <span className="flex items-center gap-2 text-foreground">
             <MaterialImageThumb url={item.imageUrl} name={item.materialName} />
-            {item.materialName}
+            <LineItemName
+              item={item}
+              alternatives={item.materialId ? alternativesOf.get(item.materialId) : undefined}
+              onSwap={(alternative) => swapLineItem(item, alternative)}
+              disabled={availabilityLoading}
+            />
           </span>
         ) : (
           <div className="rounded-xl border border-border bg-background [&_input]:h-11 [&_input]:text-base">
@@ -471,7 +500,7 @@ export function StepLineItems({
           matchIndex={matchIndex}
           rowAllocations={allocations.get(item.key)}
           remaining={remainingQty(item, allocations)}
-          availabilityChecked={availabilityChecked}
+          availabilityChecked={availabilityChecked && !swappedKeys.has(item.key)}
           availabilityLoading={availabilityLoading}
           onRequestCheck={onCheckAvailability}
           onCoverBest={() => coverBest(item, index)}
@@ -825,6 +854,46 @@ export function StepLineItems({
 
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
+  );
+}
+
+/**
+ * A catalogue line's name, with its Internal ID and its Suggested Alternatives
+ * control when the item is in the Master Catalogue (FOR-416).
+ */
+function LineItemName({
+  item,
+  alternatives,
+  onSwap,
+  disabled,
+}: {
+  item: WizardLineItem;
+  alternatives: SuggestedAlternativesForItemDto | undefined;
+  onSwap: (alternative: SuggestedAlternativeDto) => void;
+  disabled: boolean;
+}) {
+  if (!alternatives) return <>{item.materialName}</>;
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span>{item.materialName}</span>
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        {alternatives.internalId && (
+          <span
+            className="text-xs text-muted-foreground"
+            data-testid={`line-internal-id-${item.key}`}
+          >
+            {alternatives.internalId}
+          </span>
+        )}
+        <SuggestedAlternativesControl
+          entry={alternatives}
+          lineName={item.materialName}
+          onSwap={onSwap}
+          disabled={disabled}
+          testId={`line-alternatives-${item.key}`}
+        />
+      </span>
+    </span>
   );
 }
 

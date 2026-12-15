@@ -215,6 +215,11 @@ function RunReport({ run }: { run: SupplierListingMatchRunDto }) {
             {run.withAlternatives > 0 && (
               <li>{t('listingMatches.report.alternatives', { count: run.withAlternatives })}</li>
             )}
+            {run.alternativePairs > 0 && (
+              <li>
+                {t('listingMatches.report.alternativePairs', { count: run.alternativePairs })}
+              </li>
+            )}
             {run.packSuggestions > 0 && (
               <li>{t('listingMatches.report.packSuggestions', { count: run.packSuggestions })}</li>
             )}

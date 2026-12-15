@@ -735,6 +735,19 @@
       "addAllInCategory": "Add all matching",
       "repDeactivated": "Deactivated"
     },
+    "alternatives": {
+      "open_one": "{{count}} similar item",
+      "open_other": "{{count}} similar items",
+      "none": "No similar items",
+      "title": "Similar items",
+      "description": "Items from other manufacturers that look very similar to {{name}}. Nobody has checked them, so make sure one meets your requirement before you swap it in.",
+      "badge": "Similar item, not checked",
+      "partNumber": "Part no. {{value}}",
+      "swap": "Swap in",
+      "swapAria": "Swap {{name}} in for the item on this line",
+      "keep": "Keep the current item",
+      "swapError": "The item could not be swapped. Please try again."
+    },
     "lineItems": {
       "cardTitle": "Add Line Items",
       "cardSubtitle": "Add materials easily: select from the Bill of Materials (BOM), choose from the company catalog, or enter them manually.",

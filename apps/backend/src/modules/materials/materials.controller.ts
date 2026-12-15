@@ -31,6 +31,8 @@ import { MaterialChangeRequestStatus } from '@prisma/client';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/permissions';
 
+import { SuggestedAlternativesLookupDto } from './catalogue-item-alternatives.dto';
+import { CatalogueItemAlternativesService } from './catalogue-item-alternatives.service';
 import { MaterialCategoriesService } from './material-categories.service';
 import { MaterialStatusService } from './material-status.service';
 import { MaterialsService } from './materials.service';
@@ -45,6 +47,7 @@ export class MaterialsController {
     private readonly materialStatusService: MaterialStatusService,
     private readonly materialCategoriesService: MaterialCategoriesService,
     private readonly supplierListingsService: SupplierListingsService,
+    private readonly alternatives: CatalogueItemAlternativesService,
   ) {}
 
   // ── GET /v1/materials ───────────────────────────────────────────────────────
@@ -122,6 +125,22 @@ export class MaterialsController {
     // `q` is the documented param; `search` is accepted as a legacy alias.
     const term = query.q ?? query.search ?? '';
     return this.materialsService.suggestions(term, user, query.limit);
+  }
+
+  // ── POST /v1/materials/suggested-alternatives ───────────────────────────────
+
+  @Post('suggested-alternatives')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('material.read')
+  @ApiOperation({
+    summary: 'Suggested Alternatives of Master Catalogue items (FOR-416)',
+    description:
+      'Similar items from other manufacturers that matching found, not checked by anyone. ' +
+      'Only Master Catalogue items are answered: a private material is left out.',
+  })
+  @ApiResponse({ status: 200, description: 'Per Master Catalogue item: its alternatives' })
+  async suggestedAlternatives(@Body() body: SuggestedAlternativesLookupDto) {
+    return this.alternatives.lookup(body.materialIds);
   }
 
   // ── POST /v1/materials ──────────────────────────────────────────────────────

@@ -132,6 +132,8 @@ model Material {
   stockMovements       StockMovement[]         @relation("StockMovementMaterial")
   deliveryReportLines  DeliveryReportLine[]    @relation("DeliveryReportLineMaterial")
   supplierListings     SupplierListing[]
+  alternatives         CatalogueItemAlternative[] @relation("CatalogueItemAlternativeOf")
+  alternativeTo        CatalogueItemAlternative[] @relation("CatalogueItemAlternativeItem")
 
   @@index([categoryId], map: "idx_materials_category")
   @@index([status], map: "idx_materials_status")
@@ -209,6 +211,30 @@ model SupplierListing {
   @@map("supplier_listings")
 }
 
+/// A Suggested Alternative (FOR-416, CONTEXT.md): a Master Catalogue item from
+/// another manufacturer that matching found very similar to `material`. Nobody
+/// has checked the pair: a buyer sees it as "similar item, not checked". Each
+/// pair is stored both ways round, so an item's alternatives are one lookup.
+model CatalogueItemAlternative {
+  id            String   @id @default(uuid())
+  materialId    String   @map("material_id")
+  alternativeId String   @map("alternative_id")
+  // How alike the two names are, 0 to 1, without the makers' names and part numbers.
+  similarity    Decimal  @db.Decimal(4, 3)
+  // NAME: found by a match run comparing items. LISTING: kept from a supplier
+  // listing's candidates when a person attached the listing to `material`.
+  // A match run replaces the NAME pairs only.
+  source        String   @db.VarChar(20)
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  material    Material @relation("CatalogueItemAlternativeOf", fields: [materialId], references: [id], onDelete: Cascade)
+  alternative Material @relation("CatalogueItemAlternativeItem", fields: [alternativeId], references: [id], onDelete: Cascade)
+
+  @@unique([materialId, alternativeId], map: "idx_catalogue_item_alternatives_pair")
+  @@index([alternativeId], map: "idx_catalogue_item_alternatives_alternative")
+  @@map("catalogue_item_alternatives")
+}
+
 /// One run that matched unmatched Supplier Listings to Catalogue Items
 /// (FOR-414). It runs in the background; the counts are its report.
 model SupplierListingMatchRun {
@@ -228,6 +254,9 @@ model SupplierListingMatchRun {
   reviewCount              Int @default(0) @map("review_count")
   noMatchCount             Int @default(0) @map("no_match_count")
   alternativeCount         Int @default(0) @map("alternative_count")
+  // Suggested Alternative pairs between items after the run (FOR-416), each
+  // counted once.
+  alternativePairCount     Int @default(0) @map("alternative_pair_count")
   packSuggestionCount      Int @default(0) @map("pack_suggestion_count")
   aiJudgedCount            Int @default(0) @map("ai_judged_count")
   aiFailedCount            Int @default(0) @map("ai_failed_count")
