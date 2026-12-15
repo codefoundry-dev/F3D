@@ -126,6 +126,20 @@ describe('computePoChangedFields', () => {
     expect(hasAnyChange(diff)).toBe(true);
   });
 
+  it('captures a shipping cost change as a commercial change (FOR-424)', () => {
+    const po = makePo({ shippingAmount: 20 });
+    const form = makeForm(po, { shippingAmount: 35 });
+    const diff = computePoChangedFields(form, po);
+    expect(diff.fields?.shippingAmount).toEqual({ from: 20, to: 35 });
+    expect(deriveChangeType(diff)).toBe('COMMERCIAL');
+  });
+
+  it('sees no shipping change when neither the PO nor the form has one', () => {
+    const po = makePo();
+    const diff = computePoChangedFields(makeForm(po, { shippingAmount: undefined }), po);
+    expect(diff.fields?.shippingAmount).toBeUndefined();
+  });
+
   it('captures a per-line change matched by lineItemId (unitPrice 30 → 10)', () => {
     const po = makePo();
     const form = makeForm(po);

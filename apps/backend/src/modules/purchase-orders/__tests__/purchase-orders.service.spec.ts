@@ -930,6 +930,30 @@ describe('PurchaseOrdersService', () => {
       expect(result.lastModifiedBy).toEqual({ id: 'u-3', name: 'Editor' });
       expect(result.subtotal).toBe(100);
       expect(result.deadlineStart).toBe('2026-04-01T00:00:00.000Z');
+      // No source MR → nobody requested it; no shipping recorded.
+      expect(result.requestedBy).toEqual([]);
+      expect(result.shippingAmount).toBeNull();
+    });
+
+    it('lists each MR raiser once as requestedBy, direct MRs before RFQ ones (FOR-424)', async () => {
+      const fran = { requestedBy: { id: 'u-5', name: 'Fran Foreman' } };
+      const wes = { requestedBy: { id: 'u-6', name: 'Wes Warehouse' } };
+      mockPrisma.purchaseOrder.findUnique
+        .mockResolvedValueOnce({ companyId: 'comp-1', vendorId: 'v-1' })
+        .mockResolvedValueOnce({
+          ...fullPoDetail,
+          shippingAmount: '45.5',
+          sourceMaterialRequests: [fran],
+          rfq: { sourceMaterialRequests: [wes, fran] },
+        });
+
+      const result = await service.getPurchaseOrder('po-1', companyAdmin);
+
+      expect(result.requestedBy).toEqual([
+        { id: 'u-5', name: 'Fran Foreman' },
+        { id: 'u-6', name: 'Wes Warehouse' },
+      ]);
+      expect(result.shippingAmount).toBe(45.5);
     });
 
     it('throws NotFoundException for missing PO', async () => {
@@ -1167,6 +1191,45 @@ describe('PurchaseOrdersService', () => {
           targetType: 'PurchaseOrder',
           targetId: 'po-new',
           metadata: expect.objectContaining({ source: 'MANUAL' }),
+        }),
+      );
+    });
+
+    it('adds the shipping cost to the total (FOR-424)', async () => {
+      mockPrisma.project.findUnique.mockResolvedValue({ id: 'proj-1', companyId: 'comp-1' });
+      mockPrisma.company.findUnique.mockResolvedValue({ id: 'v-1' });
+      mockPrisma.projectLocation.findUnique.mockResolvedValue({ id: 'loc-1', projectId: 'proj-1' });
+      mockPrisma.purchaseOrder.create.mockResolvedValue({ id: 'po-new' });
+      mockGetPoAfterMutation();
+
+      await service.createPurchaseOrder(
+        { ...baseDto, shippingAmount: 35.5 } as never,
+        companyAdmin,
+      );
+
+      expect(mockPrisma.purchaseOrder.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            subtotal: 500,
+            shippingAmount: 35.5,
+            totalAmount: 535.5,
+          }),
+        }),
+      );
+    });
+
+    it('stores no shipping and a total equal to the subtotal when none is sent', async () => {
+      mockPrisma.project.findUnique.mockResolvedValue({ id: 'proj-1', companyId: 'comp-1' });
+      mockPrisma.company.findUnique.mockResolvedValue({ id: 'v-1' });
+      mockPrisma.projectLocation.findUnique.mockResolvedValue({ id: 'loc-1', projectId: 'proj-1' });
+      mockPrisma.purchaseOrder.create.mockResolvedValue({ id: 'po-new' });
+      mockGetPoAfterMutation();
+
+      await service.createPurchaseOrder(baseDto as never, companyAdmin);
+
+      expect(mockPrisma.purchaseOrder.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ subtotal: 500, shippingAmount: null, totalAmount: 500 }),
         }),
       );
     });
@@ -2596,6 +2659,76 @@ describe('PurchaseOrdersService', () => {
           }),
         }),
       );
+      // No shipping sent → the total is left alone.
+      const { data } = mockPrisma.purchaseOrder.update.mock.calls[0][0];
+      expect(data).not.toHaveProperty('totalAmount');
+      expect(data).not.toHaveProperty('shippingAmount');
+    });
+  });
+
+  describe('updatePurchaseOrder – shipping cost (FOR-424)', () => {
+    const draft = {
+      id: 'po-1',
+      status: 'DRAFT',
+      companyId: 'comp-1',
+      projectId: 'proj-1',
+      subtotal: '200',
+      shippingAmount: '15',
+    };
+
+    it('recomputes the total from the stored subtotal when only shipping changes', async () => {
+      mockPrisma.purchaseOrder.findUnique
+        .mockResolvedValueOnce(draft)
+        .mockResolvedValue(fullPoDetail);
+      mockPrisma.purchaseOrder.update.mockResolvedValue({});
+
+      await service.updatePurchaseOrder('po-1', { shippingAmount: 40 } as never, companyAdmin);
+
+      expect(mockPrisma.purchaseOrder.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ shippingAmount: 40, totalAmount: 240 }),
+        }),
+      );
+    });
+
+    it('clears the shipping cost with null', async () => {
+      mockPrisma.purchaseOrder.findUnique
+        .mockResolvedValueOnce(draft)
+        .mockResolvedValue(fullPoDetail);
+      mockPrisma.purchaseOrder.update.mockResolvedValue({});
+
+      await service.updatePurchaseOrder('po-1', { shippingAmount: null } as never, companyAdmin);
+
+      expect(mockPrisma.purchaseOrder.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ shippingAmount: null, totalAmount: 200 }),
+        }),
+      );
+    });
+
+    it('keeps the stored shipping in the total when only the lines change', async () => {
+      mockPrisma.purchaseOrder.findUnique
+        .mockResolvedValueOnce(draft)
+        .mockResolvedValue(fullPoDetail);
+      mockPrisma.$transaction.mockResolvedValue([{}, {}]);
+
+      await service.updatePurchaseOrder(
+        'po-1',
+        {
+          lineItems: [
+            { description: 'Wire', quantityOrdered: 3, unitOfMeasure: 'm', unitPrice: 10 },
+          ],
+        } as never,
+        companyAdmin,
+      );
+
+      expect(mockPrisma.purchaseOrder.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ subtotal: 30, totalAmount: 45 }),
+        }),
+      );
+      const { data } = mockPrisma.purchaseOrder.update.mock.calls[0][0];
+      expect(data).not.toHaveProperty('shippingAmount');
     });
   });
 

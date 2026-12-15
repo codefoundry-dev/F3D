@@ -104,6 +104,16 @@ const PO_FIELD_APPLIERS: Record<
   paymentTermsDays: (to, data) => {
     data.paymentTermsDays = to === null || to === undefined ? null : Number(to);
   },
+  // FOR-424. A non-number or negative value is dropped; the total is
+  // recomputed from it when the change is applied.
+  shippingAmount: (to, data) => {
+    if (to === null || to === undefined || to === '') {
+      data.shippingAmount = null;
+      return;
+    }
+    const amount = Number(to);
+    if (Number.isFinite(amount) && amount >= 0) data.shippingAmount = amount;
+  },
   pickUpLocation: (to, data) => {
     data.pickUpLocation = toNullableString(to);
   },
@@ -710,11 +720,16 @@ export class PoChangeService {
       const lines = await tx.poLineItem.findMany({ where: { purchaseOrderId: poId } });
       const subtotal = lines.reduce((sum, l) => sum + Number(l.lineTotal), 0);
       const totalRequestedQty = lines.reduce((sum, l) => sum + l.quantityOrdered, 0);
+      // The total includes shipping (FOR-424), as it stands after step 1.
+      const { shippingAmount } = await tx.purchaseOrder.findUniqueOrThrow({
+        where: { id: poId },
+        select: { shippingAmount: true },
+      });
       await tx.purchaseOrder.update({
         where: { id: poId },
         data: {
           subtotal,
-          totalAmount: subtotal,
+          totalAmount: subtotal + Number(shippingAmount ?? 0),
           lineItemCount: lines.length,
           totalRequestedQty,
           lastModifiedById: user.id,

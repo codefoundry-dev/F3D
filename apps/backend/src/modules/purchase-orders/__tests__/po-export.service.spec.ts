@@ -563,12 +563,18 @@ describe('PoExportService', () => {
 
       // Line items — Qty/Unit use the correct fields (regression: was quantity/unit)
       expect(options.rows[0]).toEqual({
+        'Item Code': '—',
         Item: 'Structural Steel Beam',
+        'Cost Code': '',
         Qty: '10',
         Unit: 'EA',
-        'Unit Price': '$1,200.00 AUD',
-        Total: '$12,000.00 AUD',
+        'Unit Price': '$1,200.00',
+        Total: '$12,000.00',
       });
+      expect(options.summaryRows).toEqual([
+        { label: 'Subtotal', value: '$12,750.50 AUD' },
+        { label: 'Shipping', value: '$0.00 AUD' },
+      ]);
       expect(options.totalRow).toEqual({ label: 'Total Amount', value: '$12,750.50 AUD' });
 
       // Deliveries section
@@ -630,18 +636,39 @@ describe('PoExportService', () => {
       );
     });
 
-    it('prints item code and cost code columns when a line carries them', () => {
+    it('prints the Internal ID, else the Company Code, else the typed code on each line (FOR-424)', () => {
       const options = service.buildPoPdfOptions({
         ...poDetail,
         costCode: 'CC-PROJ',
         lineItems: [
-          { ...poDetail.lineItems[0], materialCode: 'MAT-0001', costCode: 'CC-100' },
-          { ...poDetail.lineItems[1], materialCode: null, costCode: null },
+          {
+            ...poDetail.lineItems[0],
+            internalId: 'FT-000123',
+            companyCode: null,
+            materialCode: 'SUP-1',
+            costCode: 'CC-100',
+          },
+          { ...poDetail.lineItems[1], internalId: null, companyCode: 'MAT-000004', costCode: null },
+          { ...poDetail.lineItems[1], materialCode: 'TYPED-9' },
+          { ...poDetail.lineItems[1], materialCode: null },
         ],
       } as never);
 
-      expect(options.columns.map((c) => c.header)).toEqual([
-        'Code',
+      expect(options.rows.map((r) => r['Item Code'])).toEqual([
+        'FT-000123',
+        'MAT-000004',
+        'TYPED-9',
+        '—',
+      ]);
+      expect(options.rows[0]).toMatchObject({ 'Cost Code': 'CC-100', 'Unit Price': '$1,200.00' });
+      expect(options.rows[1]).toMatchObject({ 'Cost Code': '' });
+      expect(options.infoLeft?.lines).toContain('Cost Code: CC-PROJ');
+    });
+
+    it('always prints the item code and cost code columns; MPN only when a line has one', () => {
+      const withoutMpn = service.buildPoPdfOptions(poDetail as never);
+      expect(withoutMpn.columns.map((c) => c.header)).toEqual([
+        'Item Code',
         'Item',
         'Cost Code',
         'Qty',
@@ -649,20 +676,80 @@ describe('PoExportService', () => {
         'Unit Price',
         'Total',
       ]);
-      expect(options.rows[0]).toMatchObject({ Code: 'MAT-0001', 'Cost Code': 'CC-100' });
-      expect(options.rows[1]).toMatchObject({ Code: '', 'Cost Code': '' });
-      expect(options.infoLeft?.lines).toContain('Cost Code: CC-PROJ');
-    });
 
-    it('leaves the code columns off when no line has a code', () => {
-      const options = service.buildPoPdfOptions(poDetail as never);
-      expect(options.columns.map((c) => c.header)).toEqual([
+      const withMpn = service.buildPoPdfOptions({
+        ...poDetail,
+        lineItems: [
+          { ...poDetail.lineItems[0], manufacturerPartNumber: 'HG-2001' },
+          poDetail.lineItems[1],
+        ],
+      } as never);
+      expect(withMpn.columns.map((c) => c.header)).toEqual([
+        'Item Code',
         'Item',
+        'MPN',
+        'Cost Code',
         'Qty',
         'Unit',
         'Unit Price',
         'Total',
       ]);
+      expect(withMpn.rows.map((r) => r.MPN)).toEqual(['HG-2001', '']);
+    });
+
+    it('keeps the line table inside the A4 printable width', () => {
+      // 515pt printable, less 2 x 6pt cell padding, less 12pt between columns.
+      const budget = 515 - 12;
+      for (const lineItems of [
+        poDetail.lineItems,
+        [{ ...poDetail.lineItems[0], manufacturerPartNumber: 'HG-2001' }],
+      ]) {
+        const { columns } = service.buildPoPdfOptions({ ...poDetail, lineItems } as never);
+        const width = columns.reduce((sum, c) => sum + c.width, 0) + 12 * (columns.length - 1);
+        expect(width).toBeLessThanOrEqual(budget);
+      }
+    });
+
+    it('prints ordered by, requested by and required by (FOR-424)', () => {
+      const options = service.buildPoPdfOptions({
+        ...poDetail,
+        deadlineEnd: '2026-06-20T00:00:00.000Z',
+        requestedBy: [
+          { id: 'u-5', name: 'Fran Foreman' },
+          { id: 'u-6', name: 'Wes Warehouse' },
+        ],
+      } as never);
+
+      expect(options.infoLeft?.lines).toEqual(
+        expect.arrayContaining([
+          'Ordered by: Sam Creator',
+          'Requested by: Fran Foreman, Wes Warehouse',
+          'Required by: June 20, 2026',
+          'Currency: AUD',
+        ]),
+      );
+    });
+
+    it('falls back to the creator as requester and the planned date as required-by', () => {
+      const options = service.buildPoPdfOptions({ ...poDetail, requestedBy: [] } as never);
+      expect(options.infoLeft?.lines).toEqual(
+        expect.arrayContaining(['Requested by: Sam Creator', 'Required by: July 1, 2026']),
+      );
+    });
+
+    it('prints the shipping cost and a total that includes it (FOR-424)', () => {
+      const options = service.buildPoPdfOptions({
+        ...poDetail,
+        subtotal: 12750.5,
+        shippingAmount: 99.5,
+        totalAmount: 12850,
+      } as never);
+
+      expect(options.summaryRows).toEqual([
+        { label: 'Subtotal', value: '$12,750.50 AUD' },
+        { label: 'Shipping', value: '$99.50 AUD' },
+      ]);
+      expect(options.totalRow).toEqual({ label: 'Total Amount', value: '$12,850.00 AUD' });
     });
 
     it('prints a delivery QR on a deliverable PO, minting a delivery-portal link', async () => {
@@ -769,18 +856,30 @@ describe('PoExportService', () => {
       // vendor/company/type fall back to em-dash / STANDARD
       expect(options.infoRight?.lines).toEqual(['—']);
       expect(options.infoLeft?.lines).toEqual(
-        expect.arrayContaining(['Type: Standard', 'Buyer: —']),
+        expect.arrayContaining([
+          'Type: Standard',
+          'Buyer: —',
+          'Ordered by: —',
+          'Requested by: —',
+          'Required by: —',
+        ]),
       );
       // no payment terms / deliver-to → those vendor lines are omitted
       expect(options.infoRight?.lines).toHaveLength(1);
-      // empty line item → blank Item, money(null) totals
+      // empty line item → blank Item, a dash for the code, $0.00 prices
       expect(options.rows[0]).toEqual({
+        'Item Code': '—',
         Item: '',
+        'Cost Code': '',
         Qty: '0',
         Unit: '',
-        'Unit Price': '$0.00 AUD',
-        Total: '$0.00 AUD',
+        'Unit Price': '$0.00',
+        Total: '$0.00',
       });
+      expect(options.summaryRows).toEqual([
+        { label: 'Subtotal', value: '$0.00 AUD' },
+        { label: 'Shipping', value: '$0.00 AUD' },
+      ]);
       // delivery row with null fields → sequence index, em-dashes, blank notes
       const section = options.sections?.find((s) => s.label === 'Delivery Schedule');
       expect(section?.emptyText).toBe('No delivery schedule specified.');

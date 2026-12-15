@@ -99,6 +99,7 @@ export function usePoWizardForm({
     vendorId: '',
     vendorBranchId: '',
     paymentTermsDays: undefined as number | undefined,
+    shippingAmount: undefined as number | undefined,
     deliveryLocationId: '',
     plannedDeliveryDate: '',
     pickUp: false,
@@ -265,6 +266,7 @@ export function usePoWizardForm({
         holdForRelease: data.holdForRelease ?? false,
         deliveryLocationId: data.deliveryLocationId,
         paymentTermsDays: data.paymentTermsDays ?? undefined,
+        shippingAmount: data.shippingAmount ?? undefined,
         plannedDeliveryDate: new Date(data.plannedDeliveryDate).toISOString(),
         deadlineStart: data.plannedDeliveryDate
           ? new Date(data.plannedDeliveryDate).toISOString()

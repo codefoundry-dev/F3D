@@ -69,7 +69,8 @@ export function PoReviewStep({
 
   const filledLineItems = data.lineItems.filter((item) => !!item.materialName);
 
-  const shipmentHandling = 0;
+  // FOR-424: the shipping cost entered in step 1.
+  const shipmentHandling = Number(data.shippingAmount) || 0;
   const total = subtotal + shipmentHandling;
 
   return (

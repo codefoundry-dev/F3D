@@ -88,6 +88,15 @@ export const formSchema = z.object({
     (val) => (val === '' || val === undefined || val === null ? undefined : val),
     z.coerce.number().int().min(0, 'Must be >= 0').max(365, 'Must be <= 365').optional(),
   ),
+  // FOR-424: shipping cost, added to the PO total and printed on the PO.
+  shippingAmount: z.preprocess(
+    (val) => (val === '' || val === undefined || val === null ? undefined : val),
+    z.coerce
+      .number()
+      .min(0, 'Must be >= 0')
+      .refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, 'At most 2 decimal places')
+      .optional(),
+  ),
   deliveryLocationId: z.string().min(1, 'Required'),
   plannedDeliveryDate: z.string().min(1, 'Required'),
   pickUp: z.boolean().optional(),

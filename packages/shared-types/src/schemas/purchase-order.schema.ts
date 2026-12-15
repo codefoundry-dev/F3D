@@ -66,6 +66,7 @@ export const createPurchaseOrderSchema = z.object({
   pickUpPersonPhone: z.string().optional(),
   currency: z.string().optional(),
   paymentTermsDays: z.number().int().optional(),
+  shippingAmount: z.number().min(0).optional(),
   costCode: z.string().optional(),
   rfqId: z.string().uuid().optional(),
   deliveryNotes: z.string().optional(),

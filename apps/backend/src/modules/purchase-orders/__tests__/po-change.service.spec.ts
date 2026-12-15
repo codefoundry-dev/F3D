@@ -18,7 +18,11 @@ const vendorUser = {
 };
 
 const mockTx = {
-  purchaseOrder: { update: jest.fn() },
+  purchaseOrder: {
+    update: jest.fn(),
+    // The PO's shipping after the field changes (FOR-424); none by default.
+    findUniqueOrThrow: jest.fn().mockResolvedValue({ shippingAmount: null }),
+  },
   poLineItem: {
     findFirst: jest.fn(),
     findMany: jest.fn(),
@@ -1654,6 +1658,43 @@ describe('PoChangeService', () => {
       expect(totalsUpdate[0].data).toEqual(
         expect.objectContaining({ subtotal: 210, lineItemCount: 2, totalRequestedQty: 6 }),
       );
+    });
+
+    it('applies a shipping change and counts it in the recomputed total (FOR-424)', async () => {
+      mockPrisma.poChangeRequest.findUnique.mockResolvedValue(
+        pendingCr({ changedFields: { fields: { shippingAmount: { from: 10, to: 25 } } } }),
+      );
+      mockTx.poLineItem.findMany.mockResolvedValue([{ lineTotal: 100, quantityOrdered: 1 }]);
+      mockTx.purchaseOrder.findUniqueOrThrow.mockResolvedValueOnce({ shippingAmount: '25' });
+      mockPrisma.user.findUnique.mockResolvedValue({ name: 'CA Admin' });
+
+      await service.approveChange('po-1', 'cr-1', companyAdmin);
+
+      const [fieldUpdate, totalsUpdate] = mockTx.purchaseOrder.update.mock.calls;
+      expect(fieldUpdate[0].data).toEqual(expect.objectContaining({ shippingAmount: 25 }));
+      expect(totalsUpdate[0].data).toEqual(
+        expect.objectContaining({ subtotal: 100, totalAmount: 125 }),
+      );
+    });
+
+    it('ignores a negative or non-numeric shipping change, and clears it with null', async () => {
+      for (const [to, expected] of [
+        [-5, undefined],
+        ['abc', undefined],
+        [null, null],
+      ] as const) {
+        jest.clearAllMocks();
+        mockPrisma.poChangeRequest.findUnique.mockResolvedValue(
+          pendingCr({ changedFields: { fields: { shippingAmount: { from: 10, to } } } }),
+        );
+        mockTx.poLineItem.findMany.mockResolvedValue([{ lineTotal: 100, quantityOrdered: 1 }]);
+        mockPrisma.user.findUnique.mockResolvedValue({ name: 'CA Admin' });
+
+        await service.approveChange('po-1', 'cr-1', companyAdmin);
+
+        const fieldData = mockTx.purchaseOrder.update.mock.calls[0][0].data;
+        expect(fieldData.shippingAmount).toBe(expected);
+      }
     });
 
     it('skips invalid added entries and drops an unresolvable materialId', async () => {
