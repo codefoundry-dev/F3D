@@ -36,8 +36,17 @@ const item = (id: string, over: Partial<MatchItem> = {}): MatchItem => ({
   manufacturer: null,
   manufacturerPartNumber: null,
   barcode: null,
+  categoryName: 'Uncategorised',
+  subCategory: null,
+  description: null,
   ...over,
 });
+
+const MCB = {
+  categoryName: 'Power Distribution',
+  subCategory: 'Miniature circuit breaker MCB',
+} as const;
+const GPO = { categoryName: 'Switches Plugs Sockets', subCategory: 'GPO' } as const;
 
 describe('normalising', () => {
   it('compares part numbers without spacing, case and punctuation', () => {
@@ -584,5 +593,96 @@ describe('findAlternativePairs (FOR-416)', () => {
     const fromFirst = pairs.filter((p) => p.materialId === 'm-0').map((p) => p.alternativeId);
     expect(fromFirst).toEqual(expect.arrayContaining(['m-1', 'm-2', 'm-3']));
     expect(new Set(pairs.map((p) => `${p.materialId}|${p.alternativeId}`)).size).toBe(pairs.length);
+  });
+});
+
+describe('attributes of the Material Type', () => {
+  const score = (productName: string, over: Partial<MatchItem>, from: Partial<MatchListing> = {}) =>
+    scoreCandidates(
+      listing({ productName, ...from }),
+      new CatalogueMatchIndex([item('m-1', over)]),
+    );
+
+  it('drops a look-alike with another rating, for the model too', () => {
+    const name = 'Miniature Circuit Breaker (MCB) 1 Pole 25A 6kA C Curve';
+    const scored = score('CIRCUIT BREAKER MINI C CURVE 50AMP 1 POLE 6KA', { name, ...MCB });
+
+    expect(scored).toMatchObject({ same: [], alternatives: [], shortlist: [] });
+    // Without a type there is nothing to compare, so the words decide.
+    expect(score('CIRCUIT BREAKER MINI C CURVE 50AMP 1 POLE 6KA', { name }).same).toHaveLength(1);
+  });
+
+  it('keeps the item when the rating is only written another way, or left out', () => {
+    const item = { name: 'Miniature Circuit Breaker (MCB) 1 Pole 50A 6kA C Curve', ...MCB };
+
+    expect(score('CIRCUIT BREAKER MINI C CURVE 50AMP 1 POLE 6KA', item).same).toHaveLength(1);
+    expect(score('Miniature Circuit Breaker (MCB) 6kA C Curve', item).same).toHaveLength(1);
+  });
+
+  it('keeps an item whose kind the supplier calls by another name', () => {
+    const lead = { categoryName: 'Electrical Appliances', subCategory: 'Power cord' };
+    const name = '3M IEC C19 TO IEC C20 POWER EXTENSION CABLE';
+
+    expect(score('3m IEC C19 to C20 Power Cable', { name, ...lead }).same).toHaveLength(1);
+    expect(score('5m IEC C19 to C20 Power Cable', { name, ...lead }).same).toHaveLength(0);
+  });
+
+  it('asks a person when the part number agrees and an attribute does not', () => {
+    const scored = score(
+      'MCB 1P 50A C Curve',
+      { name: 'MCB 1P 25A C Curve', manufacturerPartNumber: 'MCN150', ...MCB },
+      { manufacturerPartNumber: 'MCN-150' },
+    );
+
+    expect(scored.same).toEqual([
+      { materialId: 'm-1', relation: 'SAME', confidence: 0.6, reason: 'PART_NUMBER' },
+    ]);
+  });
+
+  describe('between items', () => {
+    const pairsOf = async (a: Partial<MatchItem>, b: Partial<MatchItem>) => {
+      const items = [
+        item('m-1', { manufacturer: 'Hager', ...a }),
+        item('m-2', { manufacturer: 'ABB', ...b }),
+      ];
+      const units = new Map(items.map((i) => [i.id, 'ea']));
+      return (await findAlternativePairs(new CatalogueMatchIndex(items), units)).length / 2;
+    };
+
+    it('does not pair two makers whose attributes differ in words only', async () => {
+      const [a, b] = [
+        'Power Point 10A Single Horizontal White',
+        'Power Point 10A Double Horizontal White',
+      ];
+
+      expect(await pairsOf({ name: a }, { name: b })).toBe(1);
+      expect(await pairsOf({ name: a, ...GPO }, { name: b, ...GPO })).toBe(0);
+    });
+
+    it('pairs names that state the figures differently when every attribute agrees', async () => {
+      const a = 'Miniature Circuit Breaker (MCB) 1P 6kA C 50A 1M';
+      const b = 'Miniature Circuit Breaker (MCB) 1 Pole 50A 6kA C Curve';
+
+      expect(await pairsOf({ name: a }, { name: b })).toBe(0);
+      expect(await pairsOf({ name: a, ...MCB }, { name: b, ...MCB })).toBe(1);
+    });
+
+    it('pairs items of two types only when the names are nearly the same', async () => {
+      const bolt = { categoryName: 'Hardware', subCategory: 'Bolt' };
+      const nut = { categoryName: 'Hardware', subCategory: 'Nut' };
+
+      expect(
+        await pairsOf(
+          { name: 'Butterfly Nut Galvanised', ...nut },
+          { name: 'Butterfly Nut Steel Galvanised', ...bolt },
+        ),
+      ).toBe(1);
+      expect(
+        await pairsOf(
+          { name: 'Butterfly Nut Galvanised', ...nut },
+          { name: 'Channel Nut Butterfly Long Galvanised', ...bolt },
+        ),
+      ).toBe(0);
+    });
   });
 });

@@ -1,8 +1,12 @@
 import {
+  type MaterialAttributeDto,
   type SupplierListingCandidateDto,
   type SupplierListingCandidateReason,
   UNITS,
 } from '@forethread/shared-types';
+
+import { type AttributeComparison, compareAttributes } from './material-attribute-match';
+import { readMaterialAttributes } from './material-attributes';
 
 /**
  * Matching a Supplier Listing to its Catalogue Item (FOR-414, ADR-0021).
@@ -21,6 +25,11 @@ import {
  * A product from a different manufacturer is never the same item. Where it is
  * very similar it is kept as a Suggested Alternative candidate instead. That
  * rule is applied in code after the model answers, not left to the model.
+ *
+ * The attributes of an item's Material Type back the words up in layer 2: a
+ * size, rating or kind that both sides state and that differs rules a
+ * look-alike out, for the model and for alternatives too. Attributes never
+ * attach a listing: they are read from text, and can be misread.
  *
  * Everything here is pure; the service owns the database and the model call.
  */
@@ -45,6 +54,11 @@ export interface MatchItem {
   manufacturer: string | null;
   manufacturerPartNumber: string | null;
   barcode: string | null;
+  /** With `subCategory`, the item's Material Type: it says which attributes the item has. */
+  categoryName: string;
+  subCategory: string | null;
+  /** Read for attributes the name leaves out. */
+  description: string | null;
 }
 
 // ── Thresholds ────────────────────────────────────────────────────────────────
@@ -59,6 +73,18 @@ export const CANDIDATE_FLOOR = 0.5;
 export const CODE_NAME_FLOOR = 0.3;
 /** Lowest word similarity kept as a Suggested Alternative candidate. */
 export const ALTERNATIVE_FLOOR = 0.7;
+/**
+ * Word similarity enough for an alternative when both sides state every
+ * attribute that must match, and all of them agree.
+ */
+export const ALTERNATIVE_ATTRIBUTES_FLOOR = 0.6;
+/** Attributes that must agree before they can stand in for the figures in the names. */
+export const ALTERNATIVE_MIN_AGREED = 2;
+/**
+ * Word similarity two items of different Material Types need: names this close
+ * are one kind of product filed under two types.
+ */
+export const ALTERNATIVE_OTHER_TYPE_FLOOR = 0.85;
 /** Same-item candidates kept per listing. */
 export const MAX_CANDIDATES = 5;
 /** Suggested Alternative candidates kept per listing. */
@@ -85,6 +111,8 @@ const SCORE = {
   partInName: 0.8,
   /** The supplier's own code is the item's part number. */
   supplierCodeIsPart: 0.7,
+  /** Most a part number is worth when a stated attribute says otherwise. */
+  attributeConflict: 0.6,
 } as const;
 
 // ── Normalising ───────────────────────────────────────────────────────────────
@@ -257,6 +285,54 @@ function findablePart(part: string): boolean {
   return part.length >= PART_IN_NAME_MIN_LENGTH && /[A-Z]/.test(part) && /\d/.test(part);
 }
 
+/**
+ * True unless each name states a figure the other does not: "5X20mm 8A" and
+ * "5 X 20mm 250V 8A" agree as far as both go, "4000K" and "5000K" do not.
+ */
+function figuresAgree(a: Prepared, b: Prepared): boolean {
+  const figures = (entry: Prepared) =>
+    new Set(
+      [...entry.descriptive].flatMap((token) => token.match(/\d+(?:\.\d+)?/g) ?? []).map(Number),
+    );
+  const [x, y] = [figures(a), figures(b)];
+  return [...x].every((n) => y.has(n)) || [...y].every((n) => x.has(n));
+}
+
+/** No comparison: the item has no Material Type, or the type has no attributes. */
+const NOT_COMPARED: AttributeComparison = {
+  agreed: [],
+  conflicts: [],
+  unknown: [],
+  differences: [],
+};
+
+/**
+ * True when one product can be suggested in place of the other. A stated
+ * attribute that must match and differs always rules it out. Otherwise the names
+ * must state the same figures and colours. Names where one says more than the
+ * other still pass when every attribute that must match is known and agrees, and
+ * nothing else that both state differs.
+ */
+function canStandIn(
+  similarity: number,
+  a: Prepared,
+  b: Prepared,
+  attributes: AttributeComparison,
+): boolean {
+  if (attributes.conflicts.length > 0) return false;
+  if (similarity >= ALTERNATIVE_FLOOR && sameKeyAttributes(a.descriptive, b.descriptive)) {
+    return true;
+  }
+  return (
+    similarity >= ALTERNATIVE_ATTRIBUTES_FLOOR &&
+    attributes.agreed.length >= ALTERNATIVE_MIN_AGREED &&
+    attributes.unknown.length === 0 &&
+    attributes.differences.length === 0 &&
+    figuresAgree(a, b) &&
+    sameColours(a.descriptive, b.descriptive)
+  );
+}
+
 // ── The catalogue, indexed ────────────────────────────────────────────────────
 
 interface IndexedItem {
@@ -323,6 +399,8 @@ export class CatalogueMatchIndex {
   private readonly byBarcode = new Map<string, number[]>();
   private readonly byPart = new Map<string, number[]>();
   private readonly byToken = new Map<string, number[]>();
+  /** Read when first asked for: a listing is compared with a few items only. */
+  private readonly attributes = new Map<number, MaterialAttributeDto[]>();
 
   constructor(items: MatchItem[] = []) {
     for (const item of items) this.add(item);
@@ -355,6 +433,16 @@ export class CatalogueMatchIndex {
   /** @internal */
   at(position: number): IndexedItem {
     return this.items[position];
+  }
+
+  /** @internal The item's attributes, as its name and description state them. */
+  attributesAt(position: number): MaterialAttributeDto[] {
+    let attributes = this.attributes.get(position);
+    if (!attributes) {
+      attributes = readMaterialAttributes(this.items[position].item);
+      this.attributes.set(position, attributes);
+    }
+    return attributes;
   }
 
   /** @internal */
@@ -495,11 +583,12 @@ export interface ScoredListing {
  *
  *  - Different manufacturers: never the same item. Kept as a Suggested
  *    Alternative candidate when the names, without the manufacturers' names and
- *    part numbers, are very similar.
+ *    part numbers, are very similar and no attribute that must match differs.
  *  - Same manufacturer, two different part numbers: two products. Not a
  *    candidate of either kind.
  *  - Otherwise one side is missing its manufacturer or its part number, and the
- *    score says how well the rest agrees.
+ *    score says how well the rest agrees. An item that only looks alike is
+ *    dropped when an attribute that must match differs.
  */
 export function scoreCandidates(listing: MatchListing, index: CatalogueMatchIndex): ScoredListing {
   const l = prepare(
@@ -519,6 +608,21 @@ export function scoreCandidates(listing: MatchListing, index: CatalogueMatchInde
     if (findablePart(token)) for (const position of index.withPart(token)) positions.add(position);
   }
 
+  // The listing has no type of its own, so it is read as each candidate's type.
+  const readAs = new Map<string, MaterialAttributeDto[]>();
+  const compareWith = (position: number): AttributeComparison => {
+    const { categoryName, subCategory } = index.at(position).item;
+    if (!subCategory || !listing.productName) return NOT_COMPARED;
+    const type = `${categoryName}|${subCategory}`;
+    let stated = readAs.get(type);
+    if (!stated) {
+      const { productName: name } = listing;
+      stated = readMaterialAttributes({ categoryName, subCategory, name, description: null });
+      readAs.set(type, stated);
+    }
+    return compareAttributes(index.attributesAt(position), stated);
+  };
+
   const same: SupplierListingCandidateDto[] = [];
   const alternatives: SupplierListingCandidateDto[] = [];
   const shortlist: Array<{ item: MatchItem; rank: number }> = [];
@@ -527,10 +631,12 @@ export function scoreCandidates(listing: MatchListing, index: CatalogueMatchInde
     const entry = index.at(position);
     const makers = compareManufacturers(l.manufacturer, entry.manufacturer);
     const bothParts = usablePart(l.part) && usablePart(entry.part);
+    const attributes = compareWith(position);
 
     if (makers === 'different') {
+      if (attributes.conflicts.length > 0) continue;
       const similarity = round2(dice(l.descriptive, entry.descriptive));
-      if (similarity >= ALTERNATIVE_FLOOR && sameKeyAttributes(l.descriptive, entry.descriptive)) {
+      if (canStandIn(similarity, l, entry, attributes)) {
         alternatives.push({
           materialId: entry.item.id,
           relation: 'ALTERNATIVE',
@@ -546,6 +652,12 @@ export function scoreCandidates(listing: MatchListing, index: CatalogueMatchInde
     if (makers === 'same' && bothParts) continue;
 
     const scored = scoreSame(l, code, entry, bothParts);
+    if (attributes.conflicts.length > 0) {
+      // Alike in words, but another size, rating or kind: not this product.
+      if (scored.reason === 'NAME') continue;
+      // A part number outweighs an attribute, which may be misread: ask a person.
+      scored.confidence = Math.min(scored.confidence, SCORE.attributeConflict);
+    }
     shortlist.push({ item: entry.item, rank: scored.confidence });
     if (scored.confidence >= CANDIDATE_FLOOR) {
       same.push({ materialId: entry.item.id, relation: 'SAME', ...scored });
@@ -809,8 +921,10 @@ export interface AlternativePair {
 /**
  * Suggested Alternative pairs among Catalogue Items (FOR-416), by the rule a
  * listing's alternatives are found by: a different manufacturer, the same
- * figures and colours in the name, and very similar words otherwise. Both items must also
- * be counted in the same Base Unit. Items that name no manufacturer are left
+ * figures and colours in the name, very similar words otherwise, and no
+ * attribute that must match with two different values. Both items must also be
+ * counted in the same Base Unit, and be of the same Material Type unless their
+ * names are nearly identical. Items that name no manufacturer are left
  * out: nothing says their maker differs.
  *
  * Each item keeps its best few; a pair is returned both ways round, at the
@@ -850,8 +964,15 @@ export async function findAlternativePairs(
       }
       if (baseUnitOf.get(candidate.item.id) !== unit) continue;
       const similarity = round2(dice(entry.descriptive, candidate.descriptive));
-      if (similarity < ALTERNATIVE_FLOOR) continue;
-      if (!sameKeyAttributes(entry.descriptive, candidate.descriptive)) continue;
+      if (similarity < ALTERNATIVE_ATTRIBUTES_FLOOR) continue;
+      const sameType =
+        entry.item.categoryName === candidate.item.categoryName &&
+        entry.item.subCategory === candidate.item.subCategory;
+      if (!sameType && similarity < ALTERNATIVE_OTHER_TYPE_FLOOR) continue;
+      const attributes = sameType
+        ? compareAttributes(index.attributesAt(position), index.attributesAt(other))
+        : NOT_COMPARED;
+      if (!canStandIn(similarity, entry, candidate, attributes)) continue;
       found.push({ id: candidate.item.id, similarity });
     }
     found

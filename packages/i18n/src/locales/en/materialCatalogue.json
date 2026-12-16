@@ -210,6 +210,19 @@
       "weightPerPackage": "Weight per package"
     }
   },
+  "attributes": {
+    "title": "Attributes",
+    "subtitle": "What to compare for {{type}}. Values are read from the item's name and description.",
+    "levels": {
+      "MUST": "Must match",
+      "COMPARE": "Also compared",
+      "INFO": "Other details"
+    },
+    "notRecorded": "Not recorded",
+    "showEmpty_one": "Show {{count}} more with no value",
+    "showEmpty_other": "Show {{count}} more with no value",
+    "hideEmpty": "Hide those with no value"
+  },
   "unitsToFix": {
     "banner_one": "{{count}} Master Catalogue item has a unit that is not in the unit list.",
     "banner_other": "{{count}} Master Catalogue items have a unit that is not in the unit list.",

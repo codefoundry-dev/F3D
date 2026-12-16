@@ -1,0 +1,2060 @@
+[
+  {
+    "type": "AV Security Detection > Fire detector",
+    "name": "Heat Alarm 10Y Lithium",
+    "attribute": "Alarm sensor",
+    "value": "Heat"
+  },
+  {
+    "type": "Tools Instrumentation > Soft solder",
+    "name": "Solder Stick 35/65 250Gm",
+    "attribute": "Alloy",
+    "value": "35/65"
+  },
+  {
+    "type": "Cable Management > Conduit Bends",
+    "name": "BEND 100 90D HD COND 460R",
+    "attribute": "Angle",
+    "value": "90°"
+  },
+  {
+    "type": "Cable > Instrumentation",
+    "name": "Instrument Cable Armoured 10 Pair I/O/Shield SWA 1.5mm Blu",
+    "attribute": "Armour",
+    "value": "Steel wire (SWA)"
+  },
+  {
+    "type": "Electrical Appliances > Battery Sealed Lead Acid",
+    "name": "Battery Rechargeable Sealed Lead Acid 12V 90Ah M6/F8",
+    "attribute": "Battery capacity",
+    "value": "90 Ah"
+  },
+  {
+    "type": "Electrical Appliances > Battery not rechargeable",
+    "name": "Battery Dolphin Carbon Zinc Super Heavy Duty 6V Spring Terminals",
+    "attribute": "Battery chemistry",
+    "value": "Carbon zinc"
+  },
+  {
+    "type": "Energy Management Solar > Battery Energy Storage BESS",
+    "name": "GECKO2 3 PHASE 12KW WITH 3 TROPPO ULTRAS (16.8 KWH)",
+    "attribute": "Battery energy (kWh)",
+    "value": "16.8 kWh"
+  },
+  {
+    "type": "Tools Instrumentation > Power tool set",
+    "name": "M18 Fuel 4 Piece Power Pack",
+    "attribute": "Battery platform",
+    "value": "M18"
+  },
+  {
+    "type": "Electrical Appliances > Battery not rechargeable",
+    "name": "Battery Energizer Ultimate Lithium Bulk AA ( Box 10 ) Sold Each",
+    "attribute": "Battery size",
+    "value": "AA"
+  },
+  {
+    "type": "Light Fittings > Downlight spot floodlight",
+    "name": "Floodlight LED 30W 5K 3412Lm IP65 Ik06 Cri80 110Deg Floryn",
+    "attribute": "Beam angle",
+    "value": "110°"
+  },
+  {
+    "type": "Cable Management > Conduit Bends",
+    "name": "100mm Com 450Rad 22.5Deg",
+    "attribute": "Bend radius",
+    "value": "450 mm"
+  },
+  {
+    "type": "HVAC > Ceiling Fan",
+    "name": "Ceiling Fan Vector Ii 52\"/1320mm 4 Blade Black W/Light",
+    "attribute": "Blade sweep",
+    "value": "1320 mm"
+  },
+  {
+    "type": "Power Distribution > Power circuit breaker MCCB",
+    "name": "NSXM100E 16KA AC 4P3D 40A TMD BUSBAR",
+    "attribute": "Breaking capacity",
+    "value": "16 kA"
+  },
+  {
+    "type": "Power Distribution > Power circuit breaker MCCB",
+    "name": "NSXM160F 36KA AC 4P4D 125A TMD ELINK",
+    "attribute": "Breaking capacity",
+    "value": "36 kA"
+  },
+  {
+    "type": "Data Communications > Modular connector",
+    "name": "Mini-Com Module Cat 6A UTP 8 Pos 8 Wire Uni White Tg Bulk",
+    "attribute": "Cable category",
+    "value": "Cat 6A"
+  },
+  {
+    "type": "AV Security Detection > Camera for surveillance system",
+    "name": "Turret IP Camera, 4Mp, 2.8 Lens, Poe, 30M Ir, Mic, 1Yr Wty",
+    "attribute": "Camera resolution",
+    "value": "4 MP"
+  },
+  {
+    "type": "AV Security Detection > Camera for surveillance system",
+    "name": "Turret IP Cam 5Mp 25Fps 2.8mm Full Colour Adv Det Ivs",
+    "attribute": "Camera shape",
+    "value": "Turret"
+  },
+  {
+    "type": "Light Fittings > Capacitor",
+    "name": "Capacitor Motor Run 400VAC 40uF 45 X 91mm",
+    "attribute": "Capacitance",
+    "value": "40 µF"
+  },
+  {
+    "type": "Cable > Coaxial cable",
+    "name": "Cable Coaxial RG11 1617A Quad Shield Bonded Reel",
+    "attribute": "Coax type",
+    "value": "RG11"
+  },
+  {
+    "type": "Industrial > Power contactor AC switching",
+    "name": "CONTACTOR 7.5KW 3P 1NC AUX 220VAC",
+    "attribute": "Coil or control voltage",
+    "value": "220 V"
+  },
+  {
+    "type": "Power Distribution > Switching relay",
+    "name": "SLIM RELAY 1C/O 6A 24 VDC",
+    "attribute": "Coil or control voltage type",
+    "value": "DC"
+  },
+  {
+    "type": "Switches Plugs Sockets > Grid Cover Plate",
+    "name": "Linea 3 Gang Plate Only White",
+    "attribute": "Colour",
+    "value": "White"
+  },
+  {
+    "type": "Cable Management > Slotted cable trunking system",
+    "name": "Transcab 40X40 Slotted Duct PVC Grey",
+    "attribute": "Colour",
+    "value": "Grey"
+  },
+  {
+    "type": "Lamps > LED lamp Multi LED",
+    "name": "Lamp LED B22 7W 3000K 600Lm N/Dim A60 4Pack",
+    "attribute": "Colour temperature",
+    "value": "3000 K"
+  },
+  {
+    "type": "Light Fittings > Downlight spot floodlight",
+    "name": "Floodlight LED 30W/20W/15W CCT IP65",
+    "attribute": "Colour temperature selectable",
+    "value": "Yes"
+  },
+  {
+    "type": "Cable > Telecoms",
+    "name": "Cable Telephone 1/0.64 2 Pair Outdoor Jelly Filled 1000M",
+    "attribute": "Conductor diameter",
+    "value": "0.64 mm"
+  },
+  {
+    "type": "Cable > Building Wire",
+    "name": "Cable Building Wire Flexible Tinned 1C 1.5mm Green/Yellow",
+    "attribute": "Conductor finish",
+    "value": "Tinned"
+  },
+  {
+    "type": "Cable > Control",
+    "name": "Cable Control Flexible 6C+E 0.75mm",
+    "attribute": "Conductor flexibility",
+    "value": "Flexible"
+  },
+  {
+    "type": "Cable > XLPE",
+    "name": "50mm 4 Core XLPE Copper Essential Energy Approved",
+    "attribute": "Conductor material",
+    "value": "Copper"
+  },
+  {
+    "type": "Wiring Accessories > Crimp splices for aluminium conductor",
+    "name": "Cable Link Bi-Metal 4 Core Aluminium 240mm2 - Copper 70mm2",
+    "attribute": "Conductor size",
+    "value": "240 / 70 mm²"
+  },
+  {
+    "type": "Cable > Building Wire",
+    "name": "Cable Building Wire Flexible 0.5mm 16/0.20 1C Yellow",
+    "attribute": "Conductor size",
+    "value": "0.5 mm²"
+  },
+  {
+    "type": "Data Communications > Fibre optic patch cord",
+    "name": "St- LC Duplex OM3 Patchlead - 5 Meter",
+    "attribute": "Connector, end 1",
+    "value": "LC"
+  },
+  {
+    "type": "Data Communications > Fibre optic patch cord",
+    "name": "SERIES ALPHA 10M SC- ST MULTI MODE DUPLEX FIBRE CABLE OM1",
+    "attribute": "Connector, end 2",
+    "value": "ST"
+  },
+  {
+    "type": "Power Distribution > Switching relay",
+    "name": "Relay Master Basic Emr 1Co 24Vacdc",
+    "attribute": "Contacts, changeover (CO)",
+    "value": "1"
+  },
+  {
+    "type": "Industrial > Emergency stop complete",
+    "name": "E-STOP STATION 40MM PUSHLOCK PULL OR TURN RESET WITH 2NC CONTACTS WITH E-STOP LABEL",
+    "attribute": "Contacts, normally closed (NC)",
+    "value": "2"
+  },
+  {
+    "type": "Industrial > Auxiliary contact block",
+    "name": "AUXILIARY CONTACT BLOCK, TESYS K, 4NO, FRONT MOUNTING, SCREW CLAMP TERMINALS",
+    "attribute": "Contacts, normally open (NO)",
+    "value": "4"
+  },
+  {
+    "type": "HVAC > Air Conditioner split system",
+    "name": "Air Conditioner Wall Split Systems Cora R32 7.1kW",
+    "attribute": "Cooling capacity",
+    "value": "7.1 kW"
+  },
+  {
+    "type": "Cable > Building Wire",
+    "name": "Cable Building Wire Flexible 0.5mm 16/0.20 1C Blue",
+    "attribute": "Core colour",
+    "value": "Blue"
+  },
+  {
+    "type": "Tools Instrumentation > Hole saw",
+    "name": "Hole Saw 64mm (2.1/2Inch) Fch Bi-Metal Fast Cut",
+    "attribute": "Cutting diameter",
+    "value": "64 mm"
+  },
+  {
+    "type": "Cable > Cat 5 6 7",
+    "name": "Cable Data Cat6A 305M Jelly Filled Outdoor Network - UTP Solid Jelly Filled PVC 23Awg - Bl",
+    "attribute": "Data category",
+    "value": "Cat 6A"
+  },
+  {
+    "type": "Data Communications > Network cabinet",
+    "name": "Rt2 38RU Cabinet Frame 600W X 1000D",
+    "attribute": "Depth",
+    "value": "1000 mm"
+  },
+  {
+    "type": "Cable Management > Clamp for cover cable support system",
+    "name": "Cable/Pipe Clamp For Strut Hot Dip Galvanised 114mm",
+    "attribute": "Diameter",
+    "value": "114 mm"
+  },
+  {
+    "type": "Light Fittings > Downlight spot floodlight",
+    "name": "Downlight LED 10W IP44 3/4/6K Dim White",
+    "attribute": "Dimmable",
+    "value": "Yes"
+  },
+  {
+    "type": "Cable Management > Conduit Bends",
+    "name": "150mm Heavy Duty 1200Rad 90Deg",
+    "attribute": "Duty",
+    "value": "Heavy"
+  },
+  {
+    "type": "Cable > Flats",
+    "name": "Cable TPS Twin+Earth LSZH 4mm2 7/0.85 V90 Black 100M",
+    "attribute": "Earth core included",
+    "value": "Yes"
+  },
+  {
+    "type": "Light Fittings > Emergency luminaire",
+    "name": "Emergency Batten Diffused LED 50W Tri Colour 1500mm Umbra",
+    "attribute": "Emergency fitting type",
+    "value": "Batten"
+  },
+  {
+    "type": "Switches Plugs Sockets > GPO",
+    "name": "Power Point 10A Single Excel Series Horizontal Gloss White Extra Switch",
+    "attribute": "Extra switch or spare space",
+    "value": "Extra switch"
+  },
+  {
+    "type": "HVAC > Round air duct",
+    "name": "Duct Aluminium 150mm X 6M",
+    "attribute": "Fan or duct size",
+    "value": "150 mm"
+  },
+  {
+    "type": "Cable > Fibre Optic",
+    "name": "Cable Fibre Optic N-012-Ds-5K-Fsuaq OM4 LSZH Dist 12 Single-Unit (Per Foot)",
+    "attribute": "Fibre category",
+    "value": "OM4"
+  },
+  {
+    "type": "Data Communications > Fibre optic patch cord",
+    "name": "SERIES ALPHA 3M ST- ST MULTI MODE DUPLEX FIBRE CABLE OM1",
+    "attribute": "Fibre type",
+    "value": "OM1"
+  },
+  {
+    "type": "Cable > Fire",
+    "name": "Cable Fire Rated Flexible LSZH 120mm 0.6/1kV Ws52W",
+    "attribute": "Fire rating (WS code or duration)",
+    "value": "WS52W"
+  },
+  {
+    "type": "Industrial > PLC CPU module",
+    "name": "Micrologix 1400 32 Point Controller",
+    "attribute": "Fits product or series",
+    "value": "MICROLOGIX"
+  },
+  {
+    "type": "Switches Plugs Sockets > Light Switch",
+    "name": "Iconic Switch Vertical 4G 1/2 Way 10Ax 250V IP44",
+    "attribute": "Fluorescent rating (AX)",
+    "value": "10 AX"
+  },
+  {
+    "type": "Energy Management Solar > Solar Panel",
+    "name": "Ja 390W Mono Half Cell Black 35mm Frame 31 Per Pallet",
+    "attribute": "Frame colour",
+    "value": "Black"
+  },
+  {
+    "type": "Hardware > Bolt",
+    "name": "Set Screw Hex Head A4-70 S/Steel 316 Full Thread M12 X 40",
+    "attribute": "Full thread",
+    "value": "Yes"
+  },
+  {
+    "type": "Industrial > Combination of contactors",
+    "name": "REVERSING CONTACTOR",
+    "attribute": "Function",
+    "value": "Reversing"
+  },
+  {
+    "type": "Power Distribution > Cylindrical fuse",
+    "name": "Fuse Cartridge Ceramic 14X51mm Gg HRC 100kA 2A 500V",
+    "attribute": "Fuse class",
+    "value": "gG"
+  },
+  {
+    "type": "Power Distribution > Cylindrical fuse",
+    "name": "Fuse Cartridge 22X58 20A",
+    "attribute": "Fuse size",
+    "value": "22 x 58 mm"
+  },
+  {
+    "type": "Power Distribution > Cylindrical fuse",
+    "name": "Fuse Cartridge Hi Speed 21X51mm 150V 45A",
+    "attribute": "Fuse speed",
+    "value": "High speed"
+  },
+  {
+    "type": "AV Security Detection > CATV amplifier",
+    "name": "Amplifier UHF/VHF 34Db 4G Filter",
+    "attribute": "Gain",
+    "value": "34 dB"
+  },
+  {
+    "type": "Wiring Accessories > Heatshrink End Glove",
+    "name": "Heatshrink End Cap 40/15-95mm Adhesive",
+    "attribute": "Glue lined",
+    "value": "Yes"
+  },
+  {
+    "type": "Cable > Instrumentation",
+    "name": "6PR 1.5MM OVERALL SCREENED INSTRUMENTATION",
+    "attribute": "Grouping",
+    "value": "Pairs"
+  },
+  {
+    "type": "Cable Management > Cable ladder wide span",
+    "name": "Cable Tray 600W X 50H X 3M Gb",
+    "attribute": "Height",
+    "value": "50 mm"
+  },
+  {
+    "type": "Switches Plugs Sockets > GPO",
+    "name": "Power Point 10A Double 600 Series Horizontal White Round Earth",
+    "attribute": "Horizontal or vertical",
+    "value": "Horizontal"
+  },
+  {
+    "type": "Switches Plugs Sockets > GPO",
+    "name": "Power Point 10A Double Excel Life Vertical Urban Grey Extra Mech Space",
+    "attribute": "Horizontal or vertical",
+    "value": "Vertical"
+  },
+  {
+    "type": "Cable Management > Protective metallic hose",
+    "name": "Terminator Nickel Plated Brass IP68 M32 90 De For Ltp32",
+    "attribute": "IP rating",
+    "value": "IP68"
+  },
+  {
+    "type": "Industrial > Isolator",
+    "name": "SWITCH ISOLATION WILCO METAL CLAD 1 POLE 20A 250V IP56",
+    "attribute": "IP rating",
+    "value": "IP56"
+  },
+  {
+    "type": "Industrial > Front element for push button",
+    "name": "Pushbutton Flush Illuminated B",
+    "attribute": "Illuminated",
+    "value": "Yes"
+  },
+  {
+    "type": "Light Fittings > Batten luminaire",
+    "name": "Batten Weather Proof LED 40/35/30/20W Tri IP65 Ik08 1200mm Wide",
+    "attribute": "Impact rating (IK)",
+    "value": "IK08"
+  },
+  {
+    "type": "Cable > Coaxial cable",
+    "name": "Cable Coaxial 50 Ohm 1/0.81 RG58/U",
+    "attribute": "Impedance",
+    "value": "50 Ω"
+  },
+  {
+    "type": "Cable > XLPE",
+    "name": "Cable XLPE Al 50mm 19/178 1C Black Sheath",
+    "attribute": "Insulation material",
+    "value": "XLPE"
+  },
+  {
+    "type": "Cable > Building Wire",
+    "name": "V90Ht SC 1.5mm2 0.6/1kV Gy (100M Roll)",
+    "attribute": "Insulation temperature rating",
+    "value": "90 °C"
+  },
+  {
+    "type": "Energy Management Solar > Inverter Hybrid",
+    "name": "Sungrow Rt 5.0kW Three Phase Hybrid Inverter (Hv)",
+    "attribute": "Inverter power",
+    "value": "5 kW"
+  },
+  {
+    "type": "Light Fittings > Ceiling wall luminaire",
+    "name": "WALL LIGHT G9 LED 2W 3K 120LM ALUM WHITE/GLD INSERT CONCEPT",
+    "attribute": "Lamp base",
+    "value": "G9"
+  },
+  {
+    "type": "Lamps > LED lamp Multi LED",
+    "name": "Lamp LED Stick B22 9W 4000K Dim Frst",
+    "attribute": "Lamp shape",
+    "value": "Stick"
+  },
+  {
+    "type": "Cable Management > Reducers",
+    "name": "Internal Reducer 40 - 32mm",
+    "attribute": "Larger size",
+    "value": "40 mm"
+  },
+  {
+    "type": "Cable Management > Conduit Rigid",
+    "name": "CONDUIT RIGID ABS 25MM 4MTRS ABSCON",
+    "attribute": "Length",
+    "value": "4 m"
+  },
+  {
+    "type": "Electrical Appliances > Power cord",
+    "name": "Power Cord Kit (6 Ea) Locking C13 To C14 1.2M Red",
+    "attribute": "Length",
+    "value": "1.2 m"
+  },
+  {
+    "type": "Safety > Protective glasses",
+    "name": "SAFETY GLASSES CRUIZE MATT BLACK FRAME SMOKE POLARIZED LENS",
+    "attribute": "Lens colour",
+    "value": "Smoke"
+  },
+  {
+    "type": "HVAC > Exhaust Fan",
+    "name": "Exhaust Fan 270mm Round White With Light Talon Promax",
+    "attribute": "Light included",
+    "value": "Yes"
+  },
+  {
+    "type": "Light Fittings > Ceiling wall luminaire",
+    "name": "Bulkhead LED 15W 6500K IP65 1350Lm Black Round",
+    "attribute": "Light output",
+    "value": "1350 lm"
+  },
+  {
+    "type": "Power Distribution > Pit hole cover",
+    "name": "Drop In Steel Lid 450Sq Class C Suit Cjp250/280 Pit",
+    "attribute": "Load class",
+    "value": "Class C"
+  },
+  {
+    "type": "Switches Plugs Sockets > Dimmer Mechs",
+    "name": "Dimmer Mech 50Hz 450W Universal",
+    "attribute": "Load rating",
+    "value": "450 W"
+  },
+  {
+    "type": "Data Communications > Fibre optic patch cord",
+    "name": "SC- SC Duplex Patch Lead OM4 1M 2mm LSZH",
+    "attribute": "Low smoke zero halogen",
+    "value": "Yes"
+  },
+  {
+    "type": "Industrial > Power contactor AC switching",
+    "name": "Contactor 3P 45kW 240VAC Coil",
+    "attribute": "Main contacts, normally open",
+    "value": "3"
+  },
+  {
+    "type": "Wiring Accessories > Contact insert for rectangular connectors",
+    "name": "HDC-HE-10BS INSERT FEMALE",
+    "attribute": "Male or female",
+    "value": "Female"
+  },
+  {
+    "type": "Cable Management > Terminal sleeve for installation tubes",
+    "name": "25mm Non Metallic Straight Nylon Fitting",
+    "attribute": "Material",
+    "value": "Nylon"
+  },
+  {
+    "type": "Cable Management > Slotted cable trunking system",
+    "name": "Transcab 40X25 Slotted Duct PVC Grey",
+    "attribute": "Material",
+    "value": "PVC"
+  },
+  {
+    "type": "Hardware > Nut",
+    "name": "Stainless Steel M20 Locknut",
+    "attribute": "Material and finish",
+    "value": "Stainless steel"
+  },
+  {
+    "type": "Cable Management > Saddle clamp pipe cable",
+    "name": "Full Saddle 20mm Conduit Hot Dipped Galvanised",
+    "attribute": "Model or version",
+    "value": "Full saddle"
+  },
+  {
+    "type": "Industrial > Frequency converter 1 kV",
+    "name": "ATV930 IP21 45KW 400V/480V VARIABLE SPEED",
+    "attribute": "Motor or output power",
+    "value": "45 kW"
+  },
+  {
+    "type": "HVAC > Ceiling Fan",
+    "name": "Ceiling Fan DC 72\"/1828mm White Kurrawa",
+    "attribute": "Motor type",
+    "value": "DC"
+  },
+  {
+    "type": "Cable Management > Conduit Metal",
+    "name": "Conduit Steel 50mm Galv/SCrewed X 4Mtr Australian Made",
+    "attribute": "Nominal size",
+    "value": "50 mm"
+  },
+  {
+    "type": "Cable Management > Couplers",
+    "name": "Coupling Corrugated 20mm Grey",
+    "attribute": "Nominal size",
+    "value": "20 mm"
+  },
+  {
+    "type": "HVAC > Ceiling Fan",
+    "name": "Ceiling Fan Spyda 36\"/900mm 4 Blade Gfc White Wo/Light",
+    "attribute": "Number of blades",
+    "value": "4"
+  },
+  {
+    "type": "Light Fittings > Light track",
+    "name": "3 CIRCUIT LIVE END BLACK",
+    "attribute": "Number of circuits",
+    "value": "3"
+  },
+  {
+    "type": "Wiring Accessories > Cross connector for terminal block",
+    "name": "ZQV2.5N/10 BLUE 10P PLUG CROSS CONNEC",
+    "attribute": "Number of conductors or ways",
+    "value": "10"
+  },
+  {
+    "type": "Cable > Control",
+    "name": "CABLE CONTROL 2C+E 0.75MM NUMBERED CORES V75 PVC GREY",
+    "attribute": "Number of cores",
+    "value": "2"
+  },
+  {
+    "type": "Cable > Control",
+    "name": "TREOLFLEX JZ 4 G 4",
+    "attribute": "Number of cores",
+    "value": "3"
+  },
+  {
+    "type": "Data Communications > Patch cord fibre optic industry",
+    "name": "6F Mil Tactical Breakout Cable Sm",
+    "attribute": "Number of fibres",
+    "value": "6"
+  },
+  {
+    "type": "Switches Plugs Sockets > GPO",
+    "name": "Power Point 10A Double Medilec 2 Pole Vertical Blue",
+    "attribute": "Number of gangs",
+    "value": "2"
+  },
+  {
+    "type": "Switches Plugs Sockets > GPO",
+    "name": "Power Point 10A Double Arteor Horizontal White Extra Switch",
+    "attribute": "Number of gangs",
+    "value": "2"
+  },
+  {
+    "type": "HVAC > Bathroom Fan Heater Light",
+    "name": "3 IN 1 BATHROOM 2 HEAT/FAN/LIGHT WHITE HEATFLOW",
+    "attribute": "Number of heat lamps",
+    "value": "2"
+  },
+  {
+    "type": "AV Security Detection > Tap off and distributor",
+    "name": "6 Way TV Splitter 5-2400Mhz Power Pass A Class",
+    "attribute": "Number of outputs",
+    "value": "6"
+  },
+  {
+    "type": "Cable > Instrumentation",
+    "name": "Instrument Cable Unarmoured 4 Pair I/O/Shield 0.5mm Blu",
+    "attribute": "Number of pairs or triads",
+    "value": "4"
+  },
+  {
+    "type": "Energy Management Solar > Battery Energy Storage BESS",
+    "name": "GECKO2 3 PHASE 15KW WITH 3 TROPPO ULTRAS (16.8 KWH)",
+    "attribute": "Number of phases",
+    "value": "3"
+  },
+  {
+    "type": "Tools Instrumentation > Screwdriver set",
+    "name": "33 Piece Security Bit Screwdriver Set",
+    "attribute": "Number of pieces",
+    "value": "33"
+  },
+  {
+    "type": "Power Distribution > Small distribution board",
+    "name": "Loadcentre 18 Pole 1 Row Surface Metal",
+    "attribute": "Number of pole spaces",
+    "value": "18"
+  },
+  {
+    "type": "Industrial > Round socket plug for high currents",
+    "name": "PLUG ANGLED IP66 10A 500V 5 PIN",
+    "attribute": "Number of poles",
+    "value": "3 + N"
+  },
+  {
+    "type": "Power Distribution > Miniature circuit breaker MCB",
+    "name": "MCB 10kA 2P 25A",
+    "attribute": "Number of poles",
+    "value": "2"
+  },
+  {
+    "type": "Data Communications > Patch panel copper twisted pair",
+    "name": "48 Port Angled Patch Panel With Labels",
+    "attribute": "Number of ports",
+    "value": "48"
+  },
+  {
+    "type": "Industrial > Front element for selector switch",
+    "name": "Rot Switch Op Plastic 2Pos 60Deg Green",
+    "attribute": "Number of positions",
+    "value": "2"
+  },
+  {
+    "type": "Cable Management > Conduit Junction Box",
+    "name": "Junction Box 25mm 2Way Deep Rigid Entry - Grey",
+    "attribute": "Number of ways or entries",
+    "value": "2"
+  },
+  {
+    "type": "Industrial > Motor protection circuit breaker",
+    "name": "MOTOR CB MAGNETIC 18A ROTARY HANDLE",
+    "attribute": "Operating element",
+    "value": "Rotary"
+  },
+  {
+    "type": "Electrical Appliances > Power Board",
+    "name": "Small Industrial 10A 6 Way Powerboard IP66",
+    "attribute": "Outlets fitted",
+    "value": "6"
+  },
+  {
+    "type": "Light Fittings > LED driver",
+    "name": "LINEAR N/DIM CONSTANT VOLTAGE DRIVER 24V 150W IP20 FF",
+    "attribute": "Output voltage",
+    "value": "24 V"
+  },
+  {
+    "type": "Cable > VSD EMC",
+    "name": "Cable VSD 336/0.67 X 3Core And 3Earth Shielded/SCrnd 100M",
+    "attribute": "Overall screen",
+    "value": "Yes"
+  },
+  {
+    "type": "Industrial > Thermal overload relay",
+    "name": "Overload Relay 1.8 - 2.6A",
+    "attribute": "Overload setting range",
+    "value": "1.8-2.6 A"
+  },
+  {
+    "type": "Wiring Accessories > Cable connector",
+    "name": "Screw Connector Double Screw 32A 50Pack",
+    "attribute": "Pack size",
+    "value": "50"
+  },
+  {
+    "type": "Energy Management Solar > Solar Panel",
+    "name": "Solar Panel Jinko Cheetah 330W Mono Perc Half Cell",
+    "attribute": "Panel power",
+    "value": "330 W"
+  },
+  {
+    "type": "Industrial > Industrial socket outlet combination",
+    "name": "Switched RCD Outlet 500V 10A 4 Round Pin Grey",
+    "attribute": "Pin layout",
+    "value": "4 round pin"
+  },
+  {
+    "type": "HVAC > Pair Coil",
+    "name": "Pair Coil 1/4'-3/8' X 5M",
+    "attribute": "Pipe sizes",
+    "value": "1/4 + 3/8"
+  },
+  {
+    "type": "Electrical Appliances > Power cord",
+    "name": "Power Cord Kit (6 Ea) Locking C19 To C20 0.6M (2Ft) Blue",
+    "attribute": "Plug end",
+    "value": "IEC C20"
+  },
+  {
+    "type": "Lamps > High pressure sodium vapour lamp",
+    "name": "Lamp HID HPs E40 150W 15000Lm Son-T",
+    "attribute": "Power",
+    "value": "150 W"
+  },
+  {
+    "type": "Light Fittings > Floor luminaire",
+    "name": "Steplight LED 6W Tri Colour 12VDC White Surf Mount Ridge",
+    "attribute": "Power",
+    "value": "6 W"
+  },
+  {
+    "type": "Data Communications > UPS",
+    "name": "Maintained Bypass Switch 6Kva Hardwired I/Locked Ext",
+    "attribute": "Power rating",
+    "value": "6 kVA"
+  },
+  {
+    "type": "AV Security Detection > Fire detector",
+    "name": "Smoke Alarm 240V Alarm With 9V Battery Back Up",
+    "attribute": "Power source",
+    "value": "Mains"
+  },
+  {
+    "type": "Power Distribution > Current transformer",
+    "name": "Current Transformer 250/5A 27mm",
+    "attribute": "Primary current",
+    "value": "250 A"
+  },
+  {
+    "type": "Switches Plugs Sockets > Blank Adaptor Bezel Dolly Knob",
+    "name": "ICONIC ESSENCE DOLLY ROCKER BED2 ASH GREY",
+    "attribute": "Product series or range",
+    "value": "Iconic Essence"
+  },
+  {
+    "type": "Switches Plugs Sockets > Blank Adaptor Bezel Dolly Knob",
+    "name": "EXCEL LIFE 2 MODULE PANEL MOUNT ADAPTOR GLOSS WHITE",
+    "attribute": "Product series or range",
+    "value": "Excel Life"
+  },
+  {
+    "type": "Power Distribution > Residual Current Earth leakage circuit breaker RCBORCD MCB",
+    "name": "Mod6+ RCBO 6kA 3P+N 25A C Curve 30mA Type A 54mm",
+    "attribute": "RCD type",
+    "value": "A"
+  },
+  {
+    "type": "Data Communications > UPS",
+    "name": "Premium 1RU Cantilever Fixed Shelf 350mm Deep 2mm Metal",
+    "attribute": "Rack units",
+    "value": "1 RU"
+  },
+  {
+    "type": "Electrical Appliances > Power cord",
+    "name": "Extension Lead 15 Metres 10Amp Extra Heavy Duty",
+    "attribute": "Rated current",
+    "value": "10 A"
+  },
+  {
+    "type": "Power Distribution > Residual Current Earth leakage circuit breaker RCBORCD MCB",
+    "name": "RCBO 6kA 1P+N 20A 30mA Type A C Curve 1 Module Compact Neutral Switching",
+    "attribute": "Rated current",
+    "value": "20 A"
+  },
+  {
+    "type": "Industrial > Combination of contactors",
+    "name": "Emx4E Stainless Steel 115A Ld3W 525VAC 240VAC Control With Bypass Emx4E-01",
+    "attribute": "Rated current at AC-3",
+    "value": "115 A"
+  },
+  {
+    "type": "Lamps > LED lamp Multi LED",
+    "name": "Lamp LED E27 11W 6500K 230V Dim Stick G3",
+    "attribute": "Rated voltage",
+    "value": "230 V"
+  },
+  {
+    "type": "Industrial > Industrial socket outlet combination",
+    "name": "Switched RCD Outlet 250V 10A 3 Flat Pin Resistant Orange",
+    "attribute": "Rated voltage",
+    "value": "250 V"
+  },
+  {
+    "type": "Power Distribution > Residual current Earth Leakage devices RCD RCCB ELCB",
+    "name": "DINT RCCB 1P+N 40A 100MA TYPE A 36MM",
+    "attribute": "Residual current (trip sensitivity)",
+    "value": "100 mA"
+  },
+  {
+    "type": "Data Communications > Patch cord copper twisted pair",
+    "name": "Patch Lead Cat6A 30Awg UTP 10G 1.5M Purple",
+    "attribute": "Screened",
+    "value": "UTP"
+  },
+  {
+    "type": "Hardware > Wood timber screw",
+    "name": "Hex Head Drill Point Screw 10G X 16mm-200 Pk",
+    "attribute": "Screw gauge",
+    "value": "10G"
+  },
+  {
+    "type": "Hardware > Anchor bolt",
+    "name": "Dynabolt Sleeve Anchor Hex Head Yellow Zinc Plated 10X55mm",
+    "attribute": "Screw or anchor diameter",
+    "value": "10 mm"
+  },
+  {
+    "type": "Wiring Accessories > Crimp splices for aluminium conductor",
+    "name": "Cable Link Bi-Metal Aluminium 185mm2 - Copper 50mm2",
+    "attribute": "Second conductor size",
+    "value": "50 mm²"
+  },
+  {
+    "type": "Power Distribution > Current transformer",
+    "name": "Current Transformer 120/5A",
+    "attribute": "Secondary current or output",
+    "value": "5 A"
+  },
+  {
+    "type": "Cable > Cat 5 6 7",
+    "name": "Cable Data Cat6 M@X6 4Pr 1/0.5 UTP Lan Grey",
+    "attribute": "Sheath colour",
+    "value": "Grey"
+  },
+  {
+    "type": "Cable > VSD EMC",
+    "name": "Cable Power Emc Screened 4mm 3C+E Clear PVC Sheath",
+    "attribute": "Sheath material",
+    "value": "PVC"
+  },
+  {
+    "type": "Cable > Cat 5 6 7",
+    "name": "Cable LAN Cat7 4Pr S/FTP 500M",
+    "attribute": "Shield type",
+    "value": "S/FTP"
+  },
+  {
+    "type": "Data Communications > Fibre optic coupler",
+    "name": "LC Duplex Adaptor Reduced Flange - Aqua",
+    "attribute": "Simplex or duplex",
+    "value": "Duplex"
+  },
+  {
+    "type": "Safety > Protective glove",
+    "name": "LEATHER LV OUTER GLOVES GOAT SKIN SIZE 9.5",
+    "attribute": "Size",
+    "value": "9.5"
+  },
+  {
+    "type": "Wiring Accessories > Heatshrink Tubing",
+    "name": "Heatshrink Thin Wall 1.5/0.75mm White",
+    "attribute": "Size before shrinking",
+    "value": "1.5 mm"
+  },
+  {
+    "type": "Cable Management > Reducers",
+    "name": "Internal Reducer 40 - 32mm",
+    "attribute": "Smaller size",
+    "value": "32 mm"
+  },
+  {
+    "type": "Electrical Appliances > Power cord",
+    "name": "Power Cord Kit (6 Ea) Locking C19 To C20 1.8M",
+    "attribute": "Socket end",
+    "value": "IEC C19"
+  },
+  {
+    "type": "Cable > XLPE",
+    "name": "Cable XLPE Al 400mm 61/285 1C Black Sheath",
+    "attribute": "Stranding",
+    "value": "61/2.85"
+  },
+  {
+    "type": "Cable > Auto Marine",
+    "name": "Cable Auto Twin 6mm(4.65mm2) 37/0.40 Red/Black Black Sheath 30M",
+    "attribute": "Stranding",
+    "value": "37/0.40"
+  },
+  {
+    "type": "Wiring Accessories > Tubular cable lug for copper conductors",
+    "name": "COPPER LUG BELL MOUTH 240MM2 M12 STUD",
+    "attribute": "Stud or hole size",
+    "value": "12 mm"
+  },
+  {
+    "type": "Industrial > Frequency converter 1 kV",
+    "name": "ATV930 IP21 0,75KW 200V/240V VARIABLE SPEED",
+    "attribute": "Supply voltage",
+    "value": "200/240 V"
+  },
+  {
+    "type": "Cable Management > Bend for cable ladder",
+    "name": "Cable Tray Riser Link ET5 Hot Dip Galvanised",
+    "attribute": "Surface finish",
+    "value": "Hot dip galvanised"
+  },
+  {
+    "type": "Switches Plugs Sockets > Switch Mechs",
+    "name": "Iconic Mech Switch Intermediate 10A 250V LED",
+    "attribute": "Switch type",
+    "value": "Intermediate"
+  },
+  {
+    "type": "Industrial > Inductive proximity switch",
+    "name": "DDPI M12 P+ SN=4MM NO UNI FLUSH 20-2",
+    "attribute": "Switching distance",
+    "value": "4 mm"
+  },
+  {
+    "type": "Wiring Accessories > Solderless copper terminals for copper conductors",
+    "name": "Terminal Lip Blade Yellow 5mm Dg (X50)",
+    "attribute": "Terminal shape",
+    "value": "Blade"
+  },
+  {
+    "type": "Hardware > Bolt",
+    "name": "Screw Phillips Drive Pan Head 304 Stainless Steel M3 X 20mm",
+    "attribute": "Thread size",
+    "value": "M3"
+  },
+  {
+    "type": "Power Distribution > Timer relay",
+    "name": "Timer 4 Mode Analogue 0.05S-180H 8 Pin 100-240VAC On Delay 1 Interval 1 Cycle 1 Cycle 3",
+    "attribute": "Time range",
+    "value": "0.05 s to 180 h"
+  },
+  {
+    "type": "Power Distribution > Timer relay",
+    "name": "Timer Multi Func. 0.05S-100H 2 C/O 1Svr508020R1100",
+    "attribute": "Timer function",
+    "value": "Multi-function"
+  },
+  {
+    "type": "Tools Instrumentation > Screwdriver for slot head screws",
+    "name": "Screwdriver Slot 5.5X125 Insul Softfinish",
+    "attribute": "Tip type",
+    "value": "Slotted"
+  },
+  {
+    "type": "Tools Instrumentation > Impact wrench battery",
+    "name": "M12 Fuel 1/2\" Stubby Impact Wrench Friction Ring (Tool Only)",
+    "attribute": "Tool only or kit",
+    "value": "Tool only"
+  },
+  {
+    "type": "Power Distribution > Small distribution board",
+    "name": "Enclosure CB Golf Surface 4 X 18 - 72Pole Transparent Door",
+    "attribute": "Transparent cover or door",
+    "value": "Yes"
+  },
+  {
+    "type": "Cable Management > Cable ladder wide span",
+    "name": "Cable Ladder Nema 1 Hot Dip Galvanised 600mm 3M",
+    "attribute": "Tray or ladder series or load class",
+    "value": "NEMA 1"
+  },
+  {
+    "type": "Cable Management > Bend for cable ladder",
+    "name": "SCL 16A EXTERNAL RISER 90 300W HG",
+    "attribute": "Tray or ladder width",
+    "value": "300 mm"
+  },
+  {
+    "type": "Power Distribution > Miniature circuit breaker MCB",
+    "name": "DIN-T MCB 10KA 1P 0.5A C CURVE",
+    "attribute": "Trip curve",
+    "value": "C"
+  },
+  {
+    "type": "Power Distribution > Power circuit breaker MCCB",
+    "name": "NSXM100E 16KA AC 4P3D 63A TMD BUSBAR",
+    "attribute": "Trip unit",
+    "value": "TMD"
+  },
+  {
+    "type": "Light Fittings > Light ribbon hose strip",
+    "name": "Striplight 12W IP67 24V Neon RGB Top View",
+    "attribute": "Type of item",
+    "value": "Strip light"
+  },
+  {
+    "type": "Light Fittings > Downlight spot floodlight",
+    "name": "Floodlight LED 50W Tri Colour IP65 White Starpad G2",
+    "attribute": "Type of item",
+    "value": "Floodlight"
+  },
+  {
+    "type": "Cable > Multicore Circular",
+    "name": "4 Core And Earth 2.5mm 0.6/1kV Orange Circ",
+    "attribute": "Voltage rating (U0/U)",
+    "value": "0.6/1 kV"
+  },
+  {
+    "type": "Power Distribution > Miniature circuit breaker MCB",
+    "name": "Miniature Circuit Breaker Dx3 1P D 25A 10kA 240VAC",
+    "attribute": "Voltage type",
+    "value": "AC"
+  },
+  {
+    "type": "Wiring Accessories > Heatshrink Tubing",
+    "name": "Heatshrink Tubing Thin Wall 76.2mm -38.1mm X 1.2M Green",
+    "attribute": "Wall type",
+    "value": "Thin"
+  },
+  {
+    "type": "Tools Instrumentation > Soft solder",
+    "name": "Solder Stick 35/65 250Gm",
+    "attribute": "Weight",
+    "value": "250 g"
+  },
+  {
+    "type": "Hardware > Cable tie",
+    "name": "Cable Tie Polypropylene 370 X 4.8mm Black",
+    "attribute": "Width",
+    "value": "4.8 mm"
+  },
+  {
+    "type": "Data Communications > Patch cord copper twisted pair",
+    "name": "Patch Lead Cat6A 28AWG Cm/Lszh 1M Violet",
+    "attribute": "Wire gauge",
+    "value": "28 AWG"
+  },
+  {
+    "type": "Light Fittings > Batten luminaire",
+    "name": "Batten 30W 1200mm 5K IP65 Step Dimming Sensor Vico2",
+    "attribute": "With sensor",
+    "value": "Yes"
+  },
+  {
+    "type": "Cable Management > Bend for cable ladder",
+    "name": "SCL 12B BEND COVER 90D 150W 300R",
+    "attribute": "Angle",
+    "value": "90°"
+  },
+  {
+    "type": "Cable Management > Conduit Elbows",
+    "name": "Adaptalok 90 Degree Elbow M54-Male 63mm",
+    "attribute": "Angle",
+    "value": "90°"
+  },
+  {
+    "type": "HVAC > Wall Fan",
+    "name": "Wall Fan 1250mm 1Ph 1.1kW 44 500 M3/ Hour 55Dba High Volume",
+    "attribute": "Blade sweep",
+    "value": "1250 mm"
+  },
+  {
+    "type": "Industrial > Combination of contactors",
+    "name": "Center Mini Reverse 5.5kW 24VAC Vb7300101",
+    "attribute": "Coil or control voltage type",
+    "value": "AC"
+  },
+  {
+    "type": "Industrial > Contactor relay",
+    "name": "TESYS DECA CONTROL RELAY - 3 NO + 2 NC - <= 690 V - 250 V DC STANDARD COIL",
+    "attribute": "Coil or control voltage type",
+    "value": "DC"
+  },
+  {
+    "type": "Industrial > Power contactor AC switching",
+    "name": "Contactor 3P 25kW Evrlnk 24VAC",
+    "attribute": "Coil or control voltage type",
+    "value": "AC"
+  },
+  {
+    "type": "Industrial > Coil for relay",
+    "name": "D40A TO D65A SPARE COIL 24VAC",
+    "attribute": "Coil or control voltage",
+    "value": "24 V"
+  },
+  {
+    "type": "Industrial > Combination of contactors",
+    "name": "Stainless Steel 7kW 18A 440VAC W Mount Prot 240/415VAC Control With Bypass Cs",
+    "attribute": "Coil or control voltage",
+    "value": "240/415 V"
+  },
+  {
+    "type": "Industrial > Contactor relay",
+    "name": "RELAY 4NO 24VDC COIL",
+    "attribute": "Coil or control voltage",
+    "value": "24 V"
+  },
+  {
+    "type": "Power Distribution > Installation contactor for distribution board",
+    "name": "Cx3 Contactor 2NO 40A W Handle 24V Coil",
+    "attribute": "Coil or control voltage",
+    "value": "24 V"
+  },
+  {
+    "type": "Power Distribution > Switching relay",
+    "name": "Rcikit 24VDC 2Co Ld/Pb",
+    "attribute": "Coil or control voltage",
+    "value": "24 V"
+  },
+  {
+    "type": "Power Distribution > Timer relay",
+    "name": "HARMONY, MODULAR TIMING RELAY, 8A 2 CO, 0.1S..100H, POWER ON DELAY, 24V DC/24..240V AC/DC",
+    "attribute": "Coil or control voltage",
+    "value": "24 V"
+  },
+  {
+    "type": "Switches Plugs Sockets > Blank Adaptor Bezel Dolly Knob",
+    "name": "Dimmer Knob Electronic Mb",
+    "attribute": "Colour",
+    "value": "Black"
+  },
+  {
+    "type": "Switches Plugs Sockets > Light Switch",
+    "name": "Allure 1 Gang Switch Plate Cw Mechs Mb",
+    "attribute": "Colour",
+    "value": "Black"
+  },
+  {
+    "type": "Cable > Control",
+    "name": "Cable Control 12G 1.50mm2 V75 PVC Grey",
+    "attribute": "Conductor size",
+    "value": "1.5 mm²"
+  },
+  {
+    "type": "Wiring Accessories > Crimp cable lug for aluminium conductors",
+    "name": "Cable Lug Aluminium 500mm Blank",
+    "attribute": "Conductor size",
+    "value": "500 mm²"
+  },
+  {
+    "type": "Wiring Accessories > Crimp cable lug for copper conductors",
+    "name": "Terminal Ring 1.5-2.5 6mm Insul Pk 100",
+    "attribute": "Conductor size",
+    "value": "1.5-2.5 mm²"
+  },
+  {
+    "type": "Wiring Accessories > Crimp splices for copper conductor",
+    "name": "Link Cable Copper 1.5mm2",
+    "attribute": "Conductor size",
+    "value": "1.5 mm²"
+  },
+  {
+    "type": "Cable > Data Cable",
+    "name": "CABLE DATA UNITRONIC LIYCY (TP) 6X2X0.5",
+    "attribute": "Conductor size",
+    "value": "0.5 mm²"
+  },
+  {
+    "type": "Wiring Accessories > Feed through terminal block",
+    "name": "2-CONDUCTOR THROUGH TERMINAL BLOCK; 16 MM2; SUITABLE FOR EX E II APPLICATIONS; SIDE AND CE",
+    "attribute": "Conductor size",
+    "value": "16 mm²"
+  },
+  {
+    "type": "Cable > Flexible",
+    "name": "2 X 16mm Twin Flex Red/Blue",
+    "attribute": "Conductor size",
+    "value": "16 mm²"
+  },
+  {
+    "type": "Wiring Accessories > Ground terminal block",
+    "name": "Terminal Earth 6mm Green/Yellowlw",
+    "attribute": "Conductor size",
+    "value": "6 mm²"
+  },
+  {
+    "type": "Cable > Instrumentation",
+    "name": "Silfelax 3 X 2.5mm2 50/0.25 V180 Brown",
+    "attribute": "Conductor size",
+    "value": "2.5 mm²"
+  },
+  {
+    "type": "Wiring Accessories > Knife disconnect terminal block",
+    "name": "TERM 6MM DISCONNECT LDTB",
+    "attribute": "Conductor size",
+    "value": "6 mm²"
+  },
+  {
+    "type": "Cable > Multicore Circular",
+    "name": "HEAVY DUTY RUBBER: 4 G 10.0MM2 H07BNF-TC",
+    "attribute": "Conductor size",
+    "value": "10 mm²"
+  },
+  {
+    "type": "Wiring Accessories > Solderless copper terminals for copper conductors",
+    "name": "Terminal Ring Uninsulated 2.5-6.0mm2 16mm Hole (Pkt 50)",
+    "attribute": "Conductor size",
+    "value": "2.5-6 mm²"
+  },
+  {
+    "type": "Wiring Accessories > Tubular cable lug for copper conductors",
+    "name": "Cable Lug Copper 2.5mm2 4mm Hole",
+    "attribute": "Conductor size",
+    "value": "2.5 mm²"
+  },
+  {
+    "type": "AV Security Detection > AV lead patch cord",
+    "name": "HDMI To HDMI 3Meter 4K",
+    "attribute": "Connector, end 1",
+    "value": "HDMI"
+  },
+  {
+    "type": "Data Communications > Fibre optic coupler",
+    "name": "SC Multimode Aqua Simplex Thru-Adaptor",
+    "attribute": "Connector, end 1",
+    "value": "SC"
+  },
+  {
+    "type": "Data Communications > Pigtail",
+    "name": "LC Os1/Os2 Sm Pigtails - 900Um 2M 6Pack",
+    "attribute": "Connector, end 1",
+    "value": "LC"
+  },
+  {
+    "type": "AV Security Detection > AV lead patch cord",
+    "name": "HDMI Insert With Tail",
+    "attribute": "Connector, end 2",
+    "value": "HDMI"
+  },
+  {
+    "type": "Industrial > Auxiliary contact block",
+    "name": "Contact Block,1No 1Nc,Fr Mnt",
+    "attribute": "Contacts, normally closed (NC)",
+    "value": "1"
+  },
+  {
+    "type": "Industrial > Contactor relay",
+    "name": "TESYS DECA CONTROL RELAY - 3 NO + 2 NC - <= 690 V - 480 V AC STANDARD COIL",
+    "attribute": "Contacts, normally closed (NC)",
+    "value": "2"
+  },
+  {
+    "type": "Industrial > End switch",
+    "name": "LIMIT SW BODY,40MM,1NO/1NC,SNAP,M12 PLUG",
+    "attribute": "Contacts, normally closed (NC)",
+    "value": "1"
+  },
+  {
+    "type": "Power Distribution > Installation contactor for distribution board",
+    "name": "Contactor Humfree 25A 2NO 230V",
+    "attribute": "Contacts, normally closed (NC)",
+    "value": "0"
+  },
+  {
+    "type": "Industrial > Position switch with guard locking",
+    "name": "LIMIT SWITCH 1NO2NC SA 2M CABLE STEEL ROLLER PLUNGER",
+    "attribute": "Contacts, normally closed (NC)",
+    "value": "2"
+  },
+  {
+    "type": "Power Distribution > Switching relay",
+    "name": "2CO 10A RELAY CYLIND +LTB+LED 230VAC",
+    "attribute": "Contacts, normally closed (NC)",
+    "value": "0"
+  },
+  {
+    "type": "Industrial > Contactor relay",
+    "name": "RELAY 2NO 2NC 24VDC COIL",
+    "attribute": "Contacts, normally open (NO)",
+    "value": "2"
+  },
+  {
+    "type": "Industrial > End switch",
+    "name": "LIMIT SWITCH METAL 1NO2NC SA PVC CABLE 5M",
+    "attribute": "Contacts, normally open (NO)",
+    "value": "1"
+  },
+  {
+    "type": "Power Distribution > Installation contactor for distribution board",
+    "name": "Cx3 Contactor 2NO+2NC 25A 24Vcoil",
+    "attribute": "Contacts, normally open (NO)",
+    "value": "2"
+  },
+  {
+    "type": "Industrial > Position switch with guard locking",
+    "name": "LIMIT SWITCH 1NO2NC SA 2M CABLE STEEL ROLLER PLUNGER",
+    "attribute": "Contacts, normally open (NO)",
+    "value": "1"
+  },
+  {
+    "type": "Power Distribution > Switching relay",
+    "name": "MINIATURE RELAY 3C/O 110VDC",
+    "attribute": "Contacts, normally open (NO)",
+    "value": "0"
+  },
+  {
+    "type": "Tools Instrumentation > Drill",
+    "name": "Shockwave Red Helix Titanium Drill Bit 7mm",
+    "attribute": "Cutting diameter",
+    "value": "7 mm"
+  },
+  {
+    "type": "Tools Instrumentation > Spade Drill Bit",
+    "name": "Spade Bit Flatwood 25 X 152mm",
+    "attribute": "Cutting diameter",
+    "value": "25 mm"
+  },
+  {
+    "type": "Industrial > Adaptable Boxes",
+    "name": "Box P/Propylene Cover Trans310X240X124mm",
+    "attribute": "Depth",
+    "value": "124 mm"
+  },
+  {
+    "type": "Industrial > Empty enclosure for switchgear",
+    "name": "Miner Enclosure 600X600X300mm",
+    "attribute": "Depth",
+    "value": "300 mm"
+  },
+  {
+    "type": "Industrial > Enclosure cabinet empty",
+    "name": "Enclosure Aluminium 81 X 177 X 57 IP66/7/8",
+    "attribute": "Depth",
+    "value": "57 mm"
+  },
+  {
+    "type": "Cable > Control",
+    "name": "Cable Control Rubber Power 3C+E 2.5mm Black",
+    "attribute": "Earth core included",
+    "value": "Yes"
+  },
+  {
+    "type": "Cable > Fire",
+    "name": "Cable Fire Rated 6mm 3 Core+E Orange",
+    "attribute": "Earth core included",
+    "value": "Yes"
+  },
+  {
+    "type": "Cable > Flexible",
+    "name": "Cable 35mm 4 Core And Earth Flexible Black Sheath",
+    "attribute": "Earth core included",
+    "value": "Yes"
+  },
+  {
+    "type": "Cable > Multicore Circular",
+    "name": "Cable Orange Circular 16mm 7/170 2C+E 500M 0.6/1kV",
+    "attribute": "Earth core included",
+    "value": "Yes"
+  },
+  {
+    "type": "Cable > VSD EMC",
+    "name": "Cable VSD Emc Screened Flexible Clear 2 C And E 2.5mm",
+    "attribute": "Earth core included",
+    "value": "Yes"
+  },
+  {
+    "type": "Cable > XLPE",
+    "name": "Cable XLPE Orange Circ 4mm 7/067 2C+E X90 450/750V 500M",
+    "attribute": "Earth core included",
+    "value": "Yes"
+  },
+  {
+    "type": "HVAC > Duct In Line Axial Exhaust Fan",
+    "name": "150mm Trade In-Line Fan Kit With Fan 6M Duct Grilles",
+    "attribute": "Fan or duct size",
+    "value": "150 mm"
+  },
+  {
+    "type": "HVAC > Exhaust Fan",
+    "name": "Industrial 300mm 6Pole Wall/Ceiling Fan",
+    "attribute": "Fan or duct size",
+    "value": "300 mm"
+  },
+  {
+    "type": "HVAC > Grille Ceiling",
+    "name": "Hpm 250mm Exhaust Fan Grill Cover Only",
+    "attribute": "Fan or duct size",
+    "value": "250 mm"
+  },
+  {
+    "type": "HVAC > Grille Wall",
+    "name": "100mm Plastic Egg Crete Grill W/ Fly Mesh",
+    "attribute": "Fan or duct size",
+    "value": "100 mm"
+  },
+  {
+    "type": "HVAC > Roof mounted exhaust fan",
+    "name": "400mm Roof Exhaust Unit",
+    "attribute": "Fan or duct size",
+    "value": "400 mm"
+  },
+  {
+    "type": "HVAC > Window Wall Exhaust Fan",
+    "name": "150mm Thru-Wall Fan Kit Xp150s 87 L/s St",
+    "attribute": "Fan or duct size",
+    "value": "150 mm"
+  },
+  {
+    "type": "Wiring Accessories > Fuse terminal block",
+    "name": "TERMINAL FUSE 10MM T/S 5X20MM",
+    "attribute": "Fuse size",
+    "value": "5 x 20 mm"
+  },
+  {
+    "type": "Power Distribution > HRC fuse",
+    "name": "Fuse DIN Size2 315A",
+    "attribute": "Fuse size",
+    "value": "NH 2"
+  },
+  {
+    "type": "Cable > Data Cable",
+    "name": "Cable Data 0.22mm 7/0.20 6 Pair Overall Screened 500M",
+    "attribute": "Grouping",
+    "value": "Pairs"
+  },
+  {
+    "type": "Cable > Telecoms",
+    "name": "25Pr Cat3 LSZH Cable",
+    "attribute": "Grouping",
+    "value": "Pairs"
+  },
+  {
+    "type": "Industrial > Empty enclosure for switchgear",
+    "name": "Enclosure Metal IP65 400X400X200",
+    "attribute": "Height",
+    "value": "400 mm"
+  },
+  {
+    "type": "Industrial > Enclosure cabinet empty",
+    "name": "Ae1003 Stainless Steel Enclosure 300X300X210",
+    "attribute": "Height",
+    "value": "300 mm"
+  },
+  {
+    "type": "Power Distribution > Ventilator enclosure cabinet",
+    "name": "Filter Fan H119 X W119 X D58mm 230V AC 35M3/ Hour",
+    "attribute": "Height",
+    "value": "119 mm"
+  },
+  {
+    "type": "Light Fittings > Batten luminaire",
+    "name": "Batten LED 25W 613mm 3/4/5K",
+    "attribute": "Length",
+    "value": "613 mm"
+  },
+  {
+    "type": "Hardware > Bolt",
+    "name": "Zinc Plated Set Screw M10 X 40",
+    "attribute": "Length",
+    "value": "40 mm"
+  },
+  {
+    "type": "Hardware > Cable tie",
+    "name": "Cable Tie Nylon 188 X 4.8mm Fluro Orange (Pkt 1,000)",
+    "attribute": "Length",
+    "value": "188 mm"
+  },
+  {
+    "type": "Hardware > Bolt",
+    "name": "Screw Phillips Drive Pan Head 304 Stainless Steel M5 X 20mm",
+    "attribute": "Material and finish",
+    "value": "Stainless steel 304"
+  },
+  {
+    "type": "Hardware > Slide nut",
+    "name": "Channel Nut W.Spring M12 Zinc Plated",
+    "attribute": "Material and finish",
+    "value": "Zinc plated"
+  },
+  {
+    "type": "Hardware > Washer",
+    "name": "Washer Spring M12 Stainless Steel Grd316",
+    "attribute": "Material and finish",
+    "value": "Stainless steel 316"
+  },
+  {
+    "type": "Industrial > Adaptable Boxes",
+    "name": "Enclosure Polyester IP65 100 X 100 X 80",
+    "attribute": "Material",
+    "value": "Polyester"
+  },
+  {
+    "type": "Wiring Accessories > Crimp splices for aluminium conductor",
+    "name": "Cable Link Bi-Metal Aluminium 35mm2 - Copper 10mm2",
+    "attribute": "Material",
+    "value": "Aluminium and copper"
+  },
+  {
+    "type": "Safety > Disposable glove",
+    "name": "Gloves Disposable Nitrile Powder Free Blue Large (Pkt 100)",
+    "attribute": "Material",
+    "value": "Nitrile"
+  },
+  {
+    "type": "Industrial > Empty enclosure for switchgear",
+    "name": "Vic 4 Meter Pre-Wired Grp Metal Enclosure (No Plinth)",
+    "attribute": "Material",
+    "value": "GRP"
+  },
+  {
+    "type": "Industrial > Enclosure cabinet empty",
+    "name": "Encl.Abs W120Xh200Xd75 IP67",
+    "attribute": "Material",
+    "value": "ABS"
+  },
+  {
+    "type": "Industrial > Motor starter",
+    "name": "Dol Starter 5.5kW 24VAC",
+    "attribute": "Model or version",
+    "value": "Direct on line"
+  },
+  {
+    "type": "Industrial > Motor starter",
+    "name": "Dol Starter Overload 3.7kW 415VAC",
+    "attribute": "Motor or output power",
+    "value": "3.7 kW"
+  },
+  {
+    "type": "Industrial > Power contactor AC switching",
+    "name": "CONTACTOR 3P 7.5KW 24VAC COIL",
+    "attribute": "Motor or output power",
+    "value": "7.5 kW"
+  },
+  {
+    "type": "Cable Management > Conduit Bends",
+    "name": "Nickel Plated Brass IP67 M25 45 Bend For Ltp25",
+    "attribute": "Nominal size",
+    "value": "25 mm"
+  },
+  {
+    "type": "Cable Management > Protective metallic hose",
+    "name": "Terminator IP66 Black M16 For Fpas/L/H16",
+    "attribute": "Nominal size",
+    "value": "16 mm"
+  },
+  {
+    "type": "Cable Management > Screw connection for protective metallic hose",
+    "name": "M Type 90 Deg Swivel Elbow M25",
+    "attribute": "Nominal size",
+    "value": "25 mm"
+  },
+  {
+    "type": "Cable Management > Terminal sleeve for installation tubes",
+    "name": "Nickel Plated Brass IP67 M25 For Lpc25",
+    "attribute": "Nominal size",
+    "value": "25 mm"
+  },
+  {
+    "type": "Cable > Figure 8",
+    "name": "Cable Flexible Figure 8 250V 0.75mm 24/020 2C 100M White",
+    "attribute": "Number of cores",
+    "value": "2"
+  },
+  {
+    "type": "Cable > Fire",
+    "name": "Cable Fire Rated Single Core 240mm Orange",
+    "attribute": "Number of cores",
+    "value": "1"
+  },
+  {
+    "type": "Cable > Flats",
+    "name": "Cable TPS 2.5mm Twin And Earth 7/067 2C+E 150M Red/Black/Earth White Sheath",
+    "attribute": "Number of cores",
+    "value": "2"
+  },
+  {
+    "type": "Cable > Flexible",
+    "name": "4G10MM2 OZOFLEX RUBBER BLACK UV",
+    "attribute": "Number of cores",
+    "value": "3"
+  },
+  {
+    "type": "Cable > Multicore Circular",
+    "name": "HEAVY DUTY RUBBER: 5 G 70.0MM2 H07BNF-TC",
+    "attribute": "Number of cores",
+    "value": "4"
+  },
+  {
+    "type": "Cable > Power cable 1 kV for moving application",
+    "name": "50MM SINGLE CORE FLEXIBLE EPR/PCP 3.3KV",
+    "attribute": "Number of cores",
+    "value": "1"
+  },
+  {
+    "type": "Cable > XLPE",
+    "name": "Cable XLPE 25mm 19/1.35 Ins PVC/Sh Single Core 500Mtr",
+    "attribute": "Number of cores",
+    "value": "1"
+  },
+  {
+    "type": "Switches Plugs Sockets > Grid Cover Plate",
+    "name": "Plate Curved Two Gang Flush",
+    "attribute": "Number of gangs",
+    "value": "2"
+  },
+  {
+    "type": "Switches Plugs Sockets > Light Switch",
+    "name": "One Gang Switch Horizontal",
+    "attribute": "Number of gangs",
+    "value": "1"
+  },
+  {
+    "type": "Switches Plugs Sockets > Surface Mounting Box",
+    "name": "Industrial Box Two Gang Vertical 2 X 25mm Entry Resistan",
+    "attribute": "Number of gangs",
+    "value": "2"
+  },
+  {
+    "type": "Switches Plugs Sockets > Surface Socket",
+    "name": "Surface Socket Plug Base Unswitched Single 10A 110V 2 Pin White Electric",
+    "attribute": "Number of gangs",
+    "value": "1"
+  },
+  {
+    "type": "Switches Plugs Sockets > Wall box",
+    "name": "Three Gang Back Box",
+    "attribute": "Number of gangs",
+    "value": "3"
+  },
+  {
+    "type": "Power Distribution > Distributor assembly busbars",
+    "name": "CHASSIS 250A 3PH+N 18MM 72POLE TF",
+    "attribute": "Number of pole spaces",
+    "value": "72"
+  },
+  {
+    "type": "Power Distribution > Distributor assembly terminal blocks",
+    "name": "160A Single Pole Active Link",
+    "attribute": "Number of poles",
+    "value": "1"
+  },
+  {
+    "type": "Power Distribution > Main switch for distribution board",
+    "name": "80A Triple Pole Swit Ch",
+    "attribute": "Number of poles",
+    "value": "3"
+  },
+  {
+    "type": "Power Distribution > Phase busbar Comb",
+    "name": "Fork-Type Busbar Single Pole 1 Meter For Up To 57 Devices",
+    "attribute": "Number of poles",
+    "value": "1"
+  },
+  {
+    "type": "Power Distribution > Power circuit breaker MCCB",
+    "name": "NSXM160N 50KA AC 4P3D 160A TMD BUSBAR",
+    "attribute": "Number of poles",
+    "value": "4"
+  },
+  {
+    "type": "Power Distribution > Residual Current Earth leakage circuit breaker RCBORCD MCB",
+    "name": "RCBO Single Pole 10kA 20Amp Type AC C Characteristic",
+    "attribute": "Number of poles",
+    "value": "1"
+  },
+  {
+    "type": "Power Distribution > Tripping unit for power circuit breaker",
+    "name": "TRIP UNIT NSX400 AC 3P3D 400A 7.3E",
+    "attribute": "Number of poles",
+    "value": "3"
+  },
+  {
+    "type": "Switches Plugs Sockets > Dimmer Mechs",
+    "name": "1-10 Volt Rotary Dimmer, Suitable For Lamps Or Light Fittings",
+    "attribute": "Operating element",
+    "value": "Rotary"
+  },
+  {
+    "type": "Industrial > Drive head for position switches hinge switches",
+    "name": "STEEL END PLUNGER",
+    "attribute": "Operating element",
+    "value": "Plunger"
+  },
+  {
+    "type": "Industrial > End switch",
+    "name": "L/SW,COMPACT,METAL,1NO 1NC,ROLLR PLUNGER",
+    "attribute": "Operating element",
+    "value": "Plunger"
+  },
+  {
+    "type": "Industrial > Front element for selector switch",
+    "name": "ROT KEY SW MET 3 POS S/RET-C",
+    "attribute": "Operating element",
+    "value": "Key"
+  },
+  {
+    "type": "Industrial > Selector switch complete",
+    "name": "Rotary Switch Plastic Black 2Pos 1-N/O",
+    "attribute": "Operating element",
+    "value": "Rotary"
+  },
+  {
+    "type": "Industrial > Industrial coupling",
+    "name": "56 Series Extension Socket 3 Round Pin 20A",
+    "attribute": "Pin layout",
+    "value": "3 round pin"
+  },
+  {
+    "type": "Industrial > Industrial plug",
+    "name": "56 Series Plug Top Angled 4 Pin 10A",
+    "attribute": "Pin layout",
+    "value": "4 round pin"
+  },
+  {
+    "type": "Industrial > Industrial plug for mounting on machines and equipment",
+    "name": "Appliance Inlet IP66 20A 500V 4 Pin",
+    "attribute": "Pin layout",
+    "value": "4 round pin"
+  },
+  {
+    "type": "Industrial > Industrial socket outlet",
+    "name": "Socket Outlet 3Ph 4Pin 10A No B/Box",
+    "attribute": "Pin layout",
+    "value": "4 round pin"
+  },
+  {
+    "type": "Industrial > Industrial socket outlet disconnectable with fuse",
+    "name": "Socket Switched Surface IP66 5Pin 10A",
+    "attribute": "Pin layout",
+    "value": "5 round pin"
+  },
+  {
+    "type": "Light Fittings > Batten luminaire",
+    "name": "Batten Weather Proof LED 2X18W 1200mm",
+    "attribute": "Power",
+    "value": "2 x 18 W"
+  },
+  {
+    "type": "Light Fittings > Ceiling wall luminaire",
+    "name": "Wall Light LED 2X3W Tri Colour 240V Black Up/Down Essil",
+    "attribute": "Power",
+    "value": "2 x 3 W"
+  },
+  {
+    "type": "Light Fittings > Downlight spot floodlight",
+    "name": "Floodlight LED 2X15W Tri Colour White Sensor Fortress Ii",
+    "attribute": "Power",
+    "value": "2 x 15 W"
+  },
+  {
+    "type": "Light Fittings > In ground luminaire",
+    "name": "Decklight LED 6X0.6W 3K IP65",
+    "attribute": "Power",
+    "value": "6 x 0.6 W"
+  },
+  {
+    "type": "Switches Plugs Sockets > Grid Cover Plate",
+    "name": "Grid Plate+Cover Vert/Horiz C2000 Series Classic 3 Gang White",
+    "attribute": "Product series or range",
+    "value": "C2000"
+  },
+  {
+    "type": "Industrial > Power contactor AC switching",
+    "name": "IEC 16 A IEC Contactor",
+    "attribute": "Rated current at AC-3",
+    "value": "16 A"
+  },
+  {
+    "type": "Power Distribution > Cylindrical fuse",
+    "name": "Fuse Cartridge Glass Slow Blow M205 5X20mm 250V 800mA",
+    "attribute": "Rated current",
+    "value": "0.8 A"
+  },
+  {
+    "type": "Switches Plugs Sockets > Light Switch",
+    "name": "SWITCH HORIZONTAL 5 GANG 16AX/20A 250V WHITE COVER WHITE GRID",
+    "attribute": "Rated current",
+    "value": "20 A"
+  },
+  {
+    "type": "Power Distribution > Miniature circuit breaker MCB",
+    "name": "MULTI9 C60N 2P C 63A 10KA 415V MCB",
+    "attribute": "Rated current",
+    "value": "63 A"
+  },
+  {
+    "type": "Power Distribution > Power circuit breaker MCCB",
+    "name": "CVS400N TM400D 3P3D",
+    "attribute": "Rated current",
+    "value": "400 A"
+  },
+  {
+    "type": "Switches Plugs Sockets > Switch Mechs",
+    "name": "SWITCH MECHANISM 10AX/16A 250V MATT WHITE",
+    "attribute": "Rated current",
+    "value": "16 A"
+  },
+  {
+    "type": "Wiring Accessories > Heatshrink End Glove",
+    "name": "Heat Shrink Glove 3 Way 78-34mm/35-12mm",
+    "attribute": "Size before shrinking",
+    "value": "78 mm"
+  },
+  {
+    "type": "Wiring Accessories > Crimp cable lug for aluminium conductors",
+    "name": "Cable Lug Aluminium 300mm2 12mm Hole",
+    "attribute": "Stud or hole size",
+    "value": "12 mm"
+  },
+  {
+    "type": "Power Distribution > Device for monitoring of safety related circuits",
+    "name": "Msr127Rp Safety Relay 24V",
+    "attribute": "Supply voltage",
+    "value": "24 V"
+  },
+  {
+    "type": "Power Distribution > Residual current monitoring relay",
+    "name": "RH99M 440/525V AC 50/60HZ A ACCROCHAGE",
+    "attribute": "Supply voltage",
+    "value": "440/525 V"
+  },
+  {
+    "type": "Cable Management > Bracket for cable support system",
+    "name": "Divider Strip N1/Et/ET3 3Mtr Hot Dipped Galvanised",
+    "attribute": "Surface finish",
+    "value": "Hot dip galvanised"
+  },
+  {
+    "type": "Cable Management > Cable ladder wide span",
+    "name": "16A LADDER 300W SS316 6M",
+    "attribute": "Surface finish",
+    "value": "Stainless steel 316"
+  },
+  {
+    "type": "Cable Management > Cable tray",
+    "name": "Ut3-600 Unitray 50H 600W X 3M Gb",
+    "attribute": "Surface finish",
+    "value": "Pre-galvanised"
+  },
+  {
+    "type": "Cable Management > Clamp for cover cable support system",
+    "name": "Cable/Pipe Clamp For Strut Hot Dip Galvanised 57mm",
+    "attribute": "Surface finish",
+    "value": "Hot dip galvanised"
+  },
+  {
+    "type": "Cable Management > Connector for cable support system",
+    "name": "Angle Fitting Strut 4 Hole For Strut Hot Dip Galvanised",
+    "attribute": "Surface finish",
+    "value": "Hot dip galvanised"
+  },
+  {
+    "type": "Cable Management > Cover for cable support system",
+    "name": "12B Standard Cover 150 (176W) Hg 3M",
+    "attribute": "Surface finish",
+    "value": "Hot dip galvanised"
+  },
+  {
+    "type": "Cable Management > Span wire clamp",
+    "name": "Beam Clamp Hot Dipped Galvanised",
+    "attribute": "Surface finish",
+    "value": "Hot dip galvanised"
+  },
+  {
+    "type": "Cable Management > Cable gland",
+    "name": "Gland M20 Extra E Tspe Nylon 5.5-14.0mm",
+    "attribute": "Thread size",
+    "value": "M20"
+  },
+  {
+    "type": "Cable Management > Cable gland shroud",
+    "name": "Cable Gland Shroud PVC 32mm Long Size 3 Orange",
+    "attribute": "Thread size",
+    "value": "M32"
+  },
+  {
+    "type": "Cable Management > Locknut for cable screw gland",
+    "name": "Lock Ring Screwed PVC Type 260 20mm Grey",
+    "attribute": "Thread size",
+    "value": "M20"
+  },
+  {
+    "type": "Hardware > Nut",
+    "name": "M25 Earth Locknut- Brass Box Qty 10 - Box Wt. 0.4Kg",
+    "attribute": "Thread size",
+    "value": "M25"
+  },
+  {
+    "type": "Cable Management > Terminal sleeve for installation tubes",
+    "name": "Nickel Plated Brass IP65 M20 For Fsu20",
+    "attribute": "Thread size",
+    "value": "M20"
+  },
+  {
+    "type": "Power Distribution > Residual Current Earth leakage circuit breaker RCBORCD MCB",
+    "name": "Max9 RCBO 1Pn C 20A 30mA A 2Mod Vd",
+    "attribute": "Trip curve",
+    "value": "C"
+  },
+  {
+    "type": "Power Distribution > Tripping unit for power circuit breaker",
+    "name": "TRIP UNIT NSX100 AC 3P3D 63A TMG",
+    "attribute": "Trip unit",
+    "value": "TMG"
+  },
+  {
+    "type": "Hardware > Adhesive tape",
+    "name": "Tape PVC 18mm X 20M Orange",
+    "attribute": "Type of item",
+    "value": "PVC insulation tape"
+  },
+  {
+    "type": "Switches Plugs Sockets > Blank Adaptor Bezel Dolly Knob",
+    "name": "Iconic Dolly Rocker Vivid White Sensor",
+    "attribute": "Type of item",
+    "value": "Dolly"
+  },
+  {
+    "type": "Cable Management > Bracket for cable support system",
+    "name": "Angle Bracket - 2 Hole",
+    "attribute": "Type of item",
+    "value": "Bracket"
+  },
+  {
+    "type": "Wiring Accessories > Cable entry sleeve",
+    "name": "CONTINUOUS BUSHING SUIT 1.6 TO 2MM PANEL 10 METER",
+    "attribute": "Type of item",
+    "value": "Bush"
+  },
+  {
+    "type": "Light Fittings > Ceiling wall luminaire",
+    "name": "WALL LIGHT LED 1.5W 3000K 110LM SQR WHITE",
+    "attribute": "Type of item",
+    "value": "Wall light"
+  },
+  {
+    "type": "Cable Management > Couplers",
+    "name": "Coupling Plain To Screwed PVC 25mm Conduit Fitting Grey",
+    "attribute": "Type of item",
+    "value": "Plain to screwed adaptor"
+  },
+  {
+    "type": "Wiring Accessories > Crimp splices for aluminium conductor",
+    "name": "Cable Link Bi-Metalaluminium 240mm2 - Copper 240mm2",
+    "attribute": "Type of item",
+    "value": "Bi-metal link"
+  },
+  {
+    "type": "Wiring Accessories > Crimp splices for copper conductor",
+    "name": "Cu Reducing Link 240-120mm2",
+    "attribute": "Type of item",
+    "value": "Reducing link"
+  },
+  {
+    "type": "Tools Instrumentation > Drill",
+    "name": "Drill SDS Plus 4 Cut 10 X 450mm",
+    "attribute": "Type of item",
+    "value": "SDS Plus bit"
+  },
+  {
+    "type": "HVAC > Exhaust Fan",
+    "name": "EXHAUST FAN 200 255MM CUT OUT WITH 100 & 150MM SPIGOTS",
+    "attribute": "Type of item",
+    "value": "Fan"
+  },
+  {
+    "type": "Light Fittings > Floor luminaire",
+    "name": "Steplight LED 3W White Indoor Evelyn",
+    "attribute": "Type of item",
+    "value": "Step light"
+  },
+  {
+    "type": "Data Communications > Modular connector",
+    "name": "Ibdn Gigaflex Module Cat6 RJ45 Clipsal T568A/B White",
+    "attribute": "Type of item",
+    "value": "Jack"
+  },
+  {
+    "type": "Data Communications > Network cabinet accessories",
+    "name": "Hypertec Blank Panel 2RU 19 Rack Mount",
+    "attribute": "Type of item",
+    "value": "Blanking panel"
+  },
+  {
+    "type": "Hardware > Nut",
+    "name": "Hex Nut M10",
+    "attribute": "Type of item",
+    "value": "Hex nut"
+  },
+  {
+    "type": "Electrical Appliances > Power cord",
+    "name": "Extension Lead Extra Heavy Duty Red 30M",
+    "attribute": "Type of item",
+    "value": "Extension lead"
+  },
+  {
+    "type": "Safety > Protective glove",
+    "name": "Gloves Mechanic Syn/Lthr Armd/Skin Nyl/Bk E/Cuff No/Fing 2Xl",
+    "attribute": "Type of item",
+    "value": "Leather glove"
+  },
+  {
+    "type": "Hardware > Warning sign and labels",
+    "name": "Can Tags PVC Telstra Installation No. 97/104 Pk 100",
+    "attribute": "Type of item",
+    "value": "Tag"
+  },
+  {
+    "type": "Hardware > Washer",
+    "name": "Washer Flat M8 Zinc Plated",
+    "attribute": "Type of item",
+    "value": "Flat washer"
+  },
+  {
+    "type": "HVAC > Window Wall Exhaust Fan",
+    "name": "Exhaust Fan Wall/Ceiling Mount 150mm",
+    "attribute": "Type of item",
+    "value": "Fan"
+  },
+  {
+    "type": "Industrial > Adaptable Boxes",
+    "name": "Adaptable Box PVC IP56 105X105X72",
+    "attribute": "Width",
+    "value": "105 mm"
+  },
+  {
+    "type": "Industrial > Empty enclosure for switchgear",
+    "name": "Incline Sr Enclosure Stainless Steel 400 X 400 X 200",
+    "attribute": "Width",
+    "value": "400 mm"
+  },
+  {
+    "type": "Industrial > Enclosure cabinet empty",
+    "name": "Steel Enclosure H350 X W250 X D155 IP66",
+    "attribute": "Width",
+    "value": "250 mm"
+  },
+  {
+    "type": "Power Distribution > Ventilator enclosure cabinet",
+    "name": "Filter Fan H204 X W204 X D98mm 230V AC 108M3/ Hour",
+    "attribute": "Width",
+    "value": "204 mm"
+  }
+]

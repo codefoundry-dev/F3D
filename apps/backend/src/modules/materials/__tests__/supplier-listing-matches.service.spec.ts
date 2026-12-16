@@ -47,6 +47,9 @@ const item = (id: string, over: Record<string, unknown> = {}) => ({
   manufacturerPartNumber: null,
   upc: null,
   uom: 'ea',
+  subCategory: null,
+  description: null,
+  category: { name: 'Uncategorised' },
   ...over,
 });
 const runRow = (over: Record<string, unknown> = {}) => ({

@@ -285,10 +285,11 @@ Listing**), part number (the manufacturer's).
 
 **Suggested Alternative**: A **Catalogue Item** from a different manufacturer that the platform
 offers a buyer in place of the one they chose, because the matching found the two very similar.
-Nobody has checked the pair, and it is always shown as a similar item, never as interchangeable: the
-buyer decides, and may swap it in. Both items must share a **Base Unit** and both must be in the
-**Master Catalogue**. _Avoid_: substitute (that is the item a _vendor_ proposes on a quote),
-equivalent (claims more than is known).
+Where both state an attribute that must match for their material type, such as a rating or a size,
+the values agree. Nobody has checked the pair, and it is always shown as a similar item, never as
+interchangeable: the buyer decides, and may swap it in. Both items must share a **Base Unit** and
+both must be in the **Master Catalogue**. _Avoid_: substitute (that is the item a _vendor_ proposes
+on a quote), equivalent (claims more than is known).
 
 **Company Catalogue**: A single company's own private materials, visible to that company only. Phase
 3 does not normalise it.

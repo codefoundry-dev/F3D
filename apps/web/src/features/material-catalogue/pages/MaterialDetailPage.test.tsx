@@ -1,6 +1,6 @@
 import * as apiClient from '@forethread/api-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -175,6 +175,50 @@ describe('MaterialDetailPage', () => {
 
       expect(screen.queryByTestId('supplier-listings')).not.toBeInTheDocument();
       expect(mockedGetSupplierListings).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('attributes of the type', () => {
+    const attributes: apiClient.MaterialAttributeDto[] = [
+      { name: 'Conductor size', level: 'MUST', value: '2.5 mm²' },
+      { name: 'Core colour', level: 'MUST', value: null },
+      { name: 'Insulation material', level: 'COMPARE', value: null },
+      { name: 'Stranding', level: 'COMPARE', value: '7/0.67' },
+      { name: 'Standards', level: 'INFO', value: null },
+    ];
+
+    it('lists every key attribute and the others that have a value', async () => {
+      mockedGetMaterial.mockResolvedValue(
+        detail({ materialType: null, subCategory: 'Building Wire', attributes }),
+      );
+
+      renderDetail();
+
+      const must = within(await screen.findByTestId('material-attributes-must'));
+      expect(must.getByText('2.5 mm²')).toBeInTheDocument();
+      expect(must.getByText('Core colour')).toBeInTheDocument();
+      expect(must.getByText('Not recorded')).toBeInTheDocument();
+      expect(screen.getByText('7/0.67')).toBeInTheDocument();
+      expect(screen.queryByText('Insulation material')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('material-attributes-info')).not.toBeInTheDocument();
+      // The type itself is shown as the material type.
+      expect(screen.getByText('Building Wire')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('material-attributes-toggle'));
+      expect(screen.getByText('Insulation material')).toBeInTheDocument();
+      expect(screen.getByText('Standards')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('material-attributes-toggle'));
+      expect(screen.queryByText('Standards')).not.toBeInTheDocument();
+    });
+
+    it('is left out when the type has no attribute list', async () => {
+      mockedGetMaterial.mockResolvedValue(detail({ subCategory: 'Other', attributes: [] }));
+
+      renderDetail();
+      await screen.findByRole('heading', { name: 'Colorbond Roofing Sheet 0.42mm', level: 1 });
+
+      expect(screen.queryByTestId('material-attributes')).not.toBeInTheDocument();
     });
   });
 

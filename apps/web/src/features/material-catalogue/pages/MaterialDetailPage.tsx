@@ -13,6 +13,7 @@ import { ROUTES } from '@/app/route-config';
 import { usePermissions } from '@/shared/role';
 
 import { ConfirmMaterialModal } from '../components/ConfirmMaterialModal';
+import { MaterialAttributesSection } from '../components/MaterialAttributesSection';
 import { MaterialStatusBadge } from '../components/MaterialStatusBadge';
 import { SupplierListingsSection } from '../components/SupplierListingsSection';
 import { useMaterial } from '../hooks/useMaterial';
@@ -213,8 +214,9 @@ export default function MaterialDetailPage() {
             <Field label={t('detail.fields.categories')} field="category">
               {val(material.categoryName)}
             </Field>
+            {/* On Master Catalogue items the type is held in the sub-category. */}
             <Field label={t('detail.fields.materialType')} field="materialType">
-              {val(material.materialType)}
+              {val(material.materialType ?? material.subCategory)}
             </Field>
             {material.companyId ? (
               <Field label={t('detail.fields.unitOfMeasure')} field="uom">
@@ -291,6 +293,10 @@ export default function MaterialDetailPage() {
           </Field>
         </div>
       </section>
+
+      {material.subCategory && !!material.attributes?.length && (
+        <MaterialAttributesSection type={material.subCategory} attributes={material.attributes} />
+      )}
 
       {showSupplierListings && (
         <SupplierListingsSection
