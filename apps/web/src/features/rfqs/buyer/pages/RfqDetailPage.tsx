@@ -236,7 +236,12 @@ export default function RfqDetailPage() {
       <div className="flex-1 overflow-y-auto px-4 md:px-8 pb-6 md:pb-8">
         {activeTab === 'details' && <RfqDetailsTab rfq={rfq} layout="page" />}
         {activeTab === 'lineItems' && (
-          <RfqLineItemsTab rfqId={rfq.id} lineItems={rfq.lineItems ?? []} layout="page" />
+          <RfqLineItemsTab
+            rfqId={rfq.id}
+            lineItems={rfq.lineItems ?? []}
+            layout="page"
+            isDraft={rfq.status === 'DRAFT'}
+          />
         )}
         {activeTab === 'responses' && (
           <RfqResponsesTab

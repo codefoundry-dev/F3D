@@ -25,6 +25,7 @@ import {
   AuditAction,
   CompanyType,
   NotificationEntityType,
+  MaterialStatus,
   NotificationType,
   PoSourceOfCreation,
   PoStatus,
@@ -2163,7 +2164,7 @@ export class RfqsService {
   ) {
     const lineItem = await this.prisma.rfqLineItem.findUnique({
       where: { id: lineItemId },
-      include: { rfq: { select: { companyId: true } } },
+      include: { rfq: { select: { companyId: true, status: true } } },
     });
 
     if (!lineItem || lineItem.rfqId !== rfqId) {
@@ -2171,6 +2172,11 @@ export class RfqsService {
     }
 
     this.assertCompanyAccess(user, lineItem.rfq.companyId);
+
+    const swapped =
+      dto.materialId !== undefined && dto.materialId !== lineItem.materialId
+        ? await this.swappedLineFields(dto.materialId, lineItem.rfq)
+        : {};
 
     // `materialName` belongs to free-text / BOM lines only: a catalogue line
     // reads its display name from the Material relation, so a copy stored next
@@ -2182,6 +2188,7 @@ export class RfqsService {
       where: { id: lineItemId },
       data: {
         ...(dto.materialId !== undefined && { materialId: dto.materialId }),
+        ...swapped,
         ...(dto.materialName !== undefined &&
           !nextMaterialId && { materialName: dto.materialName }),
         ...(dto.quantity !== undefined && { quantity: dto.quantity }),
@@ -2203,6 +2210,31 @@ export class RfqsService {
       unit: updated.unit,
       costCode: updated.costCode,
     };
+  }
+
+  /**
+   * What a line takes from the catalogue item swapped in for its own (FOR-416):
+   * the item's codes and description, so nothing of the old item is left on the
+   * line. The buyer's cost code stays, being about the job and not the item; a
+   * requester's photo goes, as it shows the old item. Only a draft's lines can
+   * name another item: vendors quote what they were sent.
+   */
+  private async swappedLineFields(
+    materialId: string,
+    rfq: { companyId: string; status: RfqStatus },
+  ) {
+    if (rfq.status !== RfqStatus.DRAFT) {
+      throw new BadRequestException(ERR.rfqs.swapOnlyDraft);
+    }
+    const material = await this.prisma.material.findFirst({
+      where: {
+        id: materialId,
+        OR: [{ status: MaterialStatus.PUBLIC }, { companyId: rfq.companyId }],
+      },
+      select: { upc: true, manufacturerPartNumber: true, taxCode: true, description: true },
+    });
+    if (!material) throw new BadRequestException(ERR.rfqs.invalidMaterialIds);
+    return { ...material, materialName: null, photoFileId: null };
   }
 
   // ── Delete Line Item ──────────────────────────────────────────────────────

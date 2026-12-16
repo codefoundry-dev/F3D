@@ -14,23 +14,44 @@ import EditRowIcon from '@forethread/ui-components/assets/icons/edit.svg?react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import {
+  SuggestedAlternativesControl,
+  useSuggestedAlternatives,
+} from './create/SuggestedAlternatives';
 import { EditLineItemModal } from './EditLineItemModal';
 
 interface RfqLineItemsTabProps {
   rfqId?: string;
   lineItems: RfqLineItem[];
   layout?: 'panel' | 'page';
+  /** A draft's lines offer Suggested Alternatives to swap in (FOR-416). */
+  isDraft?: boolean;
 }
 
-export function RfqLineItemsTab({ rfqId, lineItems, layout = 'panel' }: RfqLineItemsTabProps) {
+export function RfqLineItemsTab({
+  rfqId,
+  lineItems,
+  layout = 'panel',
+  isDraft = false,
+}: RfqLineItemsTabProps) {
   if (layout === 'panel') {
     return <LineItemsPanelLayout lineItems={lineItems} />;
   }
 
-  return <LineItemsPageLayout rfqId={rfqId ?? ''} lineItems={lineItems} />;
+  return <LineItemsPageLayout rfqId={rfqId ?? ''} lineItems={lineItems} isDraft={isDraft} />;
 }
 
-function LineItemsPageLayout({ rfqId, lineItems }: { rfqId: string; lineItems: RfqLineItem[] }) {
+const NO_LINES: RfqLineItem[] = [];
+
+function LineItemsPageLayout({
+  rfqId,
+  lineItems,
+  isDraft,
+}: {
+  rfqId: string;
+  lineItems: RfqLineItem[];
+  isDraft: boolean;
+}) {
   const { t } = useTranslation('rfqs');
   const queryClient = useQueryClient();
 
@@ -43,6 +64,14 @@ function LineItemsPageLayout({ rfqId, lineItems }: { rfqId: string; lineItems: R
       void queryClient.invalidateQueries({ queryKey: ['rfqs', rfqId] });
       setDeletingItem(null);
     },
+  });
+
+  const alternativesOf = useSuggestedAlternatives(isDraft ? lineItems : NO_LINES);
+  const swapMutation = useMutation({
+    mutationFn: ({ lineItemId, materialId }: { lineItemId: string; materialId: string }) =>
+      updateLineItem(rfqId, lineItemId, { materialId }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['rfqs', rfqId] }),
+    onError: () => toast.error(t('create.alternatives.swapError')),
   });
 
   // Cost code is edited in place (FOR-365); the other fields keep the modal.
@@ -105,70 +134,93 @@ function LineItemsPageLayout({ rfqId, lineItems }: { rfqId: string; lineItems: R
             </tr>
           </thead>
           <tbody>
-            {lineItems.map((item) => (
-              <tr key={item.id} className="border-t border-border">
-                <td className="p-3 text-foreground border border-border">
-                  <span className="flex items-center gap-2">
-                    <MaterialImageThumb url={item.imageUrl} name={item.materialName} />
-                    {item.materialName}
-                  </span>
-                </td>
-                <td
-                  className="p-3 text-foreground border border-border whitespace-nowrap"
-                  data-testid={`rfq-line-internal-id-${item.id}`}
-                >
-                  {item.internalId ?? item.companyCode ?? '-'}
-                </td>
-                <td className="p-3 text-foreground border border-border">{item.quantity}</td>
-                <td className="p-3 text-foreground border border-border">{item.unit}</td>
-                <td className="px-3 py-2 text-foreground border border-border">
-                  <InlineEditCell
-                    value={item.costCode}
-                    label={t('lineItemsTab.costCode')}
-                    emptyDisplay="-"
-                    maxLength={100}
-                    onSave={(costCode) =>
-                      costCodeMutation.mutateAsync({ lineItemId: item.id, costCode })
-                    }
-                    data-testid={`rfq-line-cost-code-${item.id}`}
-                  />
-                </td>
-                <td className="p-3 text-foreground border border-border">{item.upc ?? '-'}</td>
-                <td className="p-3 text-foreground border border-border">
-                  {item.manufacturerPartNumber ?? '-'}
-                </td>
-                <td className="p-3 text-foreground border border-border">{item.taxCode ?? '-'}</td>
-                <td className="p-3 text-foreground border border-border">
-                  {formatDate(item.expectedDeliveryDate)}
-                </td>
-                <td className="p-3 text-foreground border border-border whitespace-nowrap">
-                  {item.deliveryTime ?? '-'}
-                </td>
-                <td className="p-3 text-foreground border border-border truncate max-w-[160px]">
-                  {item.deliveryLocation ?? '-'}
-                </td>
-                <td className="p-3 border border-border">
-                  <div className="flex items-center justify-center gap-3">
-                    <button
-                      type="button"
-                      className="text-muted-foreground hover:text-foreground transition-colors"
-                      title={t('actions.edit')}
-                      onClick={() => setEditingItem(item)}
-                    >
-                      <EditRowIcon className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      className="text-muted-foreground hover:text-foreground transition-colors"
-                      title={t('actions.delete')}
-                      onClick={() => setDeletingItem(item)}
-                    >
-                      <DeleteIcon className="w-4 h-4" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+            {lineItems.map((item) => {
+              const alternatives = item.materialId
+                ? alternativesOf.get(item.materialId)
+                : undefined;
+              return (
+                <tr key={item.id} className="border-t border-border">
+                  <td className="p-3 text-foreground border border-border">
+                    <span className="flex items-center gap-2">
+                      <MaterialImageThumb url={item.imageUrl} name={item.materialName} />
+                      <span className="flex min-w-0 flex-col items-start">
+                        <span>{item.materialName}</span>
+                        {isDraft && alternatives && (
+                          <SuggestedAlternativesControl
+                            entry={alternatives}
+                            lineName={item.materialName}
+                            onSwap={(alternative) =>
+                              swapMutation.mutate({
+                                lineItemId: item.id,
+                                materialId: alternative.id,
+                              })
+                            }
+                            testId={`line-alternatives-${item.id}`}
+                            disabled={swapMutation.isPending}
+                          />
+                        )}
+                      </span>
+                    </span>
+                  </td>
+                  <td
+                    className="p-3 text-foreground border border-border whitespace-nowrap"
+                    data-testid={`rfq-line-internal-id-${item.id}`}
+                  >
+                    {item.internalId ?? item.companyCode ?? '-'}
+                  </td>
+                  <td className="p-3 text-foreground border border-border">{item.quantity}</td>
+                  <td className="p-3 text-foreground border border-border">{item.unit}</td>
+                  <td className="px-3 py-2 text-foreground border border-border">
+                    <InlineEditCell
+                      value={item.costCode}
+                      label={t('lineItemsTab.costCode')}
+                      emptyDisplay="-"
+                      maxLength={100}
+                      onSave={(costCode) =>
+                        costCodeMutation.mutateAsync({ lineItemId: item.id, costCode })
+                      }
+                      data-testid={`rfq-line-cost-code-${item.id}`}
+                    />
+                  </td>
+                  <td className="p-3 text-foreground border border-border">{item.upc ?? '-'}</td>
+                  <td className="p-3 text-foreground border border-border">
+                    {item.manufacturerPartNumber ?? '-'}
+                  </td>
+                  <td className="p-3 text-foreground border border-border">
+                    {item.taxCode ?? '-'}
+                  </td>
+                  <td className="p-3 text-foreground border border-border">
+                    {formatDate(item.expectedDeliveryDate)}
+                  </td>
+                  <td className="p-3 text-foreground border border-border whitespace-nowrap">
+                    {item.deliveryTime ?? '-'}
+                  </td>
+                  <td className="p-3 text-foreground border border-border truncate max-w-[160px]">
+                    {item.deliveryLocation ?? '-'}
+                  </td>
+                  <td className="p-3 border border-border">
+                    <div className="flex items-center justify-center gap-3">
+                      <button
+                        type="button"
+                        className="text-muted-foreground hover:text-foreground transition-colors"
+                        title={t('actions.edit')}
+                        onClick={() => setEditingItem(item)}
+                      >
+                        <EditRowIcon className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        className="text-muted-foreground hover:text-foreground transition-colors"
+                        title={t('actions.delete')}
+                        onClick={() => setDeletingItem(item)}
+                      >
+                        <DeleteIcon className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
           <tfoot>
             <tr className="border-t border-border bg-[color:color-mix(in_srgb,hsl(var(--muted))_50%,hsl(var(--card)))]">

@@ -36,6 +36,10 @@ const mockSupplierListingsService = {
   remove: jest.fn(),
 };
 
+const mockAlternativesService = {
+  lookup: jest.fn(),
+};
+
 const user = { id: 'u-1', email: 'u@test.com', role: 'COMPANY_ADMIN', companyId: 'c-1' };
 
 describe('MaterialsController', () => {
@@ -48,7 +52,16 @@ describe('MaterialsController', () => {
       mockStatusService as never,
       mockCategoriesService as never,
       mockSupplierListingsService as never,
+      mockAlternativesService as never,
     );
+  });
+
+  it('the Suggested Alternatives lookup delegates to the alternatives service (FOR-416)', async () => {
+    const answer = { items: [] };
+    mockAlternativesService.lookup.mockResolvedValue(answer);
+
+    await expect(controller.suggestedAlternatives({ materialIds: ['m-1'] })).resolves.toBe(answer);
+    expect(mockAlternativesService.lookup).toHaveBeenCalledWith(['m-1']);
   });
 
   it('supplier listing routes delegate to the supplier listings service (FOR-410)', async () => {

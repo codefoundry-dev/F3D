@@ -189,6 +189,57 @@ function sameFigures(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   return fa.length === fb.length && fa.every((token) => b.has(token));
 }
 
+/** Colour words a product name states (white, black, grey…). */
+const COLOUR_WORDS = new Set([
+  'white',
+  'black',
+  'grey',
+  'gray',
+  'red',
+  'blue',
+  'green',
+  'yellow',
+  'orange',
+  'purple',
+  'violet',
+  'brown',
+  'pink',
+  'beige',
+  'cream',
+  'silver',
+  'gold',
+  'chrome',
+  'bronze',
+  'brass',
+  'copper',
+  'clear',
+  'transparent',
+  'ash',
+  'charcoal',
+  'ivory',
+  'navy',
+  'teal',
+  'magenta',
+]);
+
+/**
+ * True unless both names state a colour and the colours differ: a white and a
+ * black switch are two products, however alike their other words.
+ */
+function sameColours(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  const colours = (tokens: ReadonlySet<string>) =>
+    [...tokens].filter((t) => COLOUR_WORDS.has(t)).map((c) => (c === 'gray' ? 'grey' : c));
+  const ca = colours(a);
+  const cb = colours(b);
+  if (ca.length === 0 || cb.length === 0) return true;
+  return ca.length === cb.length && ca.every((c) => cb.includes(c));
+}
+
+/** The two names describe the same kind of product: same figures, same colours. */
+function sameKeyAttributes(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  return sameFigures(a, b) && sameColours(a, b);
+}
+
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
@@ -325,12 +376,18 @@ export class CatalogueMatchIndex {
     return usablePart(part) ? (this.byPart.get(part) ?? []) : [];
   }
 
-  /** @internal The items sharing the most words with the name, best first. */
-  nearestByName(tokens: ReadonlySet<string>, limit: number): number[] {
+  /**
+   * @internal The items sharing the most words with the name, best first. A
+   * word carried by more than `maxItems` items is skipped: it says little about
+   * which item is meant, and reading its whole list for every item is slow.
+   */
+  nearestByName(tokens: ReadonlySet<string>, limit: number, maxItems = Infinity): number[] {
     if (tokens.size === 0) return [];
     const shared = new Map<number, number>();
     for (const token of tokens) {
-      for (const position of this.byToken.get(token) ?? []) {
+      const positions = this.byToken.get(token) ?? [];
+      if (positions.length > maxItems) continue;
+      for (const position of positions) {
         shared.set(position, (shared.get(position) ?? 0) + 1);
       }
     }
@@ -473,7 +530,7 @@ export function scoreCandidates(listing: MatchListing, index: CatalogueMatchInde
 
     if (makers === 'different') {
       const similarity = round2(dice(l.descriptive, entry.descriptive));
-      if (similarity >= ALTERNATIVE_FLOOR && sameFigures(l.descriptive, entry.descriptive)) {
+      if (similarity >= ALTERNATIVE_FLOOR && sameKeyAttributes(l.descriptive, entry.descriptive)) {
         alternatives.push({
           materialId: entry.item.id,
           relation: 'ALTERNATIVE',
@@ -733,6 +790,79 @@ export function applyVerdict(
     shortlist: scored.shortlist,
     closest: scored.closest,
   };
+}
+
+// ── Suggested Alternatives between items ──────────────────────────────────────
+
+/** Items with the same word compared in full per item, at most (see nearestByName). */
+export const ALTERNATIVE_WORD_LIMIT = 500;
+/** Items compared between two pauses that let other work run. */
+const YIELD_EVERY = 25;
+
+export interface AlternativePair {
+  materialId: string;
+  alternativeId: string;
+  /** 0–1: how alike the names are without the makers' names and part numbers. */
+  similarity: number;
+}
+
+/**
+ * Suggested Alternative pairs among Catalogue Items (FOR-416), by the rule a
+ * listing's alternatives are found by: a different manufacturer, the same
+ * figures and colours in the name, and very similar words otherwise. Both items must also
+ * be counted in the same Base Unit. Items that name no manufacturer are left
+ * out: nothing says their maker differs.
+ *
+ * Each item keeps its best few; a pair is returned both ways round, at the
+ * higher similarity either side found. Asynchronous only so that a long run
+ * pauses now and then; it reads nothing but its arguments.
+ */
+export async function findAlternativePairs(
+  index: CatalogueMatchIndex,
+  baseUnitOf: ReadonlyMap<string, string>,
+): Promise<AlternativePair[]> {
+  const pairs = new Map<string, AlternativePair>();
+  const keep = (materialId: string, alternativeId: string, similarity: number) => {
+    const key = `${materialId}|${alternativeId}`;
+    const seen = pairs.get(key);
+    if (!seen || similarity > seen.similarity) {
+      pairs.set(key, { materialId, alternativeId, similarity });
+    }
+  };
+
+  for (let position = 0; position < index.size; position += 1) {
+    // A whole catalogue takes minutes: let the server answer requests meanwhile.
+    if (position % YIELD_EVERY === 0) await new Promise((resolve) => setImmediate(resolve));
+    const entry = index.at(position);
+    const unit = baseUnitOf.get(entry.item.id);
+    if (!entry.manufacturer || !unit || entry.descriptive.size === 0) continue;
+
+    const found: Array<{ id: string; similarity: number }> = [];
+    for (const other of index.nearestByName(
+      entry.descriptive,
+      SHORTLIST_SIZE,
+      ALTERNATIVE_WORD_LIMIT,
+    )) {
+      if (other === position) continue;
+      const candidate = index.at(other);
+      if (compareManufacturers(entry.manufacturer, candidate.manufacturer) !== 'different') {
+        continue;
+      }
+      if (baseUnitOf.get(candidate.item.id) !== unit) continue;
+      const similarity = round2(dice(entry.descriptive, candidate.descriptive));
+      if (similarity < ALTERNATIVE_FLOOR) continue;
+      if (!sameKeyAttributes(entry.descriptive, candidate.descriptive)) continue;
+      found.push({ id: candidate.item.id, similarity });
+    }
+    found
+      .sort((a, b) => b.similarity - a.similarity || a.id.localeCompare(b.id))
+      .slice(0, MAX_ALTERNATIVES)
+      .forEach(({ id, similarity }) => {
+        keep(entry.item.id, id, similarity);
+        keep(id, entry.item.id, similarity);
+      });
+  }
+  return [...pairs.values()];
 }
 
 // ── New items ─────────────────────────────────────────────────────────────────

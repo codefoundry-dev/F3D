@@ -6,6 +6,7 @@ import { AuditModule } from '../audit/audit.module';
 import { GeminiModule } from '../gemini/gemini.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 
+import { CatalogueItemAlternativesService } from './catalogue-item-alternatives.service';
 import { CatalogueItemMergesService } from './catalogue-item-merges.service';
 import { MaterialCategoriesService } from './material-categories.service';
 import { MaterialStatusService } from './material-status.service';
@@ -45,6 +46,7 @@ import { SupplierListingsService } from './supplier-listings.service';
     SupplierListingMatchesService,
     SupplierListingReviewsService,
     CatalogueItemMergesService,
+    CatalogueItemAlternativesService,
   ],
   exports: [MaterialsService, SupplierListingsService],
 })

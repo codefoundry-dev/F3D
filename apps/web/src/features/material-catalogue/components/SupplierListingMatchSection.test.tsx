@@ -29,6 +29,7 @@ const RUN: apiClient.SupplierListingMatchRunDto = {
   heldForReview: 633,
   noMatch: 863,
   withAlternatives: 14,
+  alternativePairs: 0,
   packSuggestions: 132,
   aiJudged: 360,
   aiFailed: 12,

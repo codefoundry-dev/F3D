@@ -4,6 +4,7 @@ import {
   canBecomeItem,
   CatalogueMatchIndex,
   compareManufacturers,
+  findAlternativePairs,
   findSureMatch,
   type MatchItem,
   type MatchListing,
@@ -221,6 +222,22 @@ describe('scoreCandidates', () => {
     );
 
     expect(scored.alternatives).toEqual([]);
+  });
+
+  it('does not offer an alternative in another colour (FOR-416)', () => {
+    const index = new CatalogueMatchIndex([
+      item('m-1', { name: 'Patch Lead Cat6 10M Orange', manufacturer: 'MSS' }),
+      item('m-2', { name: 'Patch Lead Cat6 10M Grey', manufacturer: 'Panduit' }),
+      item('m-3', { name: 'Patch Lead Cat6 10M', manufacturer: 'Cabac' }),
+    ]);
+
+    const scored = scoreCandidates(
+      listing({ productName: 'Patch Lead Cat6 10M Gray', manufacturer: 'Access' }),
+      index,
+    );
+
+    // "Gray" is grey; a name with no colour says nothing against it.
+    expect(scored.alternatives.map((a) => a.materialId).sort()).toEqual(['m-2', 'm-3']);
   });
 
   it('is not a candidate at all when the same manufacturer gives two part numbers', () => {
@@ -483,5 +500,89 @@ describe('suggestPackQuantity', () => {
     '',
   ])('suggests nothing for "%s"', (name) => {
     expect(suggestPackQuantity(name)).toBeNull();
+  });
+});
+
+describe('findAlternativePairs (FOR-416)', () => {
+  const units = (entries: Array<[string, string]>) => new Map(entries);
+
+  it('pairs very similar items from two manufacturers, both ways round', async () => {
+    const index = new CatalogueMatchIndex([
+      item('m-1', { name: 'Clipsal Switch 1 Gang 10A White', manufacturer: 'Clipsal' }),
+      item('m-2', { name: 'Switch 1 Gang 10A White', manufacturer: 'HPM' }),
+    ]);
+
+    const pairs = await findAlternativePairs(
+      index,
+      units([
+        ['m-1', 'ea'],
+        ['m-2', 'ea'],
+      ]),
+    );
+
+    // The maker's name in the item name does not count against the pair.
+    expect(pairs).toEqual(
+      expect.arrayContaining([
+        { materialId: 'm-1', alternativeId: 'm-2', similarity: 1 },
+        { materialId: 'm-2', alternativeId: 'm-1', similarity: 1 },
+      ]),
+    );
+    expect(pairs).toHaveLength(2);
+  });
+
+  it('never pairs one manufacturer with itself, an item with no manufacturer, or two Base Units', async () => {
+    const index = new CatalogueMatchIndex([
+      item('m-1', { name: 'Switch 1 Gang 10A White', manufacturer: 'Clipsal' }),
+      item('m-2', { name: 'Switch 1 Gang 10A White', manufacturer: 'Clipsal by Schneider' }),
+      item('m-3', { name: 'Switch 1 Gang 10A White', manufacturer: null }),
+      item('m-4', { name: 'Switch 1 Gang 10A White', manufacturer: 'HPM' }),
+    ]);
+
+    const pairs = await findAlternativePairs(
+      index,
+      units([
+        ['m-1', 'ea'],
+        ['m-2', 'ea'],
+        ['m-3', 'ea'],
+        ['m-4', 'pack'],
+      ]),
+    );
+
+    expect(pairs).toEqual([]);
+  });
+
+  it('does not pair items that differ in a figure or a colour, or are not alike enough', async () => {
+    const index = new CatalogueMatchIndex([
+      item('m-1', { name: 'Switch 1 Gang 10A White', manufacturer: 'Clipsal' }),
+      item('m-2', { name: 'Switch 2 Gang 10A White', manufacturer: 'HPM' }),
+      item('m-3', { name: 'Switch 1 Gang 10A Black', manufacturer: 'Legrand' }),
+      item('m-4', {
+        name: 'Switch 1 Gang 10A White Weatherproof IP56 Surface Mount',
+        manufacturer: 'Hager',
+      }),
+    ]);
+
+    const pairs = await findAlternativePairs(
+      index,
+      units(['m-1', 'm-2', 'm-3', 'm-4'].map((id) => [id, 'ea'])),
+    );
+
+    expect(pairs).toEqual([]);
+  });
+
+  it('keeps an item to its best few alternatives', async () => {
+    const makers = ['Clipsal', 'HPM', 'Legrand', 'Hager', 'Schneider', 'ABB'];
+    const index = new CatalogueMatchIndex(
+      makers.map((maker, i) =>
+        item(`m-${i}`, { name: 'Switch 1 Gang 10A White', manufacturer: maker }),
+      ),
+    );
+
+    const pairs = await findAlternativePairs(index, units(makers.map((_, i) => [`m-${i}`, 'ea'])));
+
+    // Each item names three; being named by others adds the rest of its pairs.
+    const fromFirst = pairs.filter((p) => p.materialId === 'm-0').map((p) => p.alternativeId);
+    expect(fromFirst).toEqual(expect.arrayContaining(['m-1', 'm-2', 'm-3']));
+    expect(new Set(pairs.map((p) => `${p.materialId}|${p.alternativeId}`)).size).toBe(pairs.length);
   });
 });

@@ -268,6 +268,7 @@ export const MATERIALS_PATHS = {
   categoryById: (id: string) => `/materials/categories/${id}`,
   FACETS: '/materials/facets',
   SUGGESTIONS: '/materials/suggestions',
+  SUGGESTED_ALTERNATIVES: '/materials/suggested-alternatives',
   CATALOGUE_IMPORT: '/materials/catalogue-import',
   DETECT_DUPLICATES: '/materials/detect-duplicates',
   CHANGE_REQUESTS: '/materials/change-requests',

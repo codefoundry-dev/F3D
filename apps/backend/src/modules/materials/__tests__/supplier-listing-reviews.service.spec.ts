@@ -24,6 +24,7 @@ const mockPrisma = {
   },
 };
 const mockAudit = { log: jest.fn() };
+const mockAlternatives = { keepFromListing: jest.fn() };
 
 const superAdmin = { id: 'sa-1', email: 'sa@test.com', role: 'SUPER_ADMIN', companyId: null };
 const companyAdmin = { id: 'u-1', email: 'u@test.com', role: 'COMPANY_ADMIN', companyId: 'c-1' };
@@ -80,7 +81,11 @@ describe('SupplierListingReviewsService', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    service = new SupplierListingReviewsService(mockPrisma as never, mockAudit as never);
+    service = new SupplierListingReviewsService(
+      mockPrisma as never,
+      mockAudit as never,
+      mockAlternatives as never,
+    );
     mockPrisma.$transaction.mockImplementation((fn: (client: typeof tx) => unknown) => fn(tx));
     mockPrisma.supplierListing.update.mockResolvedValue({});
     tx.supplierListing.update.mockResolvedValue({});
@@ -258,6 +263,11 @@ describe('SupplierListingReviewsService', () => {
         }),
       );
       expect(result).toMatchObject({ listingId: 'l-1', item: { id: 'm-1', internalId: 'FT-m-1' } });
+      // The run's Suggested Alternative candidates become the item's (FOR-416).
+      expect(mockAlternatives.keepFromListing).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'm-1', uom: 'm', manufacturer: 'Clipsal' }),
+        listing().matchCandidates,
+      );
     });
 
     it('attaches to an item the run did not offer, and keeps the suggestion when no quantity is given', async () => {
@@ -368,6 +378,11 @@ describe('SupplierListingReviewsService', () => {
       });
       // The Internal ID is the one the database assigned.
       expect(result.item?.internalId).toBe('FT-061900');
+      expect(mockAlternatives.keepFromListing).toHaveBeenCalledWith(
+        { id: 'm-new', uom: 'm', manufacturer: 'APEC Cables', brand: null },
+        listing().matchCandidates,
+        tx,
+      );
       expect(mockAudit.log).toHaveBeenCalledWith(
         expect.objectContaining({
           action: 'SUPPLIER_LISTING_ITEM_CREATED',

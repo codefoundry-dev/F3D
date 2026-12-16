@@ -162,6 +162,7 @@ const mockPrisma = {
   },
   material: {
     findMany: jest.fn(),
+    findFirst: jest.fn(),
   },
   company: {
     findMany: jest.fn(),
@@ -2173,8 +2174,37 @@ describe('RfqsService', () => {
       quantity: 100,
       unit: 'kg',
       description: 'Grade A',
-      rfq: { companyId: 'comp-1' },
+      rfq: { companyId: 'comp-1', status: 'DRAFT' },
     };
+    const iron = {
+      upc: '930001',
+      manufacturerPartNumber: 'FE-1',
+      taxCode: 'GST',
+      description: 'Iron bar',
+    };
+
+    beforeEach(() => mockPrisma.material.findFirst.mockResolvedValue(iron));
+
+    it('refuses another item on an RFQ that was sent, and an item the company cannot see (FOR-416)', async () => {
+      mockPrisma.rfqLineItem.findUnique.mockResolvedValue({
+        ...lineItem,
+        rfq: { companyId: 'comp-1', status: 'OPEN' },
+      });
+      await expect(
+        service.updateLineItem('rfq-1', 'li-1', { materialId: 'mat-iron-1' }, companyAdmin),
+      ).rejects.toThrow(BadRequestException);
+
+      mockPrisma.rfqLineItem.findUnique.mockResolvedValue(lineItem);
+      mockPrisma.material.findFirst.mockResolvedValue(null);
+      await expect(
+        service.updateLineItem('rfq-1', 'li-1', { materialId: 'other-co' }, companyAdmin),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.material.findFirst.mock.calls.at(-1)[0].where).toEqual({
+        id: 'other-co',
+        OR: [{ status: 'PUBLIC' }, { companyId: 'comp-1' }],
+      });
+      expect(mockPrisma.rfqLineItem.update).not.toHaveBeenCalled();
+    });
 
     it('throws NotFoundException when line item not found', async () => {
       mockPrisma.rfqLineItem.findUnique.mockResolvedValue(null);
@@ -2225,7 +2255,8 @@ describe('RfqsService', () => {
       });
       expect(mockPrisma.rfqLineItem.update).toHaveBeenCalledWith({
         where: { id: 'li-1' },
-        data: { materialId: 'mat-iron-1' },
+        // Nothing of the old item is left on the line.
+        data: { materialId: 'mat-iron-1', ...iron, materialName: null, photoFileId: null },
         include: { material: { select: { id: true, name: true, uom: true } } },
       });
     });

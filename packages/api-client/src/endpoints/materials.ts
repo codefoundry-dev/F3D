@@ -867,6 +867,8 @@ export interface SupplierListingMatchRunDto {
   noMatch: number;
   /** Listings with at least one Suggested Alternative candidate. */
   withAlternatives: number;
+  /** Suggested Alternative pairs between items after the run, each counted once (FOR-416). */
+  alternativePairs: number;
   /** Listings a pack quantity was read from the name for. */
   packSuggestions: number;
   aiJudged: number;
@@ -1130,6 +1132,51 @@ export async function mergeCatalogueItems(
   const { data } = await getApiClient().post<{ data: CatalogueItemMergeDto }>(
     MATERIALS_PATHS.CATALOGUE_ITEM_MERGES,
     input,
+    config,
+  );
+  return data.data;
+}
+
+// ── Suggested Alternatives (FOR-416) ─────────────────────────────────────────
+
+/**
+ * A Master Catalogue item from another manufacturer that matching found very
+ * similar. Nobody has checked the pair: show it as a similar item, never as an
+ * interchangeable one.
+ */
+export interface SuggestedAlternativeDto {
+  id: string;
+  internalId: string | null;
+  name: string;
+  manufacturer: string | null;
+  manufacturerPartNumber: string | null;
+  /** The Base Unit, the same as the item asked about. */
+  uom: string;
+  imageUrl: string | null;
+  description: string | null;
+  /** 0–1: how alike the two names are. */
+  similarity: number;
+}
+
+export interface SuggestedAlternativesForItemDto {
+  materialId: string;
+  internalId: string | null;
+  /** Empty when matching found none. */
+  alternatives: SuggestedAlternativeDto[];
+}
+
+/** Only Master Catalogue items are answered; a private material is left out. */
+export interface SuggestedAlternativesLookupResultDto {
+  items: SuggestedAlternativesForItemDto[];
+}
+
+export async function lookupSuggestedAlternatives(
+  materialIds: string[],
+  config?: AxiosRequestConfig,
+): Promise<SuggestedAlternativesLookupResultDto> {
+  const { data } = await getApiClient().post<{ data: SuggestedAlternativesLookupResultDto }>(
+    MATERIALS_PATHS.SUGGESTED_ALTERNATIVES,
+    { materialIds },
     config,
   );
   return data.data;

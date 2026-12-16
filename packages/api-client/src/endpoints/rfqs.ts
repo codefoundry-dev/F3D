@@ -554,6 +554,8 @@ export async function confirmBulkSuggestions(
 // ── Line Item CRUD ──────────────────────────────────────────────────────────
 
 export interface UpdateLineItemPayload {
+  /** Swap another catalogue item in (drafts only): the line takes its codes and description. */
+  materialId?: string;
   materialName?: string;
   quantity?: number;
   unit?: string;

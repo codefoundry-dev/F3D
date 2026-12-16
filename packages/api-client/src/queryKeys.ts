@@ -103,6 +103,8 @@ export const queryKeys = {
       [...queryKeys.materials.all(), 'merge-preview', retiredId, survivingId] as const,
     facets: () => [...queryKeys.materials.all(), 'facets'] as const,
     suggestions: (query: string) => [...queryKeys.materials.all(), 'suggestions', query] as const,
+    suggestedAlternatives: (materialIds: string[]) =>
+      [...queryKeys.materials.all(), 'suggested-alternatives', materialIds] as const,
     changeRequests: (params?: Record<string, unknown>) =>
       [...queryKeys.materials.all(), 'change-requests', params] as const,
   },

@@ -10,6 +10,11 @@ import type { WizardLineItem } from './wizard-types';
 
 const mockUseRfqMaterialSuggestions = vi.hoisted(() => vi.fn());
 
+// Suggested Alternatives (FOR-416) have their own test; none here.
+vi.mock('./SuggestedAlternatives', () => ({
+  useSuggestedAlternatives: () => new Map(),
+  SuggestedAlternativesControl: () => null,
+}));
 vi.mock('@forethread/i18n', () => ({
   useTranslation: () => ({
     t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key,
