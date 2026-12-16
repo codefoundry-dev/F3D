@@ -424,3 +424,6 @@ export { useDropdown } from './hooks/useDropdown';
 export { useColumnResize } from './hooks/useColumnResize';
 export type { UseColumnResizeOptions } from './hooks/useColumnResize';
 export { useColumnDragDrop } from './hooks/useColumnDragDrop';
+
+// Lazy loading
+export { lazyWithReload } from './lib/lazyWithReload';

@@ -1,6 +1,6 @@
 import { UserRole } from '@forethread/shared-types/client';
-import { AuthPageLoader, PageLoader } from '@forethread/ui-components';
-import { lazy, Suspense } from 'react';
+import { AuthPageLoader, PageLoader, lazyWithReload } from '@forethread/ui-components';
+import { Suspense } from 'react';
 import type { RouteObject } from 'react-router-dom';
 
 import { ComingSoon } from '@/shared/components/ComingSoon';
@@ -13,149 +13,191 @@ import { Forbidden, PermissionRoute, RoleRoute } from '@/shared/role';
 import { HomeRedirect } from './HomeRedirect';
 import { ROUTES } from './route-config';
 
-const LoginPage = lazy(() => import('@/features/auth/ui/LoginPage'));
-const VerifyOtpPage = lazy(() => import('@/features/auth/ui/VerifyOtpPage'));
-const ForgotPasswordPage = lazy(() => import('@/features/auth/ui/ForgotPasswordPage'));
-const ActivateAccountPage = lazy(() => import('@/features/auth/ui/ActivateAccountPage'));
-const ResetPasswordPage = lazy(() => import('@/features/auth/ui/ResetPasswordPage'));
-const UserProfilePage = lazy(() => import('@/features/profile/pages/UserProfilePage'));
-const SettingsPage = lazy(() => import('@/features/settings/pages/SettingsPage'));
-const RoleListPage = lazy(() => import('@/features/roles/pages/RoleListPage'));
-const PriceBooksPage = lazy(() => import('@/features/price-books/pages/PriceBooksPage'));
-const ImportPriceBookPage = lazy(() => import('@/features/price-books/pages/ImportPriceBookPage'));
-const PriceBookDetailPage = lazy(() => import('@/features/price-books/pages/PriceBookDetailPage'));
-const RoleEditPage = lazy(() => import('@/features/roles/pages/RoleEditPage'));
-const CustomRoleEditPage = lazy(() => import('@/features/roles/pages/CustomRoleEditPage'));
-const ProjectListPage = lazy(() => import('@/features/projects/pages/ProjectListPage'));
-const CreateProjectPage = lazy(() => import('@/features/projects/pages/CreateProjectPage'));
-const ProjectDetailPage = lazy(() => import('@/features/projects/pages/ProjectDetailPage'));
-const EditProjectPage = lazy(() => import('@/features/projects/pages/EditProjectPage'));
-const CreateBomPage = lazy(() => import('@/features/boms/pages/CreateBomPage'));
-const BomDetailPage = lazy(() => import('@/features/boms/pages/BomDetailPage'));
-const EditBomPage = lazy(() => import('@/features/boms/pages/EditBomPage'));
-const RfqListRoleSwitch = lazy(() => import('@/features/rfqs/RfqListRoleSwitch'));
-const RfqDetailRoleSwitch = lazy(() => import('@/features/rfqs/RfqDetailRoleSwitch'));
-const MaterialDetailRoleSwitch = lazy(() => import('@/features/rfqs/MaterialDetailRoleSwitch'));
-const CreateRfqPage = lazy(() => import('@/features/rfqs/buyer/pages/CreateRfqPage'));
-const BomConversionPage = lazy(() => import('@/features/rfqs/buyer/pages/BomConversionPage'));
-const QuoteResponseDetailRoleSwitch = lazy(
+const LoginPage = lazyWithReload(() => import('@/features/auth/ui/LoginPage'));
+const VerifyOtpPage = lazyWithReload(() => import('@/features/auth/ui/VerifyOtpPage'));
+const ForgotPasswordPage = lazyWithReload(() => import('@/features/auth/ui/ForgotPasswordPage'));
+const ActivateAccountPage = lazyWithReload(() => import('@/features/auth/ui/ActivateAccountPage'));
+const ResetPasswordPage = lazyWithReload(() => import('@/features/auth/ui/ResetPasswordPage'));
+const UserProfilePage = lazyWithReload(() => import('@/features/profile/pages/UserProfilePage'));
+const SettingsPage = lazyWithReload(() => import('@/features/settings/pages/SettingsPage'));
+const RoleListPage = lazyWithReload(() => import('@/features/roles/pages/RoleListPage'));
+const PriceBooksPage = lazyWithReload(() => import('@/features/price-books/pages/PriceBooksPage'));
+const ImportPriceBookPage = lazyWithReload(
+  () => import('@/features/price-books/pages/ImportPriceBookPage'),
+);
+const PriceBookDetailPage = lazyWithReload(
+  () => import('@/features/price-books/pages/PriceBookDetailPage'),
+);
+const RoleEditPage = lazyWithReload(() => import('@/features/roles/pages/RoleEditPage'));
+const CustomRoleEditPage = lazyWithReload(
+  () => import('@/features/roles/pages/CustomRoleEditPage'),
+);
+const ProjectListPage = lazyWithReload(() => import('@/features/projects/pages/ProjectListPage'));
+const CreateProjectPage = lazyWithReload(
+  () => import('@/features/projects/pages/CreateProjectPage'),
+);
+const ProjectDetailPage = lazyWithReload(
+  () => import('@/features/projects/pages/ProjectDetailPage'),
+);
+const EditProjectPage = lazyWithReload(() => import('@/features/projects/pages/EditProjectPage'));
+const CreateBomPage = lazyWithReload(() => import('@/features/boms/pages/CreateBomPage'));
+const BomDetailPage = lazyWithReload(() => import('@/features/boms/pages/BomDetailPage'));
+const EditBomPage = lazyWithReload(() => import('@/features/boms/pages/EditBomPage'));
+const RfqListRoleSwitch = lazyWithReload(() => import('@/features/rfqs/RfqListRoleSwitch'));
+const RfqDetailRoleSwitch = lazyWithReload(() => import('@/features/rfqs/RfqDetailRoleSwitch'));
+const MaterialDetailRoleSwitch = lazyWithReload(
+  () => import('@/features/rfqs/MaterialDetailRoleSwitch'),
+);
+const CreateRfqPage = lazyWithReload(() => import('@/features/rfqs/buyer/pages/CreateRfqPage'));
+const BomConversionPage = lazyWithReload(
+  () => import('@/features/rfqs/buyer/pages/BomConversionPage'),
+);
+const QuoteResponseDetailRoleSwitch = lazyWithReload(
   () => import('@/features/rfqs/QuoteResponseDetailRoleSwitch'),
 );
-const RfqResponsePage = lazy(() => import('@/features/rfqs/vendor/pages/RfqResponsePage'));
-const GuestInvitationPage = lazy(() => import('@/features/rfqs/vendor/pages/GuestInvitationPage'));
-const GuestPurchaseOrderPage = lazy(
+const RfqResponsePage = lazyWithReload(
+  () => import('@/features/rfqs/vendor/pages/RfqResponsePage'),
+);
+const GuestInvitationPage = lazyWithReload(
+  () => import('@/features/rfqs/vendor/pages/GuestInvitationPage'),
+);
+const GuestPurchaseOrderPage = lazyWithReload(
   () => import('@/features/purchase-orders/vendor/pages/GuestPurchaseOrderPage'),
 );
-const GuestChangeRequestPage = lazy(
+const GuestChangeRequestPage = lazyWithReload(
   () => import('@/features/purchase-orders/vendor/pages/GuestChangeRequestPage'),
 );
-const PurchaseOrderListRoleSwitch = lazy(
+const PurchaseOrderListRoleSwitch = lazyWithReload(
   () => import('@/features/purchase-orders/PurchaseOrderListRoleSwitch'),
 );
-const PurchaseOrderDetailRoleSwitch = lazy(
+const PurchaseOrderDetailRoleSwitch = lazyWithReload(
   () => import('@/features/purchase-orders/PurchaseOrderDetailRoleSwitch'),
 );
-const PurchaseOrderCommsRoleSwitch = lazy(
+const PurchaseOrderCommsRoleSwitch = lazyWithReload(
   () => import('@/features/purchase-orders/PurchaseOrderCommsRoleSwitch'),
 );
-const CreatePurchaseOrderPage = lazy(
+const CreatePurchaseOrderPage = lazyWithReload(
   () => import('@/features/purchase-orders/buyer/pages/CreatePurchaseOrderPage'),
 );
-const ChangeRequestPage = lazy(
+const ChangeRequestPage = lazyWithReload(
   () => import('@/features/purchase-orders/vendor/pages/ChangeRequestPage'),
 );
-const ChangePurchaseOrderPage = lazy(
+const ChangePurchaseOrderPage = lazyWithReload(
   () => import('@/features/purchase-orders/buyer/pages/ChangePurchaseOrderPage'),
 );
-const BulkOrderListRoleSwitch = lazy(
+const BulkOrderListRoleSwitch = lazyWithReload(
   () => import('@/features/bulk-orders/BulkOrderListRoleSwitch'),
 );
-const BulkOrderDetailRoleSwitch = lazy(
+const BulkOrderDetailRoleSwitch = lazyWithReload(
   () => import('@/features/bulk-orders/BulkOrderDetailRoleSwitch'),
 );
-const BulkOrderChangeRoleSwitch = lazy(
+const BulkOrderChangeRoleSwitch = lazyWithReload(
   () => import('@/features/bulk-orders/BulkOrderChangeRoleSwitch'),
 );
-const BulkOrderReviewChangeRoleSwitch = lazy(
+const BulkOrderReviewChangeRoleSwitch = lazyWithReload(
   () => import('@/features/bulk-orders/BulkOrderReviewChangeRoleSwitch'),
 );
-const BulkOrderCreatePage = lazy(
+const BulkOrderCreatePage = lazyWithReload(
   () => import('@/features/bulk-orders/buyer/pages/BulkOrderCreatePage'),
 );
-const BulkOrderDrawdownPage = lazy(
+const BulkOrderDrawdownPage = lazyWithReload(
   () => import('@/features/bulk-orders/buyer/pages/BulkOrderDrawdownPage'),
 );
-const BulkOrderEditPage = lazy(
+const BulkOrderEditPage = lazyWithReload(
   () => import('@/features/bulk-orders/buyer/pages/BulkOrderEditPage'),
 );
-const DeliveriesListPage = lazy(() => import('@/features/deliveries/pages/DeliveriesListPage'));
-const CreateDeliveryReportPage = lazy(
+const DeliveriesListPage = lazyWithReload(
+  () => import('@/features/deliveries/pages/DeliveriesListPage'),
+);
+const CreateDeliveryReportPage = lazyWithReload(
   () => import('@/features/deliveries/pages/CreateDeliveryReportPage'),
 );
-const DeliveryReportDetailPage = lazy(
+const DeliveryReportDetailPage = lazyWithReload(
   () => import('@/features/deliveries/pages/DeliveryReportDetailPage'),
 );
-const PublicDeliveryPage = lazy(() => import('@/features/deliveries/public/PublicDeliveryPage'));
-const DeliveryHomePage = lazy(() => import('@/features/deliveries/public/DeliveryHomePage'));
-const MaterialRequestListRoleSwitch = lazy(
+const PublicDeliveryPage = lazyWithReload(
+  () => import('@/features/deliveries/public/PublicDeliveryPage'),
+);
+const DeliveryHomePage = lazyWithReload(
+  () => import('@/features/deliveries/public/DeliveryHomePage'),
+);
+const MaterialRequestListRoleSwitch = lazyWithReload(
   () => import('@/features/material-requests/MaterialRequestListRoleSwitch'),
 );
-const MaterialRequestDetailPage = lazy(
+const MaterialRequestDetailPage = lazyWithReload(
   () => import('@/features/material-requests/officer/pages/MaterialRequestDetailPage'),
 );
-const JobPickerPage = lazy(() => import('@/features/material-requests/pages/JobPickerPage'));
-const JobOverviewPage = lazy(() => import('@/features/material-requests/pages/JobOverviewPage'));
-const RequestMaterialsPage = lazy(
+const JobPickerPage = lazyWithReload(
+  () => import('@/features/material-requests/pages/JobPickerPage'),
+);
+const JobOverviewPage = lazyWithReload(
+  () => import('@/features/material-requests/pages/JobOverviewPage'),
+);
+const RequestMaterialsPage = lazyWithReload(
   () => import('@/features/material-requests/pages/RequestMaterialsPage'),
 );
-const RequestConfirmationPage = lazy(
+const RequestConfirmationPage = lazyWithReload(
   () => import('@/features/material-requests/pages/RequestConfirmationPage'),
 );
-const InvoiceListRoleSwitch = lazy(() => import('@/features/invoices/InvoiceListRoleSwitch'));
-const InvoiceDetailRoleSwitch = lazy(() => import('@/features/invoices/InvoiceDetailRoleSwitch'));
-const UploadInvoicePage = lazy(() => import('@/features/invoices/buyer/pages/UploadInvoicePage'));
-const VendorListPage = lazy(() => import('@/features/vendors/pages/VendorListPage'));
-const CreateVendorPage = lazy(() => import('@/features/vendors/pages/CreateVendorPage'));
-const ImportSuppliersPage = lazy(() => import('@/features/vendors/pages/ImportSuppliersPage'));
-const VendorProfilePage = lazy(() => import('@/features/vendors/pages/VendorProfilePage'));
-const VendorRepresentativeDetailPage = lazy(
+const InvoiceListRoleSwitch = lazyWithReload(
+  () => import('@/features/invoices/InvoiceListRoleSwitch'),
+);
+const InvoiceDetailRoleSwitch = lazyWithReload(
+  () => import('@/features/invoices/InvoiceDetailRoleSwitch'),
+);
+const UploadInvoicePage = lazyWithReload(
+  () => import('@/features/invoices/buyer/pages/UploadInvoicePage'),
+);
+const VendorListPage = lazyWithReload(() => import('@/features/vendors/pages/VendorListPage'));
+const CreateVendorPage = lazyWithReload(() => import('@/features/vendors/pages/CreateVendorPage'));
+const ImportSuppliersPage = lazyWithReload(
+  () => import('@/features/vendors/pages/ImportSuppliersPage'),
+);
+const VendorProfilePage = lazyWithReload(
+  () => import('@/features/vendors/pages/VendorProfilePage'),
+);
+const VendorRepresentativeDetailPage = lazyWithReload(
   () => import('@/features/vendors/pages/VendorRepresentativeDetailPage'),
 );
-const MaterialCataloguePage = lazy(
+const MaterialCataloguePage = lazyWithReload(
   () => import('@/features/material-catalogue/pages/MaterialCataloguePage'),
 );
-const MaterialDetailPage = lazy(
+const MaterialDetailPage = lazyWithReload(
   () => import('@/features/material-catalogue/pages/MaterialDetailPage'),
 );
-const CreateMaterialPage = lazy(
+const CreateMaterialPage = lazyWithReload(
   () => import('@/features/material-catalogue/pages/CreateMaterialPage'),
 );
-const EditMaterialCorePage = lazy(
+const EditMaterialCorePage = lazyWithReload(
   () => import('@/features/material-catalogue/pages/EditMaterialCorePage'),
 );
-const EditMaterialAdditionalPage = lazy(
+const EditMaterialAdditionalPage = lazyWithReload(
   () => import('@/features/material-catalogue/pages/EditMaterialAdditionalPage'),
 );
-const MaterialListDetailPage = lazy(
+const MaterialListDetailPage = lazyWithReload(
   () => import('@/features/material-catalogue/pages/MaterialListDetailPage'),
 );
-const UploadMaterialFilePage = lazy(
+const UploadMaterialFilePage = lazyWithReload(
   () => import('@/features/material-catalogue/pages/UploadMaterialFilePage'),
 );
-const LoadSupplierListingsPage = lazy(
+const LoadSupplierListingsPage = lazyWithReload(
   () => import('@/features/material-catalogue/pages/LoadSupplierListingsPage'),
 );
-const MatchReviewPage = lazy(() => import('@/features/material-catalogue/pages/MatchReviewPage'));
-const UserListRoleSwitch = lazy(() => import('@/features/users/UserListRoleSwitch'));
-const UserDetailRoleSwitch = lazy(() => import('@/features/users/UserDetailRoleSwitch'));
-const CompanyDetailPage = lazy(() => import('@/features/companies/pages/CompanyDetailPage'));
-const AdminPanelPage = lazy(() => import('@/features/admin-panel/pages/AdminPanelPage'));
-const CompanyProfileRoleSwitch = lazy(
+const MatchReviewPage = lazyWithReload(
+  () => import('@/features/material-catalogue/pages/MatchReviewPage'),
+);
+const UserListRoleSwitch = lazyWithReload(() => import('@/features/users/UserListRoleSwitch'));
+const UserDetailRoleSwitch = lazyWithReload(() => import('@/features/users/UserDetailRoleSwitch'));
+const CompanyDetailPage = lazyWithReload(
+  () => import('@/features/companies/pages/CompanyDetailPage'),
+);
+const AdminPanelPage = lazyWithReload(() => import('@/features/admin-panel/pages/AdminPanelPage'));
+const CompanyProfileRoleSwitch = lazyWithReload(
   () => import('@/features/company-profile/CompanyProfileRoleSwitch'),
 );
 
 // DEV-only design-system playground (mounted at /__ds below; never in prod).
-const DesignSystemPlayground = lazy(() => import('@/shared/dev/DesignSystemPlayground'));
+const DesignSystemPlayground = lazyWithReload(() => import('@/shared/dev/DesignSystemPlayground'));
 
 // ── Allowed-role sets, derived from each role's app today ───────────
 // (Source of truth for the migration; see apps/web/MIGRATION.md.)

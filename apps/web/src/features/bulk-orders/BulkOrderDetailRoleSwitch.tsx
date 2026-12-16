@@ -1,10 +1,13 @@
 import { UserRole } from '@forethread/shared-types/client';
-import { lazy, Suspense } from 'react';
+import { lazyWithReload } from '@forethread/ui-components';
+import { Suspense } from 'react';
 
 import { RoleSwitch } from '@/shared/role';
 
-const BuyerBulkOrderDetailPage = lazy(() => import('./buyer/pages/BulkOrderDetailPage'));
-const VendorBulkOrderDetailPage = lazy(() => import('./vendor/pages/BulkOrderDetailPage'));
+const BuyerBulkOrderDetailPage = lazyWithReload(() => import('./buyer/pages/BulkOrderDetailPage'));
+const VendorBulkOrderDetailPage = lazyWithReload(
+  () => import('./vendor/pages/BulkOrderDetailPage'),
+);
 
 export default function BulkOrderDetailRoleSwitch() {
   return (

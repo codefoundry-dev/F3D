@@ -1,11 +1,12 @@
 import { UserRole } from '@forethread/shared-types/client';
-import { lazy, Suspense } from 'react';
+import { lazyWithReload } from '@forethread/ui-components';
+import { Suspense } from 'react';
 
 import { RoleSwitch } from '@/shared/role';
 
-const BuyerInvoiceDetailPage = lazy(() => import('./buyer/pages/InvoiceDetailPage'));
-const FinanceInvoiceDetailPage = lazy(() => import('./finance/pages/InvoiceDetailPage'));
-const VendorInvoiceDetailPage = lazy(() => import('./vendor/pages/InvoiceDetailPage'));
+const BuyerInvoiceDetailPage = lazyWithReload(() => import('./buyer/pages/InvoiceDetailPage'));
+const FinanceInvoiceDetailPage = lazyWithReload(() => import('./finance/pages/InvoiceDetailPage'));
+const VendorInvoiceDetailPage = lazyWithReload(() => import('./vendor/pages/InvoiceDetailPage'));
 
 export default function InvoiceDetailRoleSwitch() {
   return (

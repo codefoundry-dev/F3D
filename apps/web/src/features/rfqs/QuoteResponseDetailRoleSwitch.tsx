@@ -1,11 +1,14 @@
 import { UserRole } from '@forethread/shared-types/client';
-import { lazy, Suspense } from 'react';
+import { lazyWithReload } from '@forethread/ui-components';
+import { Suspense } from 'react';
 import { generatePath, Navigate, useParams } from 'react-router-dom';
 
 import { RFQ_MESSAGES_HASH, ROUTES } from '@/app/route-config';
 import { RoleSwitch } from '@/shared/role';
 
-const BuyerQuoteResponseDetailPage = lazy(() => import('./buyer/pages/QuoteResponseDetailPage'));
+const BuyerQuoteResponseDetailPage = lazyWithReload(
+  () => import('./buyer/pages/QuoteResponseDetailPage'),
+);
 
 /**
  * A vendor has no per-quote page — their side of the buyer↔vendor conversation
