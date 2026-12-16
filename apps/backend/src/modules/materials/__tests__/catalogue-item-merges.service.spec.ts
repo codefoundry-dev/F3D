@@ -13,6 +13,7 @@ const mockPrisma = {
   bomItem: table(),
   materialListItem: table(),
   materialFavourite: table(),
+  materialAttributeValue: { findMany: jest.fn(), updateMany: jest.fn() },
 };
 const mockAudit = { log: jest.fn() };
 
@@ -72,7 +73,19 @@ describe('CatalogueItemMergesService', () => {
       model.updateMany.mockResolvedValue({ count: i + 1 });
       model.deleteMany.mockResolvedValue({ count: 0 });
     });
+    mockPrisma.materialAttributeValue.findMany.mockResolvedValue([]);
     givenItems(item('old'), item('keep'));
+  });
+
+  it('moves the checked attribute values the surviving item does not have (FOR-429)', async () => {
+    mockPrisma.materialAttributeValue.findMany.mockResolvedValue([{ name: 'Rated current' }]);
+
+    await service.merge(PAIR, superAdmin as never);
+
+    expect(mockPrisma.materialAttributeValue.updateMany).toHaveBeenCalledWith({
+      where: { materialId: 'old', name: { notIn: ['Rated current'] } },
+      data: { materialId: 'keep' },
+    });
   });
 
   it('is for the super admin only', async () => {

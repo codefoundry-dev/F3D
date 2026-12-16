@@ -77,6 +77,8 @@ export const PERMISSIONS = {
   // role granted these keys still cannot use them.
   'material.listSupplierListings': 'List the supplier listings of a Master Catalogue item',
   'material.manageSupplierListings': 'Add, edit and remove supplier listings',
+  // Checked attribute values (FOR-429) are SUPER_ADMIN only in the same way.
+  'material.manageAttributes': 'Check and correct the attribute values of a Master Catalogue item',
 
   // ── Material lists (US 5.05 + 4.03) ─────────────────────────────────────
   'materialList.list': 'List saved material lists',

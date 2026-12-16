@@ -8,6 +8,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 
 import { CatalogueItemAlternativesService } from './catalogue-item-alternatives.service';
 import { CatalogueItemMergesService } from './catalogue-item-merges.service';
+import { MaterialAttributeValuesService } from './material-attribute-values.service';
 import { MaterialCategoriesService } from './material-categories.service';
 import { MaterialStatusService } from './material-status.service';
 import { MaterialsController } from './materials.controller';
@@ -47,6 +48,7 @@ import { SupplierListingsService } from './supplier-listings.service';
     SupplierListingReviewsService,
     CatalogueItemMergesService,
     CatalogueItemAlternativesService,
+    MaterialAttributeValuesService,
   ],
   exports: [MaterialsService, SupplierListingsService],
 })

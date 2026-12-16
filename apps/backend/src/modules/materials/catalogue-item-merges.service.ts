@@ -127,6 +127,16 @@ export class CatalogueItemMergesService {
         data: { materialId: to },
       });
 
+      // A value checked on the survivor wins over one checked on the retired item.
+      const checked = await tx.materialAttributeValue.findMany({
+        where: { materialId: to },
+        select: { name: true },
+      });
+      await tx.materialAttributeValue.updateMany({
+        where: { materialId: from, name: { notIn: checked.map((value) => value.name) } },
+        data: { materialId: to },
+      });
+
       // Items merged into the retired one earlier now lead straight to the survivor.
       await tx.material.updateMany({ where: { mergedIntoId: from }, data: { mergedIntoId: to } });
       await tx.material.update({

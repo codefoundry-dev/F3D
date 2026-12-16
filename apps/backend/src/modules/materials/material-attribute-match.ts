@@ -1,5 +1,7 @@
 import type { MaterialAttributeDto } from '@forethread/shared-types';
 
+type AttributeValue = Pick<MaterialAttributeDto, 'name' | 'level' | 'value'>;
+
 /**
  * Compares the attributes of two products of one Material Type.
  *
@@ -90,8 +92,8 @@ export function compareValues(a: string, b: string): ValueRelation {
 
 /** Compare two attribute lists of one type. */
 export function compareAttributes(
-  a: readonly MaterialAttributeDto[],
-  b: readonly MaterialAttributeDto[],
+  a: readonly AttributeValue[],
+  b: readonly AttributeValue[],
 ): AttributeComparison {
   const values = new Map(b.map((attribute) => [attribute.name, attribute.value]));
   const result: AttributeComparison = { agreed: [], conflicts: [], unknown: [], differences: [] };

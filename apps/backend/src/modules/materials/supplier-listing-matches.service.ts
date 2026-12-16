@@ -484,6 +484,7 @@ export class SupplierListingMatchesService implements OnModuleInit {
         subCategory: true,
         description: true,
         category: { select: { name: true } },
+        attributeValues: { select: { name: true, value: true, checkedAt: true } },
       },
       orderBy: { id: 'asc' },
     });
@@ -497,6 +498,7 @@ export class SupplierListingMatchesService implements OnModuleInit {
       categoryName: row.category.name,
       subCategory: row.subCategory,
       description: row.description,
+      checked: row.attributeValues,
     }));
   }
 

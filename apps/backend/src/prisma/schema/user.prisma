@@ -74,6 +74,7 @@ model User {
   reviewedInvoices     Invoice[]         @relation("InvoiceReviewedBy")
   createdMaterials     Material[]        @relation("MaterialCreatedBy")
   mergedMaterials      Material[]        @relation("MaterialMergedBy")
+  checkedAttributes    MaterialAttributeValue[] @relation("MaterialAttributeValueCheckedBy")
   createdSupplierListings SupplierListing[] @relation("SupplierListingCreatedBy")
   createdSupplierListingLoads SupplierListingLoad[] @relation("SupplierListingLoadCreatedBy")
   createdSupplierListingMatchRuns SupplierListingMatchRun[] @relation("SupplierListingMatchRunCreatedBy")

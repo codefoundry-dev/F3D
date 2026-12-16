@@ -30,6 +30,8 @@ export interface AttributeSource {
   subCategory: string | null;
   name: string;
   description: string | null;
+  /** Values a super admin checked. They are used instead of what the text states. */
+  checked?: ReadonlyArray<{ name: string; value: string | null; checkedAt: Date }>;
 }
 
 /** The description as plain text: suppliers send it with HTML tags. */
@@ -41,8 +43,9 @@ function plainText(html: string | null): string {
 }
 
 /**
- * The attributes of the item's type, most important first, each with the value
- * its text states or null. Empty when the type has no attribute list.
+ * The attributes of the item's type, most important first, each with its checked
+ * value, or else the value its text states, or null. Empty when the type has no
+ * attribute list.
  */
 export function readMaterialAttributes(item: AttributeSource): MaterialAttributeDto[] {
   const types = Object.hasOwn(CATALOGUE, item.categoryName) ? CATALOGUE[item.categoryName] : {};
@@ -51,7 +54,11 @@ export function readMaterialAttributes(item: AttributeSource): MaterialAttribute
 
   const attributes = new Set([...type.must, ...type.compare, ...type.info]);
   const description = plainText(item.description);
+  const checked = new Map(item.checked?.map((value) => [value.name, value]));
   const read = (name: string, level: MaterialAttributeDto['level']): MaterialAttributeDto => {
+    const sure = checked.get(name);
+    if (sure) return { name, level, value: sure.value, checkedAt: sure.checkedAt.toISOString() };
+
     const reader = Object.hasOwn(READERS, name) ? READERS[name] : undefined;
     const context = { category: item.categoryName, type: item.subCategory ?? '', attributes };
     const inName: ReadContext = { ...context, from: 'name' };
@@ -67,7 +74,7 @@ export function readMaterialAttributes(item: AttributeSource): MaterialAttribute
     if (value === undefined && !NAME_ONLY.has(name)) {
       value = reader?.(description, { ...context, from: 'description' });
     }
-    return { name, level, value: value ?? null };
+    return { name, level, value: value ?? null, checkedAt: null };
   };
   return [
     ...type.must.map((name) => read(name, 'MUST')),

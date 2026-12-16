@@ -1,4 +1,4 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
@@ -13,6 +13,7 @@ import {
   IsUUID,
   Max,
   MaxLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
@@ -523,14 +524,32 @@ export interface MaterialListItemDto {
 }
 
 /**
- * One attribute of a material's type, and the value its name or description
- * states. `level` says how much it matters when two items are compared: MUST
+ * One attribute of a material's type, and its value: the one a super admin
+ * checked, or else what the item's name or description states. `level` says how much it matters when two items are compared: MUST
  * agree, COMPARE when both state it, INFO is for reading only.
  */
 export interface MaterialAttributeDto {
   name: string;
   level: 'MUST' | 'COMPARE' | 'INFO';
   value: string | null;
+  /** When a super admin checked the value; null when it is only read from the text. */
+  checkedAt: string | null;
+}
+
+/** Check or correct one attribute value of a Master Catalogue item (FOR-429). */
+export class CheckMaterialAttributeDto {
+  /** The attribute's name, e.g. "Conductor size". */
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  name!: string;
+
+  /** The right value. Null or empty: checked, and the value is not known. */
+  @ApiProperty({ type: String, nullable: true })
+  @ValidateIf((dto: CheckMaterialAttributeDto) => dto.value !== null)
+  @IsString()
+  @MaxLength(255)
+  value!: string | null;
 }
 
 /** Full material detail (US 4.01). */

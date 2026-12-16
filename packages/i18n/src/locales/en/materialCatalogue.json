@@ -212,13 +212,33 @@
   },
   "attributes": {
     "title": "Attributes",
-    "subtitle": "What to compare for {{type}}. Values are read from the item's name and description.",
+    "subtitle": "What to compare for {{type}}. Values are read from the item's name and description, unless marked as checked.",
     "levels": {
       "MUST": "Must match",
       "COMPARE": "Also compared",
       "INFO": "Other details"
     },
     "notRecorded": "Not recorded",
+    "notKnown": "Not known",
+    "checked": "Checked",
+    "checkedOn": "Checked on {{date}}",
+    "checkAria": "Check {{name}}",
+    "modal": {
+      "title": "Check an attribute",
+      "subtitle": "The value you save is used on this page and in the next match run, in place of the one read from the text.",
+      "hint": "Write it the way other items do, for example 2.5 mm². Leave it empty if the value shown is wrong and you do not know the right one.",
+      "save": "Save as checked",
+      "saveNotKnown": "Save as not known",
+      "undo": "Undo the check",
+      "cancel": "Cancel"
+    },
+    "toasts": {
+      "checked": "{{name}} checked",
+      "unchecked": "{{name}} is read from the text again"
+    },
+    "errors": {
+      "saveFailed": "The value could not be saved. Try again."
+    },
     "showEmpty_one": "Show {{count}} more with no value",
     "showEmpty_other": "Show {{count}} more with no value",
     "hideEmpty": "Hide those with no value"

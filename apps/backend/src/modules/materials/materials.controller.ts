@@ -1,5 +1,6 @@
 import {
   CatalogueImportRequestDto,
+  CheckMaterialAttributeDto,
   CreateMaterialCategoryDto,
   CreateMaterialDto,
   CreateSupplierListingDto,
@@ -33,6 +34,7 @@ import { RequirePermissions } from '../../common/permissions';
 
 import { SuggestedAlternativesLookupDto } from './catalogue-item-alternatives.dto';
 import { CatalogueItemAlternativesService } from './catalogue-item-alternatives.service';
+import { MaterialAttributeValuesService } from './material-attribute-values.service';
 import { MaterialCategoriesService } from './material-categories.service';
 import { MaterialStatusService } from './material-status.service';
 import { MaterialsService } from './materials.service';
@@ -48,6 +50,7 @@ export class MaterialsController {
     private readonly materialCategoriesService: MaterialCategoriesService,
     private readonly supplierListingsService: SupplierListingsService,
     private readonly alternatives: CatalogueItemAlternativesService,
+    private readonly attributeValues: MaterialAttributeValuesService,
   ) {}
 
   // ── GET /v1/materials ───────────────────────────────────────────────────────
@@ -328,6 +331,35 @@ export class MaterialsController {
   @ApiResponse({ status: 200, description: 'Material unfavourited' })
   async removeFavourite(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.materialsService.removeFavourite(id, user);
+  }
+
+  // ── Checked attribute values (FOR-429) ─────────────────────────────────────────
+
+  @Put(':id/attributes')
+  @RequirePermissions('material.manageAttributes')
+  @ApiOperation({ summary: 'Check or correct one attribute value of a Catalogue Item' })
+  @ApiResponse({ status: 200, description: "The item's attributes" })
+  @ApiResponse({ status: 400, description: 'Not an attribute of the type, or not a Master item' })
+  @ApiResponse({ status: 404, description: 'Material not found' })
+  async checkAttribute(
+    @Param('id') id: string,
+    @Body() dto: CheckMaterialAttributeDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.attributeValues.check(id, dto, user);
+  }
+
+  @Delete(':id/attributes')
+  @RequirePermissions('material.manageAttributes')
+  @ApiOperation({ summary: 'Forget a checked attribute value and read it from the text again' })
+  @ApiResponse({ status: 200, description: "The item's attributes" })
+  @ApiResponse({ status: 404, description: 'Material not found' })
+  async uncheckAttribute(
+    @Param('id') id: string,
+    @Query('name') name: string | undefined,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.attributeValues.uncheck(id, name, user);
   }
 
   // ── Supplier Listings (FOR-410, ADR-0021) ──────────────────────────────────────

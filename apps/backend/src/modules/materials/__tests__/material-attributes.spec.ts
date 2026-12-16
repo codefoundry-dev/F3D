@@ -31,13 +31,40 @@ describe('readMaterialAttributes', () => {
     });
 
     expect(attributes.slice(0, 2)).toEqual([
-      { name: 'Conductor size', level: 'MUST', value: '2.5 mm²' },
-      { name: 'Core colour', level: 'MUST', value: 'Blue' },
+      { name: 'Conductor size', level: 'MUST', value: '2.5 mm²', checkedAt: null },
+      { name: 'Core colour', level: 'MUST', value: 'Blue', checkedAt: null },
     ]);
     const levels = attributes.map((a) => a.level);
     expect(levels).toEqual([...levels].sort((a, b) => 'MCI'.indexOf(a[0]) - 'MCI'.indexOf(b[0])));
     // An attribute the text says nothing about is still listed.
-    expect(attributes).toContainEqual({ name: 'Standards', level: 'INFO', value: null });
+    expect(attributes).toContainEqual({
+      name: 'Standards',
+      level: 'INFO',
+      value: null,
+      checkedAt: null,
+    });
+  });
+
+  it('uses a checked value instead of what the text states (FOR-429)', () => {
+    const checkedAt = new Date('2026-12-16T10:00:00Z');
+    const attributes = readMaterialAttributes({
+      categoryName: 'Cable',
+      subCategory: 'Building Wire',
+      name: 'Cable Building Wire 2.5mm 7/067 1C 500M Blue',
+      description: null,
+      checked: [
+        { name: 'Conductor size', value: '4 mm²', checkedAt },
+        { name: 'Core colour', value: null, checkedAt },
+        { name: 'Left over from another type', value: 'x', checkedAt },
+      ],
+    });
+
+    const at = checkedAt.toISOString();
+    expect(attributes.slice(0, 2)).toEqual([
+      { name: 'Conductor size', level: 'MUST', value: '4 mm²', checkedAt: at },
+      { name: 'Core colour', level: 'MUST', value: null, checkedAt: at },
+    ]);
+    expect(attributes.some((a) => a.name.startsWith('Left over'))).toBe(false);
   });
 
   it.each([null, 'No such type', 'constructor'])('gives none for the type %s', (subCategory) => {

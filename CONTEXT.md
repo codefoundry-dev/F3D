@@ -291,6 +291,11 @@ interchangeable: the buyer decides, and may swap it in. Both items must share a 
 both must be in the **Master Catalogue**. _Avoid_: substitute (that is the item a _vendor_ proposes
 on a quote), equivalent (claims more than is known).
 
+**Checked Value**: An attribute value of a **Catalogue Item** that the super admin confirmed or
+corrected. It is used in place of the value read from the item's name and description, on the
+material page and in matching. "Not known" is also a Checked Value: the reading was wrong and the
+right value is not known. _Avoid_: verified, approved.
+
 **Company Catalogue**: A single company's own private materials, visible to that company only. Phase
 3 does not normalise it.
 

@@ -295,7 +295,12 @@ export default function MaterialDetailPage() {
       </section>
 
       {material.subCategory && !!material.attributes?.length && (
-        <MaterialAttributesSection type={material.subCategory} attributes={material.attributes} />
+        <MaterialAttributesSection
+          materialId={material.id}
+          type={material.subCategory}
+          attributes={material.attributes}
+          canCheck={!material.companyId && has('material.manageAttributes')}
+        />
       )}
 
       {showSupplierListings && (

@@ -1,6 +1,6 @@
 import * as apiClient from '@forethread/api-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,7 +8,13 @@ import MaterialDetailPage from './MaterialDetailPage';
 
 vi.mock('@forethread/api-client', async (importOriginal) => {
   const actual = await importOriginal<typeof apiClient>();
-  return { ...actual, getMaterial: vi.fn(), getSupplierListings: vi.fn() };
+  return {
+    ...actual,
+    getMaterial: vi.fn(),
+    getSupplierListings: vi.fn(),
+    checkMaterialAttribute: vi.fn(),
+    uncheckMaterialAttribute: vi.fn(),
+  };
 });
 
 const permissionSet = { current: new Set<string>() };
@@ -180,11 +186,11 @@ describe('MaterialDetailPage', () => {
 
   describe('attributes of the type', () => {
     const attributes: apiClient.MaterialAttributeDto[] = [
-      { name: 'Conductor size', level: 'MUST', value: '2.5 mm²' },
-      { name: 'Core colour', level: 'MUST', value: null },
-      { name: 'Insulation material', level: 'COMPARE', value: null },
-      { name: 'Stranding', level: 'COMPARE', value: '7/0.67' },
-      { name: 'Standards', level: 'INFO', value: null },
+      { name: 'Conductor size', level: 'MUST', value: '2.5 mm²', checkedAt: null },
+      { name: 'Core colour', level: 'MUST', value: null, checkedAt: null },
+      { name: 'Insulation material', level: 'COMPARE', value: null, checkedAt: null },
+      { name: 'Stranding', level: 'COMPARE', value: '7/0.67', checkedAt: null },
+      { name: 'Standards', level: 'INFO', value: null, checkedAt: null },
     ];
 
     it('lists every key attribute and the others that have a value', async () => {
@@ -210,6 +216,99 @@ describe('MaterialDetailPage', () => {
 
       fireEvent.click(screen.getByTestId('material-attributes-toggle'));
       expect(screen.queryByText('Standards')).not.toBeInTheDocument();
+    });
+
+    describe('checking a value (FOR-429)', () => {
+      const CHECKED_AT = '2026-12-16T10:00:00.000Z';
+      const check = vi.mocked(apiClient.checkMaterialAttribute);
+      const uncheck = vi.mocked(apiClient.uncheckMaterialAttribute);
+      const withFirst = (value: string | null, checkedAt: string | null) => [
+        { ...attributes[0], value, checkedAt },
+        ...attributes.slice(1),
+      ];
+      const open = async () =>
+        fireEvent.click(await screen.findByRole('button', { name: 'Check Conductor size' }));
+
+      beforeEach(() => {
+        check.mockReset();
+        uncheck.mockReset();
+        permissionSet.current = new Set(['material.read', 'material.manageAttributes']);
+        mockedGetMaterial.mockResolvedValue(detail({ subCategory: 'Building Wire', attributes }));
+      });
+
+      it('is offered only to people who may, and only on Master Catalogue items', async () => {
+        permissionSet.current = new Set(['material.read']);
+        const { unmount } = renderDetail();
+        await screen.findByTestId('material-attributes');
+        expect(screen.queryByRole('button', { name: /^Check / })).not.toBeInTheDocument();
+        unmount();
+
+        permissionSet.current = new Set(['material.read', 'material.manageAttributes']);
+        mockedGetMaterial.mockResolvedValue(
+          detail({ companyId: 'c-1', subCategory: 'Building Wire', attributes }),
+        );
+        renderDetail();
+        await screen.findByTestId('material-attributes');
+        expect(screen.queryByRole('button', { name: /^Check / })).not.toBeInTheDocument();
+      });
+
+      it('saves the corrected value and shows it as checked', async () => {
+        check.mockResolvedValue(withFirst('4 mm²', CHECKED_AT));
+        renderDetail();
+        await open();
+
+        const input = screen.getByTestId('check-attribute-value');
+        expect(input).toHaveValue('2.5 mm²');
+        expect(screen.queryByTestId('check-attribute-undo')).not.toBeInTheDocument();
+        fireEvent.change(input, { target: { value: ' 4 mm² ' } });
+        fireEvent.click(screen.getByTestId('check-attribute-save'));
+
+        expect(await screen.findByText('4 mm²')).toBeInTheDocument();
+        expect(screen.getByText('Checked')).toBeInTheDocument();
+        expect(screen.queryByTestId('check-attribute-form')).not.toBeInTheDocument();
+        expect(check.mock.calls[0].slice(0, 2)).toEqual([
+          'mat-1',
+          { name: 'Conductor size', value: '4 mm²' },
+        ]);
+      });
+
+      it('saves an empty value as not known', async () => {
+        check.mockResolvedValue(withFirst(null, CHECKED_AT));
+        renderDetail();
+        await open();
+
+        fireEvent.change(screen.getByTestId('check-attribute-value'), { target: { value: '' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save as not known' }));
+
+        expect(await screen.findByText('Not known')).toBeInTheDocument();
+        expect(check.mock.calls[0][1]).toEqual({ name: 'Conductor size', value: null });
+      });
+
+      it('goes back to the value read from the text', async () => {
+        mockedGetMaterial.mockResolvedValue(
+          detail({ subCategory: 'Building Wire', attributes: withFirst('4 mm²', CHECKED_AT) }),
+        );
+        uncheck.mockResolvedValue(attributes);
+        renderDetail();
+        await open();
+        fireEvent.click(screen.getByTestId('check-attribute-undo'));
+
+        expect(await screen.findByText('2.5 mm²')).toBeInTheDocument();
+        expect(screen.queryByText('Checked')).not.toBeInTheDocument();
+        expect(uncheck.mock.calls[0].slice(0, 2)).toEqual(['mat-1', 'Conductor size']);
+      });
+
+      it('keeps the form open and says so when saving fails', async () => {
+        check.mockRejectedValue(new Error('offline'));
+        renderDetail();
+        await open();
+        fireEvent.click(screen.getByTestId('check-attribute-save'));
+
+        await waitFor(() =>
+          expect(screen.getByRole('alert')).toHaveTextContent('The value could not be saved'),
+        );
+        expect(screen.getByTestId('check-attribute-form')).toBeInTheDocument();
+      });
     });
 
     it('is left out when the type has no attribute list', async () => {
