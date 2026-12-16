@@ -313,6 +313,16 @@
     "cancel": "Cancel",
     "confirm": "Create purchase order"
   },
+  "scan": {
+    "inactiveTitle": "This QR code no longer works",
+    "inactiveHint": "It was replaced or turned off. Ask the project team for the current code.",
+    "noAccessTitle": "You can't request materials for this project",
+    "noAccessHint": "You need to be assigned to the project and allowed to raise material requests. Ask the project team to add you.",
+    "failedTitle": "We couldn't open this project",
+    "failedHint": "Check your connection and try again.",
+    "tryAgain": "Try again",
+    "goHome": "Go to Forethread"
+  },
   "auditActions": {
     "created": "Request created",
     "submitted": "Submitted for approval",

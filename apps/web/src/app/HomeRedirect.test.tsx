@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAuthStore } from '@/features/auth/state/auth.store';
+import { clearReturnPath, saveReturnPath } from '@/shared/auth/returnPath';
 
 import { HomeRedirect } from './HomeRedirect';
 
@@ -32,6 +33,7 @@ function renderHome() {
         <Route path="/" element={<HomeRedirect />} />
         <Route path="/admin-panel" element={<div>admin-panel-page</div>} />
         <Route path="/invoices" element={<div>invoices-page</div>} />
+        <Route path="/request/:code" element={<div>scan-page</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -40,6 +42,14 @@ function renderHome() {
 describe('HomeRedirect', () => {
   beforeEach(() => {
     useAuthStore.getState().clearAuth();
+    clearReturnPath();
+  });
+
+  it('goes back to the scanned QR code that asked for the sign-in', () => {
+    setUser(UserRole.FOREMAN);
+    saveReturnPath('/request/abc');
+    renderHome();
+    expect(screen.getByText('scan-page')).toBeInTheDocument();
   });
 
   it('renders the role-switched dashboard for SUPER_ADMIN (home is /)', () => {

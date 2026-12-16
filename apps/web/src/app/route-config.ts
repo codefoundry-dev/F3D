@@ -25,6 +25,8 @@ export const ROUTES = {
   guestDelivery: '/delivery/:token',
   /** Start page of the installed delivery app (FOR-425); the manifest's start_url. */
   guestDeliveryHome: '/delivery',
+  /** Where a project's material request QR code points (FOR-426); needs a sign-in. */
+  materialRequestScan: '/request/:code',
   forbidden: '/forbidden',
 
   // ── RFQs ───────────────────────────────────────────────────────────

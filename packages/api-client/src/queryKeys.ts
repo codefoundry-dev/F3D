@@ -54,6 +54,7 @@ export const queryKeys = {
     list: (params?: Record<string, unknown>) =>
       [...queryKeys.projects.all(), 'list', params] as const,
     detail: (id: string) => [...queryKeys.projects.all(), id] as const,
+    requestCode: (id: string) => [...queryKeys.projects.detail(id), 'request-code'] as const,
   },
   users: {
     all: () => ['users'] as const,

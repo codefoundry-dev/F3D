@@ -77,6 +77,9 @@ export const PROJECTS_PATHS = {
   byId: (id: string) => `/projects/${id}`,
   members: (id: string) => `/projects/${id}/members`,
   member: (id: string, userId: string) => `/projects/${id}/members/${userId}`,
+  requestCode: (id: string) => `/projects/${id}/request-code`,
+  reissueRequestCode: (id: string) => `/projects/${id}/request-code/reissue`,
+  resolveRequestCode: (code: string) => `/projects/request-codes/${encodeURIComponent(code)}`,
 } as const;
 
 // ── BOMs (US 5.01) ──────────────────────────────────────────────────────────
