@@ -172,11 +172,19 @@ export interface MaterialDimensions {
 
 export type MaterialProperties = Record<string, string | number | null>;
 
-/** One attribute of a material's type, and the value its name or description states. */
+/** One attribute of a material's type, with its checked value or the one read from the text. */
 export interface MaterialAttributeDto {
   name: string;
   /** MUST agree for two items to be the same, COMPARE when both state it, INFO is for reading. */
   level: 'MUST' | 'COMPARE' | 'INFO';
+  value: string | null;
+  /** When a super admin checked the value; null when it is only read from the text. */
+  checkedAt: string | null;
+}
+
+export interface CheckMaterialAttributeInput {
+  name: string;
+  /** Null: checked, and the value is not known. */
   value: string | null;
 }
 
@@ -699,6 +707,35 @@ export async function deleteSupplierListing(
   const { data } = await getApiClient().delete<{ data: { success: true } }>(
     MATERIALS_PATHS.supplierListingById(materialId, listingId),
     config,
+  );
+  return data.data;
+}
+
+// ── Checked attribute values (FOR-429) ────────────────────────────────────────
+
+/** Check or correct one attribute value. Answers with all of the item's attributes. */
+export async function checkMaterialAttribute(
+  materialId: string,
+  input: CheckMaterialAttributeInput,
+  config?: AxiosRequestConfig,
+): Promise<MaterialAttributeDto[]> {
+  const { data } = await getApiClient().put<{ data: MaterialAttributeDto[] }>(
+    MATERIALS_PATHS.attributes(materialId),
+    input,
+    config,
+  );
+  return data.data;
+}
+
+/** Forget a checked value, so the one read from the text is used again. */
+export async function uncheckMaterialAttribute(
+  materialId: string,
+  name: string,
+  config?: AxiosRequestConfig,
+): Promise<MaterialAttributeDto[]> {
+  const { data } = await getApiClient().delete<{ data: MaterialAttributeDto[] }>(
+    MATERIALS_PATHS.attributes(materialId),
+    { ...config, params: { name } },
   );
   return data.data;
 }

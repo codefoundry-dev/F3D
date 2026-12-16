@@ -627,6 +627,20 @@ describe('attributes of the Material Type', () => {
     expect(score('5m IEC C19 to C20 Power Cable', { name, ...lead }).same).toHaveLength(0);
   });
 
+  it('compares with the checked value where there is one (FOR-429)', () => {
+    const name = 'MCB 1P C Curve';
+    const breaker = (value: string | null) => ({
+      name,
+      ...MCB,
+      checked: [{ name: 'Rated current', value, checkedAt: new Date() }],
+    });
+    const listed = 'MCB 1P 50A C Curve';
+
+    expect(score(listed, breaker('50 A')).same).toHaveLength(1);
+    expect(score(listed, breaker(null)).same).toHaveLength(1);
+    expect(score(listed, breaker('25 A')).same).toHaveLength(0);
+  });
+
   it('asks a person when the part number agrees and an attribute does not', () => {
     const scored = score(
       'MCB 1P 50A C Curve',

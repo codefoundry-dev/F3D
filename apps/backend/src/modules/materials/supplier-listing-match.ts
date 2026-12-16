@@ -6,7 +6,7 @@ import {
 } from '@forethread/shared-types';
 
 import { type AttributeComparison, compareAttributes } from './material-attribute-match';
-import { readMaterialAttributes } from './material-attributes';
+import { type AttributeSource, readMaterialAttributes } from './material-attributes';
 
 /**
  * Matching a Supplier Listing to its Catalogue Item (FOR-414, ADR-0021).
@@ -59,6 +59,8 @@ export interface MatchItem {
   subCategory: string | null;
   /** Read for attributes the name leaves out. */
   description: string | null;
+  /** Attribute values a super admin checked, used instead of what the text states. */
+  checked?: AttributeSource['checked'];
 }
 
 // ── Thresholds ────────────────────────────────────────────────────────────────

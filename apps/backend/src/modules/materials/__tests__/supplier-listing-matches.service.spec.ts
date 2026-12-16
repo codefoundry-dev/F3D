@@ -242,6 +242,32 @@ describe('SupplierListingMatchesService', () => {
       expect(mockGemini.generate).not.toHaveBeenCalled();
     });
 
+    it("compares listings with an item's checked attribute values (FOR-429)", async () => {
+      const given = (value: string) => {
+        givenListings([listing('l-1', { productName: 'MCB 1P 50A C Curve' })]);
+        mockPrisma.material.findMany.mockResolvedValue([
+          item('m-1', {
+            name: 'MCB 1P C Curve',
+            subCategory: 'Miniature circuit breaker MCB',
+            category: { name: 'Power Distribution' },
+            attributeValues: [{ name: 'Rated current', value, checkedAt: new Date() }],
+          }),
+        ]);
+      };
+
+      given('50 A');
+      await service.execute('run-1', OPTIONS, 'sa-1');
+      expect(recorded()).toMatchObject({ reviewCount: 1, noMatchCount: 0 });
+
+      mockPrisma.supplierListingMatchRun.update.mockClear();
+      given('25 A');
+      await service.execute('run-1', OPTIONS, 'sa-1');
+      expect(recorded()).toMatchObject({ reviewCount: 0, noMatchCount: 1 });
+      expect(mockPrisma.material.findMany.mock.calls[0][0].select).toHaveProperty(
+        'attributeValues',
+      );
+    });
+
     it('does not offer or attach an item a person rejected for the listing', async () => {
       givenListings([
         listing('l-1', {

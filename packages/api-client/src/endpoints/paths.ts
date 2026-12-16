@@ -280,6 +280,7 @@ export const MATERIALS_PATHS = {
   archive: (id: string) => `/materials/${id}/archive`,
   restore: (id: string) => `/materials/${id}/restore`,
   favourite: (id: string) => `/materials/${id}/favourite`,
+  attributes: (id: string) => `/materials/${id}/attributes`,
   supplierListings: (id: string) => `/materials/${id}/supplier-listings`,
   supplierListingById: (id: string, listingId: string) =>
     `/materials/${id}/supplier-listings/${listingId}`,

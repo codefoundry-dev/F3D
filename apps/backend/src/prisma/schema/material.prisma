@@ -134,6 +134,7 @@ model Material {
   supplierListings     SupplierListing[]
   alternatives         CatalogueItemAlternative[] @relation("CatalogueItemAlternativeOf")
   alternativeTo        CatalogueItemAlternative[] @relation("CatalogueItemAlternativeItem")
+  attributeValues      MaterialAttributeValue[]
 
   @@index([categoryId], map: "idx_materials_category")
   @@index([status], map: "idx_materials_status")
@@ -406,4 +407,25 @@ model MaterialUsage {
   @@index([userId, useCount], map: "idx_material_usage_user_frequent")
   @@index([materialId], map: "idx_material_usage_material")
   @@map("material_usage")
+}
+
+// An attribute value the super admin checked on a Master Catalogue item
+// (FOR-429). It stands in for the value read from the item's name and
+// description, on the material page and in matching. An attribute with no row
+// here is still read from the text.
+model MaterialAttributeValue {
+  id          String   @id @default(uuid())
+  materialId  String   @map("material_id")
+  // The attribute's name in material-type-attributes.json, e.g. "Conductor size".
+  name        String   @db.VarChar(100)
+  // NULL: checked, and the value is not known. The reading is not used.
+  value       String?  @db.VarChar(255)
+  checkedById String?  @map("checked_by_id")
+  checkedAt   DateTime @default(now()) @map("checked_at")
+
+  material  Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  checkedBy User?    @relation("MaterialAttributeValueCheckedBy", fields: [checkedById], references: [id], onDelete: SetNull)
+
+  @@unique([materialId, name], map: "idx_material_attribute_values_name")
+  @@map("material_attribute_values")
 }

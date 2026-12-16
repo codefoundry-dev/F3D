@@ -40,6 +40,8 @@ const mockAlternativesService = {
   lookup: jest.fn(),
 };
 
+const mockAttributeValuesService = { check: jest.fn(), uncheck: jest.fn() };
+
 const user = { id: 'u-1', email: 'u@test.com', role: 'COMPANY_ADMIN', companyId: 'c-1' };
 
 describe('MaterialsController', () => {
@@ -53,7 +55,19 @@ describe('MaterialsController', () => {
       mockCategoriesService as never,
       mockSupplierListingsService as never,
       mockAlternativesService as never,
+      mockAttributeValuesService as never,
     );
+  });
+
+  it('attribute routes delegate to the attribute values service (FOR-429)', async () => {
+    mockAttributeValuesService.check.mockResolvedValue([]);
+    mockAttributeValuesService.uncheck.mockResolvedValue([]);
+    const dto = { name: 'Rated current', value: '40 A' };
+
+    await expect(controller.checkAttribute('m-1', dto, user as never)).resolves.toEqual([]);
+    await expect(controller.uncheckAttribute('m-1', dto.name, user as never)).resolves.toEqual([]);
+    expect(mockAttributeValuesService.check).toHaveBeenCalledWith('m-1', dto, user);
+    expect(mockAttributeValuesService.uncheck).toHaveBeenCalledWith('m-1', dto.name, user);
   });
 
   it('the Suggested Alternatives lookup delegates to the alternatives service (FOR-416)', async () => {

@@ -51,7 +51,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { canonicalizeUnit } from '../doc-intelligence/doc-intelligence.bom';
 import { EmailService } from '../notifications/email.service';
 
-import { readMaterialAttributes } from './material-attributes';
+import { type AttributeSource, readMaterialAttributes } from './material-attributes';
 import { MaterialCategoriesService, UNCATEGORISED } from './material-categories.service';
 const IMPORT_BATCH_SIZE = 1000;
 /** Fallback name for an upload-derived material list with no usable filename. */
@@ -1217,6 +1217,7 @@ export class MaterialsService {
     m: Material & {
       category: { id: string; name: string };
       createdBy: { id: string; name: string } | null;
+      attributeValues?: AttributeSource['checked'];
     },
     isFavourite = false,
   ): MaterialDetailDto {
@@ -1255,6 +1256,7 @@ export class MaterialsService {
         subCategory: m.subCategory,
         name: m.name,
         description: m.description,
+        checked: m.attributeValues,
       }),
       // Prisma's MaterialStatus union ↔ shared-types' MaterialStatus enum share
       // identical string values but are nominally distinct TS types.
@@ -1275,6 +1277,7 @@ export class MaterialsService {
       include: {
         category: { select: { id: true, name: true } },
         createdBy: { select: { id: true, name: true } },
+        attributeValues: { select: { name: true, value: true, checkedAt: true } },
       },
     });
 
@@ -1517,6 +1520,7 @@ export class MaterialsService {
       include: {
         category: { select: { id: true, name: true } },
         createdBy: { select: { id: true, name: true } },
+        attributeValues: { select: { name: true, value: true, checkedAt: true } },
       },
     });
 
