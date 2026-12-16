@@ -370,6 +370,9 @@ export class SupplierListingMatchesService implements OnModuleInit {
           manufacturer: listing.manufacturer,
           manufacturerPartNumber: listing.manufacturerPartNumber,
           barcode: listing.barcode,
+          categoryName: UNCATEGORISED,
+          subCategory: null,
+          description: null,
         });
         createdIds.add(id);
         counts.newItemCount += 1;
@@ -478,6 +481,9 @@ export class SupplierListingMatchesService implements OnModuleInit {
         manufacturerPartNumber: true,
         upc: true,
         uom: true,
+        subCategory: true,
+        description: true,
+        category: { select: { name: true } },
       },
       orderBy: { id: 'asc' },
     });
@@ -488,6 +494,9 @@ export class SupplierListingMatchesService implements OnModuleInit {
       manufacturerPartNumber: row.manufacturerPartNumber,
       barcode: row.upc,
       uom: row.uom,
+      categoryName: row.category.name,
+      subCategory: row.subCategory,
+      description: row.description,
     }));
   }
 

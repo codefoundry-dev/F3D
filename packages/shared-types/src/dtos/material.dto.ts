@@ -522,6 +522,17 @@ export interface MaterialListItemDto {
   updatedAt: string;
 }
 
+/**
+ * One attribute of a material's type, and the value its name or description
+ * states. `level` says how much it matters when two items are compared: MUST
+ * agree, COMPARE when both state it, INFO is for reading only.
+ */
+export interface MaterialAttributeDto {
+  name: string;
+  level: 'MUST' | 'COMPARE' | 'INFO';
+  value: string | null;
+}
+
 /** Full material detail (US 4.01). */
 export interface MaterialDetailDto {
   id: string;
@@ -564,6 +575,8 @@ export interface MaterialDetailDto {
     id: string;
     name: string;
   } | null;
+  /** The attributes of its type (category > sub-category); empty when the type has none. */
+  attributes: MaterialAttributeDto[];
 }
 
 export interface MaterialCategoryDto {

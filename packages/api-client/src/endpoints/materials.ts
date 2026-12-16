@@ -172,6 +172,14 @@ export interface MaterialDimensions {
 
 export type MaterialProperties = Record<string, string | number | null>;
 
+/** One attribute of a material's type, and the value its name or description states. */
+export interface MaterialAttributeDto {
+  name: string;
+  /** MUST agree for two items to be the same, COMPARE when both state it, INFO is for reading. */
+  level: 'MUST' | 'COMPARE' | 'INFO';
+  value: string | null;
+}
+
 export interface MaterialDetailDto {
   id: string;
   name: string;
@@ -213,6 +221,8 @@ export interface MaterialDetailDto {
   companyId?: string | null;
   /** Whether the current user has favourited this material (US 4.03). */
   isFavourite?: boolean;
+  /** The attributes of its type (category > sub-category); empty when the type has none. */
+  attributes?: MaterialAttributeDto[];
 }
 
 export interface UpdateMaterialInput {

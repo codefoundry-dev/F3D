@@ -51,6 +51,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { canonicalizeUnit } from '../doc-intelligence/doc-intelligence.bom';
 import { EmailService } from '../notifications/email.service';
 
+import { readMaterialAttributes } from './material-attributes';
 import { MaterialCategoriesService, UNCATEGORISED } from './material-categories.service';
 const IMPORT_BATCH_SIZE = 1000;
 /** Fallback name for an upload-derived material list with no usable filename. */
@@ -1249,6 +1250,12 @@ export class MaterialsService {
       taxCode: m.taxCode,
       dimensions: (m.dimensions as MaterialDimensions | null) ?? null,
       properties: (m.properties as MaterialProperties | null) ?? null,
+      attributes: readMaterialAttributes({
+        categoryName: m.category.name,
+        subCategory: m.subCategory,
+        name: m.name,
+        description: m.description,
+      }),
       // Prisma's MaterialStatus union ↔ shared-types' MaterialStatus enum share
       // identical string values but are nominally distinct TS types.
       status: m.status as MaterialDetailDto['status'],
