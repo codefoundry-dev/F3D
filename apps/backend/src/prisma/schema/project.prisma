@@ -24,6 +24,10 @@ model Project {
   expectedEndDate    DateTime?     @map("expected_end_date") @db.Date
   pointOfContactId   String?       @map("point_of_contact_id")
   createdByUserId    String        @map("created_by_user_id")
+  // Material request QR (FOR-426): the code in the project's QR link, NULL while
+  // there is none. It only names the project; scanning still needs a sign-in.
+  requestCode         String?      @unique(map: "uq_projects_request_code") @map("request_code") @db.VarChar(32)
+  requestCodeIssuedAt DateTime?    @map("request_code_issued_at")
   createdAt          DateTime      @default(now()) @map("created_at")
   updatedAt          DateTime      @updatedAt @map("updated_at")
 

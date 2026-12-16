@@ -33,6 +33,7 @@ import { BomTab } from '@/features/boms';
 
 import ProjectFinancialsTab from '../components/ProjectFinancialsTab';
 import ProjectProcurementTab from '../components/ProjectProcurementTab';
+import ProjectRequestQrSection from '../components/ProjectRequestQrSection';
 import ProjectVendorsTab from '../components/ProjectVendorsTab';
 import {
   useProject,
@@ -335,6 +336,8 @@ function DetailsTab({
           </table>
         </ScrollTable>
       </section>
+
+      <ProjectRequestQrSection project={project} />
 
       {/* Attached Documents — no backend yet */}
       {/* TODO(US5.04): wire ProjectDocument backend */}

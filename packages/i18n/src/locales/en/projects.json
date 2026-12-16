@@ -175,6 +175,23 @@
       "dateJoined": "Date joined",
       "actions": "Actions"
     },
+    "requestQr": {
+      "title": "Material request QR code",
+      "helper": "Print this code and put it up on site. Scanning it opens a material request for this project. People sign in with their own account, and need to be assigned to the project.",
+      "create": "Create QR code",
+      "issuedOn": "Created {{date}}",
+      "print": "Print",
+      "copyLink": "Copy link",
+      "copied": "Link copied",
+      "replace": "Replace code",
+      "replaceTitle": "Replace this QR code?",
+      "replaceMessage": "The current code stops working, including any printed copies. You will need to print the new one.",
+      "turnOff": "Turn off",
+      "turnOffTitle": "Turn off this QR code?",
+      "turnOffMessage": "The current code stops working, including any printed copies. You can create a new one later.",
+      "printHeading": "Scan to request materials",
+      "printHint": "Open your phone camera, point it at the code and sign in to Forethread."
+    },
     "attachedDocuments": "Attached Documents",
     "addDoc": "Add doc",
     "exportAs": "Export as",

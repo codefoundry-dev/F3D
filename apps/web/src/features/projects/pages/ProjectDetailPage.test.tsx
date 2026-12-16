@@ -116,6 +116,9 @@ vi.mock('../components/ProjectProcurementTab', () => ({
     </div>
   ),
 }));
+vi.mock('../components/ProjectRequestQrSection', () => ({
+  default: ({ project }: any) => <div data-testid="request-qr">{project.id}</div>,
+}));
 vi.mock('../components/ProjectVendorsTab', () => ({
   default: ({ projectId, currency }: any) => (
     <div data-testid="vendors-tab">

@@ -9,6 +9,14 @@ const mockProjectsService = {
   removeMember: jest.fn(),
 };
 
+const mockRequestCodeService = {
+  get: jest.fn(),
+  create: jest.fn(),
+  reissue: jest.fn(),
+  revoke: jest.fn(),
+  resolve: jest.fn(),
+};
+
 const mockUser = {
   id: 'user-1',
   email: 'u@test.com',
@@ -21,7 +29,10 @@ describe('ProjectsController', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    controller = new ProjectsController(mockProjectsService as never);
+    controller = new ProjectsController(
+      mockProjectsService as never,
+      mockRequestCodeService as never,
+    );
   });
 
   describe('listProjects', () => {
@@ -79,6 +90,25 @@ describe('ProjectsController', () => {
       const result = await controller.removeMember('p-1', 'u-1', mockUser as never);
       expect(result).toEqual({ removed: true });
       expect(mockProjectsService.removeMember).toHaveBeenCalledWith('p-1', 'u-1', mockUser);
+    });
+  });
+
+  describe('material request QR code', () => {
+    it.each([
+      ['getRequestCode', 'get'],
+      ['createRequestCode', 'create'],
+      ['reissueRequestCode', 'reissue'],
+      ['revokeRequestCode', 'revoke'],
+    ] as const)('%s delegates to the code service', async (method, serviceMethod) => {
+      mockRequestCodeService[serviceMethod].mockResolvedValue({ url: 'u' });
+      await expect(controller[method]('p-1')).resolves.toEqual({ url: 'u' });
+      expect(mockRequestCodeService[serviceMethod]).toHaveBeenCalledWith('p-1');
+    });
+
+    it('resolves a scanned code for the caller', async () => {
+      mockRequestCodeService.resolve.mockResolvedValue({ projectId: 'p-1' });
+      await controller.resolveRequestCode('abc', mockUser as never);
+      expect(mockRequestCodeService.resolve).toHaveBeenCalledWith('abc', mockUser);
     });
   });
 

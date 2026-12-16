@@ -51,6 +51,7 @@
   },
   "projects": {
     "notFound": "Project not found",
+    "requestCodeInactive": "This QR code is no longer active. Ask for the current one.",
     "notMember": "Not a member of this project",
     "endDateBeforeStart": "Expected end date must be after start date",
     "duplicateName": "A project with this name already exists in your company",

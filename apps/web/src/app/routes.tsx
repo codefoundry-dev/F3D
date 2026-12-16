@@ -103,6 +103,7 @@ const MaterialRequestListRoleSwitch = lazy(
 const MaterialRequestDetailPage = lazy(
   () => import('@/features/material-requests/officer/pages/MaterialRequestDetailPage'),
 );
+const ScanRequestPage = lazy(() => import('@/features/material-requests/pages/ScanRequestPage'));
 const JobPickerPage = lazy(() => import('@/features/material-requests/pages/JobPickerPage'));
 const JobOverviewPage = lazy(() => import('@/features/material-requests/pages/JobOverviewPage'));
 const RequestMaterialsPage = lazy(
@@ -251,6 +252,9 @@ export const routes: RouteObject[] = [
       },
       { path: ROUTES.guestDelivery, element: withSuspense(<PublicDeliveryPage />) },
       { path: ROUTES.guestDeliveryHome, element: withSuspense(<DeliveryHomePage />) },
+      // Outside PrivateRoute so it can remember itself before sending the person
+      // to sign in (FOR-426).
+      { path: ROUTES.materialRequestScan, element: withSuspense(<ScanRequestPage />) },
 
       // ── Authenticated ─────────────────────────────────────────────
       {

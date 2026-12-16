@@ -79,6 +79,7 @@ export const ERR = {
   projects: {
     notFound: errors.projects.notFound,
     notMember: errors.projects.notMember,
+    requestCodeInactive: errors.projects.requestCodeInactive,
     endDateBeforeStart: errors.projects.endDateBeforeStart,
     duplicateName: errors.projects.duplicateName,
     cannotChangeAssignedUsers: errors.projects.cannotChangeAssignedUsers,
