@@ -25,6 +25,16 @@ describe('humanizeMrAuditAction', () => {
     }
   });
 
+  it('says who was asked to approve before and after a change (FOR-427)', () => {
+    const entry = humanizeMrAuditAction({
+      ...base,
+      action: 'NOMINATED_APPROVER_CHANGED',
+      metadata: { from: { id: 'u-2', name: 'Ama' }, to: { id: 'u-3', name: 'Kojo' } },
+    });
+    expect(entry?.label).toBe('Nominated approver changed');
+    expect(entry?.reason).toBe('From Ama to Kojo');
+  });
+
   it('distinguishes converted-to-RFQ from converted-to-PO via metadata.target', () => {
     const rfq = humanizeMrAuditAction({
       ...base,

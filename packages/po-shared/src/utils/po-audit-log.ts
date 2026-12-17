@@ -1,4 +1,5 @@
 import type { PoAuditEntry } from '@forethread/api-client';
+import { describeNominationChange } from '@forethread/approval-shared/utils';
 
 import type { PoActionLogEntry } from '../components/PoActionLogTab';
 
@@ -69,15 +70,16 @@ export function humanizeAuditAction(
 ): PoActionLogEntry | null {
   if (CHANGE_REQUEST_ACTIONS.has(entry.action)) return null;
 
+  const nominationChange = describeNominationChange(entry);
   let label = ACTION_LABELS[entry.action];
-  if (!label) return null;
+  if (!label && !nominationChange) return null;
 
   // An issue that lands the PO in PENDING_APPROVAL is a "submit for approval".
   if (entry.action === 'PO_ISSUED' && readString(entry.metadata, 'to') === 'PENDING_APPROVAL') {
     label = SUBMITTED_FOR_APPROVAL;
   }
 
-  const action = t(label.key, label.fallback);
+  const action = nominationChange?.label ?? t(label.key, label.fallback);
 
   // Guest (tokenised) actions have no user — fall back to the actor label, then
   // a generic "System" (FOR-247).
@@ -94,6 +96,7 @@ export function humanizeAuditAction(
   }
   const reason = readString(entry.metadata, 'reason');
   if (reason) parts.push(`— ${reason}`);
+  if (nominationChange?.detail) parts.push(`— ${nominationChange.detail}`);
 
   // Document events carry the file name (FOR-353).
   const filename = readString(entry.metadata, 'filename');

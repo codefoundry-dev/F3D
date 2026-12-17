@@ -18,7 +18,7 @@ import { ApprovalEntityType } from '@prisma/client';
 
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/permissions';
-import { NominateApproversDto } from '../approvals/approvals.dto';
+import { ChangeNominationDto, NominateApproversDto } from '../approvals/approvals.dto';
 import { ApprovalsService } from '../approvals/approvals.service';
 import { LinePhotoService } from '../storage/line-photo.service';
 
@@ -188,12 +188,12 @@ export class MaterialRequestsController {
     summary: 'Nominate further Approver Pool members on an MR awaiting approval',
     description:
       'Routing only — gated on materialRequest.read because nominating is not ' +
-      'an approval act. Only the requester may nominate, only while the ' +
+      'an approval act. Only the requester or a company admin may nominate, only while the ' +
       'approval is open, and only Pool members. Re-nominating is a no-op.',
   })
   @ApiResponse({ status: 201, description: 'Updated Approver Pool view' })
   @ApiResponse({ status: 400, description: 'Nominee outside the Pool, or MR not pending' })
-  @ApiResponse({ status: 403, description: 'Caller did not raise this material request' })
+  @ApiResponse({ status: 403, description: 'Caller is neither the requester nor a company admin' })
   async nominateApprovers(
     @Param('id') id: string,
     @Body() dto: NominateApproversDto,
@@ -202,6 +202,30 @@ export class MaterialRequestsController {
     // Through MaterialRequestsService, not ApprovalsService: the nominee has to
     // be notified, and the MR's email templates live with the MR.
     return this.materialRequestsService.nominateApprovers(id, dto.userIds, user);
+  }
+
+  // ── PATCH /v1/material-requests/:id/nominations/:userId ───
+
+  @Patch(':id/nominations/:userId')
+  @RequirePermissions('materialRequest.read')
+  @ApiOperation({
+    summary: 'Ask a different Approver Pool member instead of a current nominee',
+    description:
+      'Routing only. The creator or a company admin may do this while the approval ' +
+      'is open. The new nominee is notified, the previous one is told they need not ' +
+      'act, and the change is recorded in the history.',
+  })
+  @ApiResponse({ status: 200, description: 'Updated Approver Pool view' })
+  @ApiResponse({ status: 400, description: 'Outside the Pool, already nominated, or not pending' })
+  @ApiResponse({ status: 403, description: 'Caller is neither the creator nor a company admin' })
+  @ApiResponse({ status: 404, description: 'No such nomination' })
+  async changeNomination(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @Body() dto: ChangeNominationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.materialRequestsService.changeNominatedApprover(id, userId, dto.userId, user);
   }
 
   // ── DELETE /v1/material-requests/:id/nominations/:userId ───────────────────
@@ -221,12 +245,7 @@ export class MaterialRequestsController {
     @Param('userId') userId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.approvalsService.withdrawNomination(
-      ApprovalEntityType.MATERIAL_REQUEST,
-      id,
-      userId,
-      user,
-    );
+    return this.materialRequestsService.withdrawNominatedApprover(id, userId, user);
   }
 
   // ── POST /v1/material-requests/:id/approve ─────────────────────────────────

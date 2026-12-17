@@ -1,5 +1,5 @@
 import type { ApprovalEntityType, ApproverPoolView } from '@forethread/api-client';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 const mockUseApproverPool = vi.hoisted(() => vi.fn());
 const mockWithdrawMutate = vi.hoisted(() => vi.fn());
@@ -11,6 +11,7 @@ vi.mock('../hooks/useApproverPool', () => ({
   useApproverPool: mockUseApproverPool,
   useWithdrawNomination: () => ({ mutate: mockWithdrawMutate, isPending: false }),
   useAddNominations: () => ({ mutate: vi.fn(), isPending: false }),
+  useChangeNomination: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 import { ApproverPoolPanel } from './ApproverPoolPanel';
@@ -148,6 +149,22 @@ describe('ApproverPoolPanel (FOR-304)', () => {
       // nothing is happening.
       expect(screen.getByText('Yaw Mensah')).toBeInTheDocument();
       expect(screen.getByText('no longer eligible')).toBeInTheDocument();
+    });
+
+    it('opens the change dialog for the nominee picked (FOR-427)', () => {
+      renderPanel(makePool({ canNominate: true, nominations: [nomination()] }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ask someone instead of Ama Boateng' }));
+      expect(screen.getByText(/Pick who to ask instead of Ama Boateng/)).toBeInTheDocument();
+    });
+
+    it('offers no change to a viewer who may not nominate, or when nobody is left to ask', () => {
+      const { unmount } = renderPanel(makePool({ nominations: [nomination()] }));
+      expect(screen.queryByText('Change')).not.toBeInTheDocument();
+      unmount();
+
+      const members = makePool().members.slice(0, 1);
+      renderPanel(makePool({ canNominate: true, members, nominations: [nomination()] }));
+      expect(screen.queryByText('Change')).not.toBeInTheDocument();
     });
 
     it('says everyone was notified when nobody was nominated', () => {

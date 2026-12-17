@@ -30,6 +30,8 @@ const mockDocumentService = {
 };
 
 const mockStatusService = {
+  changeNominatedApprover: jest.fn(),
+  withdrawNominatedApprover: jest.fn(),
   issuePurchaseOrder: jest.fn(),
   confirmPurchaseOrder: jest.fn(),
   approvePurchaseOrder: jest.fn(),
@@ -61,7 +63,6 @@ const mockChangeService = {
 /** The Approver Pool read model (FOR-304); the controller only delegates to it. */
 const mockApprovalsService = {
   getApproverPool: jest.fn(),
-  withdrawNomination: jest.fn(),
 };
 
 const mockUser = {
@@ -443,6 +444,46 @@ describe('PurchaseOrdersController', () => {
 
       expect(mockChangeService.listChangeRequestsViaToken).toHaveBeenCalledWith('po-99');
       expect(result).toEqual(expected);
+    });
+  });
+
+  describe('nominated approver (FOR-427)', () => {
+    it('asks the new person instead of the current nominee', async () => {
+      const view = { canNominate: true };
+      mockStatusService.changeNominatedApprover.mockResolvedValue(view);
+
+      const result = await controller.changePurchaseOrderNomination(
+        'doc-1',
+        'old-1',
+        { userId: 'new-1' },
+        mockUser as never,
+      );
+
+      expect(mockStatusService.changeNominatedApprover).toHaveBeenCalledWith(
+        'doc-1',
+        'old-1',
+        'new-1',
+        mockUser,
+      );
+      expect(result).toBe(view);
+    });
+
+    it('withdraws a nominee', async () => {
+      const view = { canNominate: true };
+      mockStatusService.withdrawNominatedApprover.mockResolvedValue(view);
+
+      const result = await controller.withdrawPurchaseOrderNomination(
+        'doc-1',
+        'old-1',
+        mockUser as never,
+      );
+
+      expect(mockStatusService.withdrawNominatedApprover).toHaveBeenCalledWith(
+        'doc-1',
+        'old-1',
+        mockUser,
+      );
+      expect(result).toBe(view);
     });
   });
 });

@@ -783,6 +783,34 @@ export class EmailService implements OnModuleInit {
     }
   }
 
+  /**
+   * Tell someone who had been asked to approve a document that they no longer
+   * need to act, because the Nomination was changed or withdrawn (FOR-427).
+   * `documentLabel` reads mid-sentence: "purchase order PO-00012".
+   */
+  async sendApprovalNoLongerNeededEmail(
+    to: string,
+    documentLabel: string,
+    viewUrl: string,
+    log?: EmailLogContext,
+    brand?: EmailBrand,
+  ): Promise<void> {
+    const t = this.getTranslations('approvalNoLongerNeeded', { documentLabel });
+
+    try {
+      await this.dispatch({
+        to,
+        subject: t.subject,
+        html: this.renderEmail(EMAIL_TEMPLATES.APPROVAL_NO_LONGER_NEEDED, t, { viewUrl }, brand),
+        ...this.brandSender(brand),
+        template: EMAIL_TEMPLATES.APPROVAL_NO_LONGER_NEEDED,
+        ...(log ? { log } : {}),
+      });
+    } catch {
+      // fire-and-forget: email failures are non-critical
+    }
+  }
+
   async sendPoDeclinedByVendorEmail(
     to: string,
     poNumber: string,

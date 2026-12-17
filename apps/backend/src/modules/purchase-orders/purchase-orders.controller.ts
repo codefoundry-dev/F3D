@@ -31,7 +31,7 @@ import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-
 import { Public } from '../../common/decorators/public.decorator';
 import { RequirePermissions } from '../../common/permissions';
 import { CurrentAccessToken, RequireAccessToken } from '../access-tokens/access-token.decorators';
-import { NominateApproversDto } from '../approvals/approvals.dto';
+import { ChangeNominationDto, NominateApproversDto } from '../approvals/approvals.dto';
 import { ApprovalsService } from '../approvals/approvals.service';
 
 import { CreatePoChangeRequestDto, RejectPoChangeRequestDto } from './po-change.dto';
@@ -280,13 +280,13 @@ export class PurchaseOrdersController {
     summary: 'Nominate further Approver Pool members on a pending purchase order',
     description:
       'Routing only — gated on po.read because nominating is not an approval ' +
-      'act. Only the creator may nominate, only while the approval is open, and ' +
+      'act. Only the creator or a company admin may nominate, only while the approval is open, and ' +
       'only Pool members: a nomination can narrow who is notified, never widen ' +
       'who may approve. Re-nominating an existing nominee is a no-op.',
   })
   @ApiResponse({ status: 201, description: 'Updated Approver Pool view' })
   @ApiResponse({ status: 400, description: 'Nominee outside the Pool, or PO not pending' })
-  @ApiResponse({ status: 403, description: 'Caller did not create this purchase order' })
+  @ApiResponse({ status: 403, description: 'Caller is neither the creator nor a company admin' })
   async nominatePurchaseOrderApprovers(
     @Param('id') id: string,
     @Body() dto: NominateApproversDto,
@@ -296,6 +296,30 @@ export class PurchaseOrdersController {
     // nominee has to be *notified*, and the PO's email templates and branding
     // live with the PO. ApprovalsService stays entity-agnostic and email-free.
     return this.poStatusService.nominateApprovers(id, dto.userIds, user);
+  }
+
+  // ── PATCH /v1/purchase-orders/:id/nominations/:userId ───
+
+  @Patch(':id/nominations/:userId')
+  @RequirePermissions('po.read')
+  @ApiOperation({
+    summary: 'Ask a different Approver Pool member instead of a current nominee',
+    description:
+      'Routing only. The creator or a company admin may do this while the approval ' +
+      'is open. The new nominee is notified, the previous one is told they need not ' +
+      'act, and the change is recorded in the history.',
+  })
+  @ApiResponse({ status: 200, description: 'Updated Approver Pool view' })
+  @ApiResponse({ status: 400, description: 'Outside the Pool, already nominated, or not pending' })
+  @ApiResponse({ status: 403, description: 'Caller is neither the creator nor a company admin' })
+  @ApiResponse({ status: 404, description: 'No such nomination' })
+  async changePurchaseOrderNomination(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @Body() dto: ChangeNominationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.poStatusService.changeNominatedApprover(id, userId, dto.userId, user);
   }
 
   // ── DELETE /v1/purchase-orders/:id/nominations/:userId ────────────────────
@@ -315,12 +339,7 @@ export class PurchaseOrdersController {
     @Param('userId') userId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.approvalsService.withdrawNomination(
-      ApprovalEntityType.PURCHASE_ORDER,
-      id,
-      userId,
-      user,
-    );
+    return this.poStatusService.withdrawNominatedApprover(id, userId, user);
   }
 
   // ── POST /v1/purchase-orders/:id/confirm ──────────────────────────────────

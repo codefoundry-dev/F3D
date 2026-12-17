@@ -1,7 +1,9 @@
 import {
   addApprovalNominations,
+  changeApprovalNomination,
   getApproverPool,
   getProspectiveApproverPool,
+  queryKeys,
   withdrawApprovalNomination,
   type ApprovalEntityType,
   type ApproverPoolView,
@@ -63,6 +65,13 @@ export function useApproverPool(
   } as UseQueryOptions<ApproverPoolView>);
 }
 
+/** Where each document's history lives in the cache — it records nomination changes. */
+const HISTORY_QUERY_KEY: Record<ApprovalEntityType, (entityId: string) => readonly unknown[]> = {
+  PURCHASE_ORDER: (id) => ['purchase-orders', id, 'action-log'],
+  INVOICE: (id) => ['invoices', id, 'audit'],
+  MATERIAL_REQUEST: (id) => queryKeys.materialRequests.audit(id),
+};
+
 /** Refresh everything a nomination change can be visible in. */
 function useInvalidateAfterNomination(entityType: ApprovalEntityType, entityId: string) {
   const queryClient = useQueryClient();
@@ -71,6 +80,7 @@ function useInvalidateAfterNomination(entityType: ApprovalEntityType, entityId: 
     // The nominee's notification bell gains a row; nothing about the document's
     // own status changes, because a Nomination confers no authority.
     void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    void queryClient.invalidateQueries({ queryKey: HISTORY_QUERY_KEY[entityType](entityId) });
   };
 }
 
@@ -87,8 +97,18 @@ export function useAddNominations(entityType: ApprovalEntityType, entityId: stri
   });
 }
 
+/** Ask a different Pool member instead of a current nominee (FOR-427). */
+export function useChangeNomination(entityType: ApprovalEntityType, entityId: string) {
+  const invalidate = useInvalidateAfterNomination(entityType, entityId);
+  return useMutation({
+    mutationFn: ({ fromUserId, toUserId }: { fromUserId: string; toUserId: string }) =>
+      changeApprovalNomination(entityType, entityId, fromUserId, { userId: toUserId }),
+    onSuccess: invalidate,
+  });
+}
+
 /**
- * Withdraw a nomination the caller made. Authority is untouched — the withdrawn
+ * Withdraw a nomination. Authority is untouched — the withdrawn
  * user keeps their place in the Pool and the document stays in their queue.
  */
 export function useWithdrawNomination(entityType: ApprovalEntityType, entityId: string) {

@@ -136,11 +136,15 @@ function makeService() {
     assertNomineesInPool: jest.fn().mockResolvedValue(undefined),
     recordNominationsAtSubmit: jest.fn().mockResolvedValue([]),
     addNominations: jest.fn().mockResolvedValue({ view: { nominations: [] }, notify: [] }),
+    changeNomination: jest.fn(),
+    withdrawNomination: jest.fn(),
     resolveNotificationTargets: jest.fn().mockImplementation((_t, _id, pool) => pool),
   } as unknown as ApprovalsService & {
     assertNomineesInPool: jest.Mock;
     recordNominationsAtSubmit: jest.Mock;
     addNominations: jest.Mock;
+    changeNomination: jest.Mock;
+    withdrawNomination: jest.Mock;
     resolveNotificationTargets: jest.Mock;
   };
   const approvalAuth = {
@@ -153,9 +157,11 @@ function makeService() {
   const email = {
     sendMaterialRequestPendingApprovalEmail: jest.fn().mockResolvedValue(undefined),
     sendMaterialRequestApprovalUnroutableEmail: jest.fn().mockResolvedValue(undefined),
+    sendApprovalNoLongerNeededEmail: jest.fn().mockResolvedValue(undefined),
   } as unknown as EmailService & {
     sendMaterialRequestPendingApprovalEmail: jest.Mock;
     sendMaterialRequestApprovalUnroutableEmail: jest.Mock;
+    sendApprovalNoLongerNeededEmail: jest.Mock;
   };
   const notifications = {
     createForEmails: jest.fn().mockResolvedValue(undefined),
@@ -1118,6 +1124,34 @@ describe('MaterialRequestsService', () => {
         ['ama@example.com'],
         expect.objectContaining({ type: 'MATERIAL_REQUEST_PENDING_APPROVAL' }),
       );
+    });
+
+    it('asks the new nominee and tells the previous one they need not act (FOR-427)', async () => {
+      const { service, prisma, approvals, email, notifications, poolMember } = makeService();
+      const released = { id: 'approver-2', email: 'kojo@example.com' };
+      const view = { nominations: [] };
+      approvals.changeNomination.mockResolvedValue({ view, notify: [poolMember], released });
+      approvals.withdrawNomination.mockResolvedValue({ view, released });
+      prisma.materialRequest.findUnique.mockResolvedValue(makeMr());
+
+      await service.changeNominatedApprover('mr-1', 'approver-2', 'approver-1', foreman);
+      await flushAsync();
+
+      expect(email.sendMaterialRequestPendingApprovalEmail.mock.calls[0][0]).toBe(
+        'ama@example.com',
+      );
+      expect(email.sendApprovalNoLongerNeededEmail.mock.calls[0].slice(0, 2)).toEqual([
+        'kojo@example.com',
+        'material request MR-00001',
+      ]);
+      expect(notifications.createForEmails).toHaveBeenCalledWith(
+        ['kojo@example.com'],
+        expect.objectContaining({ type: 'APPROVAL_NO_LONGER_NEEDED', entityId: 'mr-1' }),
+      );
+
+      await service.withdrawNominatedApprover('mr-1', 'approver-2', foreman);
+      await flushAsync();
+      expect(email.sendApprovalNoLongerNeededEmail).toHaveBeenCalledTimes(2);
     });
 
     it('sends nothing when every id was already nominated (notify empty)', async () => {

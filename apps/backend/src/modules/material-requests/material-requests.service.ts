@@ -34,6 +34,7 @@ import {
 import { nextSequentialNumber } from '../../common/utils/sequential-number.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ApprovalsService } from '../approvals/approvals.service';
+import type { ReleasedNominee } from '../approvals/approvals.types';
 import { AuditService } from '../audit/audit.service';
 import { BrandingService } from '../export/branding.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -825,6 +826,68 @@ export class MaterialRequestsService {
     }
 
     return view;
+  }
+
+  /** Ask a different Pool member instead of a current nominee (FOR-427). */
+  async changeNominatedApprover(
+    id: string,
+    fromUserId: string,
+    toUserId: string,
+    user: AuthenticatedUser,
+  ) {
+    const { view, notify, released } = await this.approvals.changeNomination(
+      ApprovalEntityType.MATERIAL_REQUEST,
+      id,
+      fromUserId,
+      toUserId,
+      user,
+    );
+    this.notifyNominatedApprovers(id, notify, user.id).catch(() => {});
+    this.notifyReleasedApprover(id, released, user.id).catch(() => {});
+    return view;
+  }
+
+  /** Withdraw a nomination and tell that person they need not act (FOR-427). */
+  async withdrawNominatedApprover(id: string, userId: string, user: AuthenticatedUser) {
+    const { view, released } = await this.approvals.withdrawNomination(
+      ApprovalEntityType.MATERIAL_REQUEST,
+      id,
+      userId,
+      user,
+    );
+    this.notifyReleasedApprover(id, released, user.id).catch(() => {});
+    return view;
+  }
+
+  /** Tell a former nominee they no longer need to act on an MR (FOR-427). */
+  private async notifyReleasedApprover(
+    mrId: string,
+    released: ReleasedNominee | null,
+    changedByUserId: string,
+  ): Promise<void> {
+    if (!released) return;
+
+    const mr = await this.prisma.materialRequest.findUnique({
+      where: { id: mrId },
+      select: { mrNumber: true, companyId: true },
+    });
+    if (!mr) return;
+
+    await this.emailService.sendApprovalNoLongerNeededEmail(
+      released.email,
+      `material request ${mr.mrNumber}`,
+      `${this.webAppUrl}/material-requests/${mrId}`,
+      { companyId: mr.companyId },
+      await this.branding.getEmailBrand(mr.companyId),
+    );
+    await this.notifications.createForEmails([released.email], {
+      type: NotificationType.APPROVAL_NO_LONGER_NEEDED,
+      title: 'Your approval is no longer needed',
+      body: `You no longer need to act on material request ${mr.mrNumber}.`,
+      entityType: NotificationEntityType.MATERIAL_REQUEST,
+      entityId: mrId,
+      sender: { userId: changedByUserId },
+    });
   }
 
   /**

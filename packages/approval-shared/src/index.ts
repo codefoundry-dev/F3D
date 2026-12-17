@@ -1,11 +1,12 @@
 // Utils
-export { exceedsApprovalCap, hasMonetaryCap } from './utils';
+export { describeNominationChange, exceedsApprovalCap, hasMonetaryCap } from './utils';
 
 // Hooks
 export {
   useMe,
   useApproverPool,
   useAddNominations,
+  useChangeNomination,
   useWithdrawNomination,
   useRoleLabel,
   approverPoolQueryKey,
