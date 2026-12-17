@@ -258,6 +258,11 @@ export const INVOICES_PATHS = {
   nomination: (id: string, userId: string) => `/invoices/${id}/nominations/${userId}`,
 } as const;
 
+// ── Client errors ───────────────────────────────────────────────────────────
+export const CLIENT_ERRORS_PATHS = {
+  ROOT: '/client-errors',
+} as const;
+
 // ── Views ───────────────────────────────────────────────────────────────────
 export const VIEWS_PATHS = {
   ROOT: '/views',
