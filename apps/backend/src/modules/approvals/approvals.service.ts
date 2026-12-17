@@ -11,6 +11,7 @@ import {
   MaterialRequestStatus,
   Prisma,
   UserRole,
+  UserStatus,
 } from '@prisma/client';
 
 import { ERR } from '../../common/constants/error-messages.const';
@@ -24,6 +25,7 @@ import {
   type ApproverPoolMemberView,
   type ApproverPoolRoleGroupView,
   type ApproverPoolView,
+  type ReleasedNominee,
 } from './approvals.types';
 
 /** The document fields the Pool needs, whichever entity it came from. */
@@ -276,10 +278,7 @@ export class ApprovalsService {
       resolvedBy: isResolved ? doc.approvedBy : null,
       resolvedAt,
       nominations,
-      // Only the creator (PO) / reviewer (Invoice) / requester (MR) may
-      // nominate. Pool members re-nominating each other is deferred (ADR-0006
-      // amendment).
-      canNominate: doc.approvalStatus === ApprovalStatus.PENDING && doc.nominatorUserId === user.id,
+      canNominate: doc.approvalStatus === ApprovalStatus.PENDING && this.isNominator(doc, user),
     };
   }
 
@@ -420,7 +419,8 @@ export class ApprovalsService {
    * Deliberately does not re-check "is this user the creator": the act of
    * submitting *is* the routing moment, so whoever performed it owns this
    * choice, even in the rare case where they are not the document's creator.
-   * Post-submit nomination (FOR-308) is the stricter, creator-only path.
+   * Post-submit nomination (FOR-308) is the stricter path: the creator or a
+   * company admin.
    */
   async recordNominationsAtSubmit(
     entityType: ApprovalEntityType,
@@ -454,17 +454,7 @@ export class ApprovalsService {
     this.assertCompanyScope(user, doc.companyId);
     this.assertMayNominate(doc, user);
 
-    const config = APPROVAL_ENTITY_CONFIG[entityType];
-    const pool = await this.approvalAuth.resolveApproverPool(
-      doc.companyId,
-      config.permissionKey,
-      doc.totalAmount,
-    );
-    // Vetting against the requester-less Pool makes self-nomination a 400,
-    // exactly like any other nominee outside the Pool (FOR-349).
-    const eligible = config.excludeRequesterFromPool
-      ? pool.filter((m) => m.id !== doc.nominatorUserId)
-      : pool;
+    const eligible = await this.resolveEligiblePool(entityType, doc);
 
     const notify = await this.persistNominations(
       entityType,
@@ -474,31 +464,163 @@ export class ApprovalsService {
       userIds,
       user.id,
     );
+    if (notify.length > 0) {
+      await this.prisma.auditLog.createMany({
+        data: notify.map((added) =>
+          this.nominationChangeEntry(entityType, entityId, user, null, added),
+        ),
+      });
+    }
 
     return { view: await this.getApproverPool(entityType, entityId, user), notify };
+  }
+
+  /**
+   * Ask someone else instead: swap one nominee for another Pool member while the
+   * document awaits approval (FOR-427).
+   *
+   * The swap and its history entry commit together, so the trail can never
+   * disagree with who is currently asked. Authority is untouched on both sides —
+   * the previous nominee keeps their place in the Pool.
+   *
+   * @returns the new nominee to notify, and the previous one (if any) to tell
+   *          they need not act.
+   */
+  async changeNomination(
+    entityType: ApprovalEntityType,
+    entityId: string,
+    fromUserId: string,
+    toUserId: string,
+    user: AuthenticatedUser,
+  ): Promise<{
+    view: ApproverPoolView;
+    notify: ApproverPoolMember[];
+    released: ReleasedNominee | null;
+  }> {
+    const doc = await this.loadDocument(entityType, entityId);
+    this.assertCompanyScope(user, doc.companyId);
+    this.assertMayNominate(doc, user);
+
+    const pool = await this.resolveEligiblePool(entityType, doc);
+    await this.assertNomineesInPool(doc.companyId, pool, [toUserId]);
+    const to = pool.find((m) => m.id === toUserId) as ApproverPoolMember;
+
+    const current = await this.prisma.approvalNomination.findMany({
+      where: { entityType, entityId, userId: { in: [fromUserId, toUserId] } },
+      select: {
+        userId: true,
+        user: { select: { id: true, name: true, email: true, status: true } },
+      },
+    });
+    const from = current.find((n) => n.userId === fromUserId)?.user;
+    if (!from) throw new NotFoundException(ERR.approvals.nominationNotFound);
+    if (current.some((n) => n.userId === toUserId)) {
+      throw new BadRequestException(ERR.approvals.alreadyNominated);
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      // Re-checked by the delete itself: of two concurrent changes to the same
+      // nominee, the second finds no row and fails instead of adding a nominee.
+      const { count } = await tx.approvalNomination.deleteMany({
+        where: { entityType, entityId, userId: fromUserId },
+      });
+      if (count === 0) throw new NotFoundException(ERR.approvals.nominationNotFound);
+
+      await tx.approvalNomination.create({
+        data: {
+          entityType,
+          entityId,
+          userId: toUserId,
+          nominatedById: user.id,
+          companyId: doc.companyId,
+        },
+      });
+      await tx.auditLog.create({
+        data: this.nominationChangeEntry(entityType, entityId, user, from, to),
+      });
+    });
+
+    return {
+      view: await this.getApproverPool(entityType, entityId, user),
+      notify: [to],
+      released: this.toReleased(from, user),
+    };
   }
 
   /**
    * Withdraw a nomination. Authority is untouched — the withdrawn user keeps
    * their place in the Pool and the document stays in their dashboard queue, so
    * this can never strand the document.
+   *
+   * @returns the withdrawn nominee, if they should be told they need not act
+   *          (FOR-427).
    */
   async withdrawNomination(
     entityType: ApprovalEntityType,
     entityId: string,
     userId: string,
     user: AuthenticatedUser,
-  ): Promise<ApproverPoolView> {
+  ): Promise<{ view: ApproverPoolView; released: ReleasedNominee | null }> {
     const doc = await this.loadDocument(entityType, entityId);
     this.assertCompanyScope(user, doc.companyId);
     this.assertMayNominate(doc, user);
 
-    const { count } = await this.prisma.approvalNomination.deleteMany({
+    const [nomination] = await this.prisma.approvalNomination.findMany({
       where: { entityType, entityId, userId },
+      select: { user: { select: { id: true, name: true, email: true, status: true } } },
     });
-    if (count === 0) throw new NotFoundException(ERR.approvals.nominationNotFound);
+    if (!nomination) throw new NotFoundException(ERR.approvals.nominationNotFound);
+    const from = nomination.user;
 
-    return this.getApproverPool(entityType, entityId, user);
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.approvalNomination.deleteMany({
+        where: { entityType, entityId, userId },
+      });
+      if (count === 0) throw new NotFoundException(ERR.approvals.nominationNotFound);
+      await tx.auditLog.create({
+        data: this.nominationChangeEntry(entityType, entityId, user, from, null),
+      });
+    });
+
+    return {
+      view: await this.getApproverPool(entityType, entityId, user),
+      released: this.toReleased(from, user),
+    };
+  }
+
+  /**
+   * Who to tell they need not act: nobody when the person is no longer active
+   * (a common reason to ask someone else) or made the change themselves.
+   */
+  private toReleased(
+    from: ReleasedNominee & { status: UserStatus },
+    changedBy: AuthenticatedUser,
+  ): ReleasedNominee | null {
+    if (from.status !== UserStatus.ACTIVE || from.id === changedBy.id) return null;
+    return { id: from.id, email: from.email };
+  }
+
+  /**
+   * The document's history entry for a nomination change: who changed it, from
+   * whom, to whom (FOR-427). Names are stored as they were at the time.
+   */
+  private nominationChangeEntry(
+    entityType: ApprovalEntityType,
+    entityId: string,
+    user: AuthenticatedUser,
+    from: { id: string; name: string } | null,
+    to: { id: string; name: string } | null,
+  ): Prisma.AuditLogCreateManyInput {
+    return {
+      action: AuditAction.NOMINATED_APPROVER_CHANGED,
+      performedById: user.id,
+      targetType: APPROVAL_ENTITY_CONFIG[entityType].auditTargetType,
+      targetId: entityId,
+      metadata: {
+        from: from && { id: from.id, name: from.name },
+        to: to && { id: to.id, name: to.name },
+      },
+    };
   }
 
   /**
@@ -511,15 +633,43 @@ export class ApprovalsService {
   }
 
   /**
-   * Only the creator (PO) / reviewer (Invoice) may nominate, and only while the
-   * approval is still open. Pool members re-nominating each other is explicitly
-   * deferred in the ADR-0006 amendment.
+   * The Pool a nominee is vetted against. Dropping the requester where they may
+   * not approve their own document makes nominating them a 400, exactly like any
+   * other nominee outside the Pool (FOR-349).
    */
+  private async resolveEligiblePool(
+    entityType: ApprovalEntityType,
+    doc: ApprovableDocument,
+  ): Promise<ApproverPoolMember[]> {
+    const config = APPROVAL_ENTITY_CONFIG[entityType];
+    const pool = await this.approvalAuth.resolveApproverPool(
+      doc.companyId,
+      config.permissionKey,
+      doc.totalAmount,
+    );
+    return config.excludeRequesterFromPool
+      ? pool.filter((m) => m.id !== doc.nominatorUserId)
+      : pool;
+  }
+
+  /**
+   * The creator (PO) / reviewer (Invoice) / requester (MR), or an admin of the
+   * document's company (FOR-427). Pool members re-nominating each other is
+   * deferred (ADR-0006 amendment).
+   */
+  private isNominator(doc: ApprovableDocument, user: AuthenticatedUser): boolean {
+    return (
+      doc.nominatorUserId === user.id ||
+      (user.role === UserRole.COMPANY_ADMIN && user.companyId === doc.companyId)
+    );
+  }
+
+  /** Only a nominator may nominate, and only while the approval is still open. */
   private assertMayNominate(doc: ApprovableDocument, user: AuthenticatedUser): void {
     if (doc.approvalStatus !== ApprovalStatus.PENDING) {
       throw new BadRequestException(ERR.approvals.notPending);
     }
-    if (doc.nominatorUserId !== user.id) {
+    if (!this.isNominator(doc, user)) {
       throw new ForbiddenException(ERR.approvals.notNominator);
     }
   }

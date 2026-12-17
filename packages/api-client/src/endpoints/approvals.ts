@@ -91,7 +91,7 @@ export interface ApproverPoolView {
   resolvedBy: { id: string; name: string } | null;
   resolvedAt: string | null;
   nominations: ApprovalNomination[];
-  /** True when the current user may add or withdraw nominations (creator only). */
+  /** True when the current user (creator or company admin) may change nominations. */
   canNominate: boolean;
 }
 
@@ -191,7 +191,26 @@ export async function addApprovalNominations(
 }
 
 /**
- * Withdraw a nomination the caller made. Authority is untouched — the withdrawn
+ * Ask a different Pool member instead of a current nominee (FOR-427). The new
+ * nominee is notified and the previous one is told they need not act.
+ */
+export async function changeApprovalNomination(
+  entityType: ApprovalEntityType,
+  entityId: string,
+  fromUserId: string,
+  body: { userId: string },
+  config?: AxiosRequestConfig,
+): Promise<ApproverPoolView> {
+  const { data } = await getApiClient().patch<{ data: ApproverPoolView }>(
+    pathsFor(entityType).nomination(entityId, fromUserId),
+    body,
+    config,
+  );
+  return data.data;
+}
+
+/**
+ * Withdraw a nomination. Authority is untouched — the withdrawn
  * user keeps their place in the Pool and the document stays in their queue.
  */
 export async function withdrawApprovalNomination(

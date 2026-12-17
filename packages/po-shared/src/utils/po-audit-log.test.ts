@@ -31,6 +31,17 @@ describe('humanizeAuditAction', () => {
     expect(result?.createdAt).toBe('2026-01-01T10:00:00.000Z');
   });
 
+  it('says who was asked to approve before and after a change (FOR-427)', () => {
+    const result = humanizeAuditAction(
+      makeEntry({
+        action: 'NOMINATED_APPROVER_CHANGED',
+        metadata: { from: { id: 'u-2', name: 'Ama' }, to: { id: 'u-3', name: 'Kojo' } },
+      }),
+    );
+    expect(result?.action).toBe('Nominated approver changed');
+    expect(result?.description).toBe('Performed by Sarah — From Ama to Kojo');
+  });
+
   it('maps a delivery action (PO_PARTIALLY_DELIVERED)', () => {
     const result = humanizeAuditAction(
       makeEntry({

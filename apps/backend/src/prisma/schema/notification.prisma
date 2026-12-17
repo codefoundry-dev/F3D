@@ -42,6 +42,10 @@ enum NotificationType {
   // `materialRequest.approve`.
   MATERIAL_REQUEST_PENDING_APPROVAL
   MATERIAL_REQUEST_APPROVAL_UNROUTABLE
+  // The recipient had been asked to approve a document and no longer needs to
+  // act: someone changed or withdrew the Nomination (FOR-427). One type for all
+  // three documents; `entityType` tells them apart.
+  APPROVAL_NO_LONGER_NEEDED
   PAYMENT_DUE
   PAYMENT_OVERDUE
   // Daily overdue reminders (FOR-394): a requested item passed its date and is

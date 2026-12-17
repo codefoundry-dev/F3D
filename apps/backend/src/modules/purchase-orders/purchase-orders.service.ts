@@ -329,7 +329,9 @@ export class PurchaseOrdersService {
           orderBy: { sequence: 'asc' },
           include: { deliveryLocation: { select: { label: true, address: true } } },
         },
+        // Without an order, a changed line moves to the end of the list.
         lineItems: {
+          orderBy: { lineNumber: 'asc' },
           include: {
             material: {
               select: { name: true, imageUrl: true, internalId: true, sku: true, companyId: true },

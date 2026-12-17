@@ -594,6 +594,20 @@ describe('PurchaseOrdersService', () => {
   });
 
   describe('getPurchaseOrder', () => {
+    it('reads the lines in line-number order (FOR-423)', async () => {
+      // The access check reads the PO first; the second read is the detail.
+      mockPrisma.purchaseOrder.findUnique
+        .mockResolvedValueOnce({ companyId: 'comp-1', vendorId: 'vendor-comp-1' })
+        .mockResolvedValueOnce(null);
+
+      await expect(service.getPurchaseOrder('po-1', companyAdmin as never)).rejects.toThrow(
+        NotFoundException,
+      );
+
+      const { include } = mockPrisma.purchaseOrder.findUnique.mock.calls.at(-1)[0];
+      expect(include.lineItems.orderBy).toEqual({ lineNumber: 'asc' });
+    });
+
     it('returns PO detail', async () => {
       mockPrisma.purchaseOrder.findUnique.mockResolvedValue({
         id: 'po-1',

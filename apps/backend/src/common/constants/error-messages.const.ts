@@ -79,6 +79,7 @@ export const ERR = {
   projects: {
     notFound: errors.projects.notFound,
     notMember: errors.projects.notMember,
+    requestCodeInactive: errors.projects.requestCodeInactive,
     endDateBeforeStart: errors.projects.endDateBeforeStart,
     duplicateName: errors.projects.duplicateName,
     cannotChangeAssignedUsers: errors.projects.cannotChangeAssignedUsers,
@@ -220,6 +221,7 @@ export const ERR = {
     nomineeNotInPool: (name: string) => t(errors.approvals.nomineeNotInPool, { name }),
     nomineeUnknown: errors.approvals.nomineeUnknown,
     nominationNotFound: errors.approvals.nominationNotFound,
+    alreadyNominated: errors.approvals.alreadyNominated,
   },
 
   // ── Storage / Files ──────────────────────────────────────

@@ -9,6 +9,8 @@ import { InvoicesController } from '../invoices.controller';
 import { InvoicesService } from '../invoices.service';
 
 const mockService = {
+  changeNominatedApprover: jest.fn(),
+  withdrawNominatedApprover: jest.fn(),
   listInvoices: jest.fn(),
   getInvoice: jest.fn(),
   getAuditTrail: jest.fn(),
@@ -36,10 +38,9 @@ const mockMatchingService = {
   exportRelatedPoPdf: jest.fn(),
 };
 
-/** Approver Pool read model + withdrawal (FOR-309); the controller delegates. */
+/** Approver Pool read model (FOR-309); the controller delegates. */
 const mockApprovalsService = {
   getApproverPool: jest.fn(),
-  withdrawNomination: jest.fn(),
 };
 
 const mockUser = {
@@ -345,6 +346,46 @@ describe('InvoicesController', () => {
       const result = await controller.deleteDocument('inv-1', 'doc-1', mockUser);
       expect(mockService.deleteDocument).toHaveBeenCalledWith('inv-1', 'doc-1', mockUser);
       expect(result).toEqual(expected);
+    });
+  });
+
+  describe('nominated approver (FOR-427)', () => {
+    it('asks the new person instead of the current nominee', async () => {
+      const view = { canNominate: true };
+      mockService.changeNominatedApprover.mockResolvedValue(view);
+
+      const result = await controller.changeInvoiceNomination(
+        'doc-1',
+        'old-1',
+        { userId: 'new-1' },
+        mockUser as never,
+      );
+
+      expect(mockService.changeNominatedApprover).toHaveBeenCalledWith(
+        'doc-1',
+        'old-1',
+        'new-1',
+        mockUser,
+      );
+      expect(result).toBe(view);
+    });
+
+    it('withdraws a nominee', async () => {
+      const view = { canNominate: true };
+      mockService.withdrawNominatedApprover.mockResolvedValue(view);
+
+      const result = await controller.withdrawInvoiceNomination(
+        'doc-1',
+        'old-1',
+        mockUser as never,
+      );
+
+      expect(mockService.withdrawNominatedApprover).toHaveBeenCalledWith(
+        'doc-1',
+        'old-1',
+        mockUser,
+      );
+      expect(result).toBe(view);
     });
   });
 });

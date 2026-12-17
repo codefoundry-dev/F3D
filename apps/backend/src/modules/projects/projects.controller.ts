@@ -25,13 +25,17 @@ import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-
 import { RequirePermissions } from '../../common/permissions';
 
 import { ProjectAccessGuard } from './guards/project-access.guard';
+import { ProjectRequestCodeService } from './project-request-code.service';
 import { ProjectsService } from './projects.service';
 
 @ApiTags('projects')
 @ApiBearerAuth()
 @Controller('projects')
 export class ProjectsController {
-  constructor(private readonly projectsService: ProjectsService) {}
+  constructor(
+    private readonly projectsService: ProjectsService,
+    private readonly requestCodes: ProjectRequestCodeService,
+  ) {}
 
   // ── GET /v1/projects ───────────────────────────────────────────────────────
 
@@ -120,6 +124,56 @@ export class ProjectsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.projectsService.removeMember(id, userId, user);
+  }
+
+  // ── Material request QR code (FOR-426) ─────────────────────────────────────
+
+  @Get('request-codes/:code')
+  @RequirePermissions('materialRequest.create')
+  @ApiOperation({ summary: 'Find the project a scanned material request QR code belongs to' })
+  @ApiResponse({ status: 200, description: 'The project to raise the request for' })
+  @ApiResponse({ status: 403, description: 'Not a member of the project' })
+  @ApiResponse({ status: 404, description: 'Code replaced, turned off or unknown' })
+  async resolveRequestCode(@Param('code') code: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.requestCodes.resolve(code, user);
+  }
+
+  @Get(':id/request-code')
+  @RequirePermissions('project.update')
+  @UseGuards(ProjectAccessGuard)
+  @ApiOperation({ summary: "Get the project's material request QR link (nulls when none)" })
+  @ApiResponse({ status: 200, description: 'Current QR link' })
+  async getRequestCode(@Param('id') id: string) {
+    return this.requestCodes.get(id);
+  }
+
+  @Post(':id/request-code')
+  @RequirePermissions('project.update')
+  @UseGuards(ProjectAccessGuard)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Create the QR link; returns the current one if it already exists' })
+  @ApiResponse({ status: 200, description: 'Current QR link' })
+  async createRequestCode(@Param('id') id: string) {
+    return this.requestCodes.create(id);
+  }
+
+  @Post(':id/request-code/reissue')
+  @RequirePermissions('project.update')
+  @UseGuards(ProjectAccessGuard)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Replace the QR link; the previous one stops working' })
+  @ApiResponse({ status: 200, description: 'New QR link' })
+  async reissueRequestCode(@Param('id') id: string) {
+    return this.requestCodes.reissue(id);
+  }
+
+  @Delete(':id/request-code')
+  @RequirePermissions('project.update')
+  @UseGuards(ProjectAccessGuard)
+  @ApiOperation({ summary: 'Turn off the QR link' })
+  @ApiResponse({ status: 200, description: 'QR link turned off (nulls)' })
+  async revokeRequestCode(@Param('id') id: string) {
+    return this.requestCodes.revoke(id);
   }
 
   // ── BOM stubs (Epic 7 — NOT IMPLEMENTED) ───────────────────────────────────

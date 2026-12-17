@@ -81,6 +81,12 @@ export interface CreatePoWizardProps {
    * `vendor.branch.read` permission; off, the PO's branch is left as it is.
    */
   branchPicker?: boolean;
+  /**
+   * Point out the buyer's approved RFQs and bulk orders that match a line. Off
+   * for a vendor proposing a change: those belong to the buyer, and the vendor
+   * may not look them up.
+   */
+  suggestSources?: boolean;
 }
 
 export function CreatePoWizard({
@@ -103,6 +109,7 @@ export function CreatePoWizard({
   isSubmittingChange,
   defaultTermsAndConditions,
   branchPicker = false,
+  suggestSources = true,
 }: CreatePoWizardProps) {
   const { t } = useTranslation('purchaseOrders');
 
@@ -354,6 +361,7 @@ export function CreatePoWizard({
             vendorId={watchedVendorId}
             projectId={watchedProjectId}
             isManualMode={creationMode === 'manual'}
+            suggestSources={suggestSources}
             onVendorSuggested={handleVendorSuggested}
             isDrawdownMode={isDrawdown}
             bulkOrderNumber={bulkOrderNumber}

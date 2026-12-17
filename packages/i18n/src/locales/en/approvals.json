@@ -30,7 +30,17 @@
     "add": "Ask someone else",
     "added_one": "{{count}} approver notified",
     "added_other": "{{count}} approvers notified",
-    "addFailed": "Could not add the nomination."
+    "addFailed": "Could not add the nomination.",
+    "change": "Change",
+    "changeLabel": "Ask someone instead of {{name}}",
+    "changed": "{{to}} was asked instead of {{from}}",
+    "changeFailed": "Could not change the approver."
+  },
+  "history": {
+    "changed": "Nominated approver changed",
+    "fromTo": "From {{from}} to {{to}}",
+    "added": "{{name}} was asked to approve",
+    "withdrawn": "{{name}} is no longer asked to approve"
   },
   "nominateModal": {
     "title": "Submit for approval",
@@ -47,6 +57,10 @@
     "selectAtLeastOne": "Pick at least one person, or choose to notify everyone.",
     "submit": "Submit for approval",
     "confirmAdd": "Notify them",
+    "changeTitle": "Change approver",
+    "changeDescription": "Pick who to ask instead of {{name}}. They are notified, and {{name}} is told they no longer need to act. Everyone in the pool can still approve.",
+    "selectReplacement": "Pick who to ask instead.",
+    "confirmChange": "Change approver",
     "cancel": "Cancel",
     "emptyTitle": "No one can approve this",
     "emptyBody": "No one in your company has an approval limit that covers this amount. Raise an approval limit under Roles & permissions, or reduce the document before submitting it.",

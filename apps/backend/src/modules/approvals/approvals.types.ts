@@ -84,6 +84,12 @@ export interface ApprovalNominationView {
   stillEligible: boolean;
 }
 
+/** Someone who had been nominated and no longer is — told they need not act. */
+export interface ReleasedNominee {
+  id: string;
+  email: string;
+}
+
 export interface ApproverPoolView {
   entityType: ApprovalEntityType;
   /** Null for a prospective Pool — the document does not exist yet (FOR-347). */
@@ -105,6 +111,6 @@ export interface ApproverPoolView {
   resolvedBy: { id: string; name: string } | null;
   resolvedAt: string | null;
   nominations: ApprovalNominationView[];
-  /** True when the current user may add or withdraw nominations (creator only). */
+  /** True when the current user (creator or company admin) may change nominations. */
   canNominate: boolean;
 }

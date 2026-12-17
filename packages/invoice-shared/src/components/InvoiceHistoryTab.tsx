@@ -1,4 +1,5 @@
 import type { InvoiceAuditEntry, InvoiceDetail } from '@forethread/api-client';
+import { describeNominationChange } from '@forethread/approval-shared/utils';
 import { useTranslation } from '@forethread/i18n';
 import { Spinner, formatDateTime } from '@forethread/ui-components';
 import CheckCircleIcon from '@forethread/ui-components/assets/icons/checkcircle-icon.svg?react';
@@ -15,6 +16,8 @@ interface TimelineEntry {
   /** The approve note / rejection reason recorded with the transition. */
   reason: string | null;
   isRejection: boolean;
+  /** Who was asked to approve before and after (approver changes, FOR-427). */
+  detail?: string | null;
 }
 
 function readReason(metadata: Record<string, unknown> | null): string | null {
@@ -71,13 +74,16 @@ export function InvoiceHistoryTab({ invoice }: { invoice: InvoiceDetail }) {
   for (const entry of (auditEntries ?? []) as InvoiceAuditEntry[]) {
     const isApproval = entry.action === 'INVOICE_APPROVED';
     const isRejection = entry.action === 'INVOICE_REJECTED';
-    if (!isApproval && !isRejection) continue;
+    const nominationChange = describeNominationChange(entry);
+    if (!isApproval && !isRejection && !nominationChange) continue;
 
     entries.push({
       key: entry.id,
-      label: isApproval
-        ? t('history.approved', { defaultValue: 'Invoice approved' })
-        : t('history.rejected', { defaultValue: 'Invoice rejected' }),
+      label:
+        nominationChange?.label ??
+        (isApproval
+          ? t('history.approved', { defaultValue: 'Invoice approved' })
+          : t('history.rejected', { defaultValue: 'Invoice rejected' })),
       at: entry.createdAt,
       performer: entry.performedBy
         ? t('history.performedBy', {
@@ -87,6 +93,7 @@ export function InvoiceHistoryTab({ invoice }: { invoice: InvoiceDetail }) {
         : null,
       reason: readReason(entry.metadata),
       isRejection,
+      detail: nominationChange?.detail,
     });
   }
 
@@ -121,6 +128,7 @@ export function InvoiceHistoryTab({ invoice }: { invoice: InvoiceDetail }) {
                 {entry.performer && (
                   <p className="text-xs text-muted-foreground">{entry.performer}</p>
                 )}
+                {entry.detail && <p className="text-sm text-muted-foreground">{entry.detail}</p>}
                 {entry.reason && (
                   <p
                     className={`text-sm ${entry.isRejection ? 'text-destructive' : 'text-muted-foreground'}`}

@@ -6,10 +6,16 @@ import {
   addProjectMembers,
   removeProjectMember,
   getUsers,
+  getProjectRequestCode,
+  createProjectRequestCode,
+  reissueProjectRequestCode,
+  revokeProjectRequestCode,
+  queryKeys,
   type ProjectListParams,
   type CreateProjectInput,
   type UpdateProjectInput,
   type AddProjectMembersInput,
+  type ProjectRequestCode,
 } from '@forethread/api-client';
 import { UserStatus } from '@forethread/shared-types/client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -89,4 +95,25 @@ export function useCompanyUsers() {
     enabled: !!companyId,
     select: (data) => data.items,
   });
+}
+
+// ── Material request QR code (FOR-426) ───────────────────────────────────────
+
+export function useProjectRequestCode(projectId: string) {
+  return useQuery({
+    queryKey: queryKeys.projects.requestCode(projectId),
+    queryFn: () => getProjectRequestCode(projectId, { skipErrorHandler: true }),
+  });
+}
+
+export function useProjectRequestCodeActions(projectId: string) {
+  const queryClient = useQueryClient();
+  const onSuccess = (code: ProjectRequestCode) =>
+    queryClient.setQueryData(queryKeys.projects.requestCode(projectId), code);
+
+  return {
+    create: useMutation({ mutationFn: () => createProjectRequestCode(projectId), onSuccess }),
+    reissue: useMutation({ mutationFn: () => reissueProjectRequestCode(projectId), onSuccess }),
+    revoke: useMutation({ mutationFn: () => revokeProjectRequestCode(projectId), onSuccess }),
+  };
 }
