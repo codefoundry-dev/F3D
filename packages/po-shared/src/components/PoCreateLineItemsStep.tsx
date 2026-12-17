@@ -51,6 +51,8 @@ interface PoCreateLineItemsStepProps {
   projectId?: string;
   /** True when PO is being created manually (not from RFQ/bulk order) */
   isManualMode?: boolean;
+  /** Point out the buyer's approved RFQs and bulk orders that match a line. */
+  suggestSources?: boolean;
   /** Called when user accepts a vendor suggestion from validation */
   onVendorSuggested?: (vendorId: string) => void;
   /**
@@ -80,6 +82,7 @@ export function PoCreateLineItemsStep({
   vendorId,
   projectId,
   isManualMode,
+  suggestSources = true,
   onVendorSuggested,
   isDrawdownMode = false,
   bulkOrderNumber,
@@ -92,7 +95,7 @@ export function PoCreateLineItemsStep({
   const { suggestions: validationSuggestions } = useLineItemValidation({
     projectId: projectId ?? '',
     lineItems: watchedLineItems ?? [],
-    enabled: isManualMode ?? false,
+    enabled: suggestSources && (isManualMode ?? false),
   });
 
   // Material names already in the table (for dedup in modals)
@@ -122,7 +125,7 @@ export function PoCreateLineItemsStep({
   // Approved RFQ alert — show when any filled item has approved quotes
   const [alertDismissed, setAlertDismissed] = useState(false);
   const hasApprovedQuotes =
-    !alertDismissed && (watchedLineItems ?? []).some((li) => li.materialName);
+    suggestSources && !alertDismissed && (watchedLineItems ?? []).some((li) => li.materialName);
 
   const isPhone = useIsPhone();
   const materialSearch = {

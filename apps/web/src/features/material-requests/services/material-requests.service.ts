@@ -80,10 +80,13 @@ export function useCreateMaterialRequest() {
 // Each mutation invalidates the whole material-requests key space on success so
 // the list, the detail, and the audit trail all refetch the new state.
 
-/** Invalidate every material-request query (list + detail + audit). */
+/** Invalidate every material-request query (list + detail + audit) and the approver panel. */
 function useInvalidateMaterialRequests() {
   const queryClient = useQueryClient();
-  return () => void queryClient.invalidateQueries({ queryKey: queryKeys.materialRequests.all() });
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.materialRequests.all() });
+    void queryClient.invalidateQueries({ queryKey: ['approver-pool', 'MATERIAL_REQUEST'] });
+  };
 }
 
 /** Approve a SUBMITTED material request. */

@@ -777,6 +777,46 @@ describe('QuoteResponseService', () => {
 
       await service.submitQuote('rfq-1', dtoWithUnknownDiscount as never, vendorUser);
     });
+
+    // 10 x 100 = 1000 before discount, GST and shipment.
+    it.each([
+      ['adds the line GST', { tax: 10 }, {}, 1100, 1100],
+      [
+        'adds GST after the discount',
+        { tax: 10, discount: 10, discountType: 'PERCENT' },
+        {},
+        990,
+        990,
+      ],
+      ['adds nothing when prices include tax', { tax: 10, taxIncluded: true }, {}, 1000, 1000],
+      ['uses the quote-level GST when the line has none', {}, { bulkTax: 10 }, 1100, 1100],
+      ['keeps a line GST of 0 over the quote-level one', { tax: 0 }, { bulkTax: 10 }, 1000, 1000],
+      ['does not tax the shipment', { tax: 10 }, { bulkShipment: 50 }, 1100, 1150],
+    ])('%s (FOR-423)', async (_name, line, quote, lineTotal, totalCost) => {
+      const create = jest.fn().mockResolvedValue({
+        id: 'quote-1',
+        rfqId: 'rfq-1',
+        vendorId: 'vendor-co-1',
+        lineItems: [],
+        vendor: { id: 'vendor-co-1', legalName: 'VendorCo' },
+      });
+      mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          quoteResponse: { create },
+          quoteAudit: { create: jest.fn().mockResolvedValue({}) },
+        }),
+      );
+
+      await service.submitQuote(
+        'rfq-1',
+        { lineItems: [{ ...baseLineItemDto, ...line }], ...quote } as never,
+        vendorUser,
+      );
+
+      const { data } = create.mock.calls[0][0];
+      expect(data.lineItems.createMany.data[0].lineTotal).toBe(lineTotal);
+      expect(data.totalCost).toBe(totalCost);
+    });
   });
 
   // ── getGuestRfq ──────────────────────────────────────────────────────────

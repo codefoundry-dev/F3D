@@ -101,6 +101,11 @@ describe('ChangeRequestPage (vendor)', () => {
     expect(locked.has('deliveryLocationId')).toBe(true);
   });
 
+  it("does not look up the buyer's approved RFQs and bulk orders (FOR-423)", () => {
+    render(<ChangeRequestPage />);
+    expect(mockWizard.props!.suggestSources).toBe(false);
+  });
+
   it('drives the locked dropdown labels from the PO (no extra fetches)', () => {
     render(<ChangeRequestPage />);
     const props = mockWizard.props!;
