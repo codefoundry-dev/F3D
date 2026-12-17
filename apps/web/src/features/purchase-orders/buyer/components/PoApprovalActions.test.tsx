@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 const mockApprove = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 const mockSuccess = vi.hoisted(() => vi.fn());
 const mockError = vi.hoisted(() => vi.fn());
+const mockInvalidate = vi.hoisted(() => vi.fn());
 // The viewer's poApprovalThreshold (null = unlimited) — varied per test.
 const mockThreshold = vi.hoisted(() => ({ value: null as number | null }));
 
@@ -59,7 +60,7 @@ vi.mock('@tanstack/react-query', () => ({
     },
     isPending: false,
   }),
-  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
 }));
 
 vi.mock('../services/purchase-orders.service', () => ({
@@ -87,6 +88,16 @@ describe('PoApprovalActions', () => {
     vi.clearAllMocks();
     mockThreshold.value = null;
     mockApprove.mockImplementation(() => Promise.resolve());
+  });
+
+  it('refreshes the approver panel after approving (FOR-427)', async () => {
+    render(<PoApprovalActions po={makePo({})} />);
+    fireEvent.click(screen.getByTestId('po-approve-button'));
+    await waitFor(() =>
+      expect(mockInvalidate).toHaveBeenCalledWith({
+        queryKey: ['approver-pool', 'PURCHASE_ORDER', 'po-1'],
+      }),
+    );
   });
 
   it('renders nothing when the PO is not PENDING_APPROVAL', () => {

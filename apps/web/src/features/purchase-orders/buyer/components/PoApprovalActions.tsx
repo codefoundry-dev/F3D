@@ -55,6 +55,8 @@ export function PoApprovalActions({ po, size = 'sm' }: PoApprovalActionsProps) {
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['purchase-orders', po.id] });
     void queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
+    // The panel above the details must stop offering to change the approver.
+    void queryClient.invalidateQueries({ queryKey: ['approver-pool', 'PURCHASE_ORDER', po.id] });
     void queryClient.invalidateQueries({ queryKey: ['dashboard', 'po-ca'] });
     void queryClient.invalidateQueries({ queryKey: ['dashboard', 'awaiting-approval'] });
   };

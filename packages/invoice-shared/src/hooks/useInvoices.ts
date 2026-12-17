@@ -20,6 +20,9 @@ import {
 } from '@forethread/api-client';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 
+/** The approver panel (approval-shared) — it changes with every review, approve and reject. */
+const INVOICE_APPROVER_POOL_KEY = ['approver-pool', 'INVOICE'];
+
 export function useInvoices(params?: InvoiceListParams) {
   return useQuery({
     queryKey: ['invoices', params],
@@ -119,6 +122,7 @@ export function useReviewInvoice() {
       reviewInvoice(id, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      void queryClient.invalidateQueries({ queryKey: INVOICE_APPROVER_POOL_KEY });
     },
   });
 }
@@ -207,6 +211,7 @@ export function useApproveInvoice(extraInvalidateKeys?: string[][]) {
     mutationFn: ({ id, reason }: { id: string; reason?: string }) => approveInvoice(id, reason),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      void queryClient.invalidateQueries({ queryKey: INVOICE_APPROVER_POOL_KEY });
       extraInvalidateKeys?.forEach((key) => {
         void queryClient.invalidateQueries({ queryKey: key });
       });
@@ -221,6 +226,7 @@ export function useRejectInvoice(extraInvalidateKeys?: string[][]) {
     mutationFn: ({ id, reason }: { id: string; reason?: string }) => rejectInvoice(id, reason),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      void queryClient.invalidateQueries({ queryKey: INVOICE_APPROVER_POOL_KEY });
       extraInvalidateKeys?.forEach((key) => {
         void queryClient.invalidateQueries({ queryKey: key });
       });
@@ -235,6 +241,7 @@ export function useBulkApproveInvoices(extraInvalidateKeys?: string[][]) {
     mutationFn: (ids: string[]) => bulkApproveInvoices(ids),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      void queryClient.invalidateQueries({ queryKey: INVOICE_APPROVER_POOL_KEY });
       extraInvalidateKeys?.forEach((key) => {
         void queryClient.invalidateQueries({ queryKey: key });
       });
