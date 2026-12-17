@@ -39,6 +39,8 @@ export interface CoreIdentificationFieldsProps {
   /** The material is a Master Catalogue item, so its unit is its Base Unit
    *  (FOR-411): labelled as such and chosen from the fixed unit list only. */
   baseUnit?: boolean;
+  /** Country of origin is required for a new item, optional when editing one. */
+  countryRequired?: boolean;
 }
 
 /**
@@ -55,6 +57,7 @@ export function CoreIdentificationFields({
   heading = true,
   companyCode = false,
   baseUnit = false,
+  countryRequired = true,
 }: CoreIdentificationFieldsProps) {
   const { t } = useTranslation(['materialCatalogue']);
   const {
@@ -262,7 +265,12 @@ export function CoreIdentificationFields({
             placeholder={f('mpnPlaceholder')}
           />
         </FormField>
-        <FormField label={f('countryOfOrigin')} required error={errors.countryOfOrigin?.message}>
+        <FormField
+          label={f('countryOfOrigin')}
+          required={countryRequired}
+          optional={!countryRequired}
+          error={errors.countryOfOrigin?.message}
+        >
           <Controller
             name="countryOfOrigin"
             control={control}

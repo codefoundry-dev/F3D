@@ -186,6 +186,25 @@ describe('EditMaterialCorePage', () => {
     expect(input.materialType).toBe('');
   });
 
+  it('saves an item that has no country of origin', async () => {
+    mockedGet.mockResolvedValue(material({ countryOfOrigin: null }));
+    mockedUpdate.mockResolvedValue(material({ countryOfOrigin: null }));
+    renderPage();
+
+    await waitFor(() =>
+      expect(screen.getByTestId('material-form-name')).toHaveValue('Colorbond Roofing Sheet'),
+    );
+    fireEvent.change(screen.getByTestId('material-form-name'), {
+      target: { value: 'Renamed Sheet' },
+    });
+    fireEvent.click(screen.getByTestId('edit-material-core-submit'));
+
+    await waitFor(() => expect(mockedUpdate).toHaveBeenCalledTimes(1));
+    const [, input] = mockedUpdate.mock.calls[0] as [string, apiClient.UpdateMaterialInput];
+    expect(input.name).toBe('Renamed Sheet');
+    expect(input).not.toHaveProperty('countryOfOrigin');
+  });
+
   it('submits ONLY the Core-identification fields (no dimensions / properties)', async () => {
     mockedGet.mockResolvedValue(material());
     mockedUpdate.mockResolvedValue(material());
