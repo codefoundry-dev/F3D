@@ -100,6 +100,7 @@ describe('CreateMaterialPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Material name is required')).toBeInTheDocument();
     });
+    expect(screen.getByText('Country of origin is required')).toBeInTheDocument();
     expect(screen.queryByText('Dimensions')).not.toBeInTheDocument();
   });
 

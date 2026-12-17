@@ -1,6 +1,6 @@
 import { useTranslation } from '@forethread/i18n';
 import { usePageTitleStore } from '@forethread/rfq-shared';
-import { materialFormSchema, type MaterialFormValues } from '@forethread/shared-types/client';
+import { materialEditFormSchema, type MaterialFormValues } from '@forethread/shared-types/client';
 import { Button, buttonVariants } from '@forethread/ui-components';
 import BackArrowIcon from '@forethread/ui-components/assets/icons/back-arrow.svg?react';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -36,7 +36,7 @@ export default function EditMaterialCorePage() {
   });
 
   const methods = useForm<MaterialFormValues>({
-    resolver: zodResolver(materialFormSchema),
+    resolver: zodResolver(materialEditFormSchema),
     defaultValues: emptyMaterialForm,
     mode: 'onBlur',
   });
@@ -160,6 +160,7 @@ export default function EditMaterialCorePage() {
           <CoreIdentificationFields
             categories={assignableCategories(categories, material?.categoryId)}
             heading={false}
+            countryRequired={false}
             companyCode={Boolean(material?.companyId)}
             baseUnit={Boolean(material) && !material?.companyId}
           />

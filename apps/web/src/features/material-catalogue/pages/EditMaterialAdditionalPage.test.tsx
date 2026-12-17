@@ -141,6 +141,18 @@ describe('EditMaterialAdditionalPage', () => {
     await screen.findByTestId('detail-page');
   });
 
+  it('saves an item that has no country of origin', async () => {
+    mockedGet.mockResolvedValue(material({ countryOfOrigin: null }));
+    mockedUpdate.mockResolvedValue(material({ countryOfOrigin: null }));
+    renderPage();
+
+    await waitFor(() => expect(screen.getByTestId('material-form-dim-length')).toHaveValue('1200'));
+    fireEvent.click(screen.getByTestId('edit-material-additional-submit'));
+
+    await waitFor(() => expect(mockedUpdate).toHaveBeenCalledTimes(1));
+    await screen.findByTestId('detail-page');
+  });
+
   it('shows the "Changes submitted for review" modal when a contributor edits a PUBLIC material', async () => {
     permissionSet.current = new Set(['material.update']);
     mockedGet.mockResolvedValue(material({ status: 'PUBLIC' }));

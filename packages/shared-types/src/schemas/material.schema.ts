@@ -78,3 +78,12 @@ export const materialFormSchema = z.object({
 });
 
 export type MaterialFormValues = z.infer<typeof materialFormSchema>;
+
+/**
+ * Validation for the Edit Core / Edit Additional forms. Country of origin is
+ * required for a new item only: most catalogue items were loaded without one,
+ * and that must not block editing their other fields.
+ */
+export const materialEditFormSchema = materialFormSchema.extend({
+  countryOfOrigin: z.string(),
+});
