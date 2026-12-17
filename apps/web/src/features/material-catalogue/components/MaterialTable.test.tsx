@@ -39,6 +39,14 @@ function renderTable(over: Partial<MaterialTableProps> = {}) {
   return props;
 }
 
+describe('MaterialTable name', () => {
+  it('opens the material when its name is clicked', () => {
+    const props = renderTable();
+    fireEvent.click(screen.getByRole('button', { name: 'Portland Cement' }));
+    expect(props.onView).toHaveBeenCalledWith('m-1');
+  });
+});
+
 describe('MaterialTable star column', () => {
   it('does not render the star column without onToggleFavourite', () => {
     renderTable();
