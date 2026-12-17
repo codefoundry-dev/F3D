@@ -6,6 +6,7 @@ import type { RouteObject } from 'react-router-dom';
 import { ComingSoon } from '@/shared/components/ComingSoon';
 import { ErrorPage } from '@/shared/components/ErrorPage';
 import { GuestRoute } from '@/shared/components/GuestRoute';
+import { NotFoundPage } from '@/shared/components/NotFoundPage';
 import { PrivateRoute } from '@/shared/components/PrivateRoute';
 import { AppLayout } from '@/shared/layout/AppLayout';
 import { Forbidden, PermissionRoute, RoleRoute } from '@/shared/role';
@@ -721,6 +722,9 @@ export const routes: RouteObject[] = [
           },
         ],
       },
+
+      // Any address no route above matches.
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ];
