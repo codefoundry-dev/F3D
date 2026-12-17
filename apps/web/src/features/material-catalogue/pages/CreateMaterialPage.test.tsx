@@ -13,6 +13,7 @@ vi.mock('@forethread/api-client', async (importOriginal) => {
     ...actual,
     createMaterial: vi.fn(),
     getMaterialCategories: vi.fn(),
+    getMaterialFacets: vi.fn().mockRejectedValue(new Error('no facets')),
   };
 });
 
@@ -99,6 +100,7 @@ describe('CreateMaterialPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Material name is required')).toBeInTheDocument();
     });
+    expect(screen.getByText('Country of origin is required')).toBeInTheDocument();
     expect(screen.queryByText('Dimensions')).not.toBeInTheDocument();
   });
 

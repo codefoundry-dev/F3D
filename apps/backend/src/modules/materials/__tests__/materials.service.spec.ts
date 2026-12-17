@@ -165,7 +165,8 @@ describe('MaterialsService', () => {
         manufacturerPartNumber: 'MPN-1',
         subCategory: 'Bars',
         imageUrl: null,
-        materialType: 'Bar',
+        // The Material Type is the sub category (FOR-434), not the old column.
+        materialType: 'Bars',
         countryOfOrigin: 'AU',
         pricePerUnit: '12.5000',
         currency: 'AUD',
@@ -411,7 +412,7 @@ describe('MaterialsService', () => {
   describe('getFacets', () => {
     it('returns sorted distinct facet lists, dropping null/blank values', async () => {
       // One distinct query per facet column, in declared order:
-      // manufacturer, uom, materialType, countryOfOrigin.
+      // manufacturer, uom, material type (per category), countryOfOrigin.
       mockPrisma.material.findMany
         .mockResolvedValueOnce([
           { manufacturer: 'Nucor Steel' },
@@ -419,7 +420,13 @@ describe('MaterialsService', () => {
           { manufacturer: '   ' },
         ])
         .mockResolvedValueOnce([{ uom: 'bag' }, { uom: 'ton' }])
-        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          { categoryId: 'cat-cable', subCategory: 'Flexible Cable' },
+          { categoryId: 'cat-cable', subCategory: 'Building Wire' },
+          { categoryId: 'cat-lamps', subCategory: 'Accessories' },
+          { categoryId: 'cat-cable', subCategory: 'Accessories' },
+          { categoryId: 'cat-empty', subCategory: null },
+        ])
         .mockResolvedValueOnce([]);
 
       const result = await service.getFacets(companyAdmin);
@@ -427,7 +434,12 @@ describe('MaterialsService', () => {
       expect(result).toEqual({
         manufacturers: ['LafargeHolcim', 'Nucor Steel'],
         uoms: ['bag', 'ton'],
-        materialTypes: [],
+        materialTypes: ['Accessories', 'Building Wire', 'Flexible Cable'],
+        materialTypesByCategory: {
+          'cat-cable': ['Accessories', 'Building Wire', 'Flexible Cable'],
+          'cat-lamps': ['Accessories'],
+          'cat-empty': [],
+        },
         countriesOfOrigin: [],
         unitsToFix: 0,
       });
@@ -960,7 +972,8 @@ describe('MaterialsService', () => {
       const result = await service.createMaterial(richDto as never, superAdmin);
 
       const createData = mockPrisma.material.create.mock.calls[0][0].data;
-      expect(createData.materialType).toBe('Roofing');
+      expect(createData.subCategory).toBe('Roofing');
+      expect(createData).not.toHaveProperty('materialType');
       expect(createData.itemType).toBe('Sheet');
       expect(createData.countryOfOrigin).toBe('Australia');
       expect(createData.gradeClass).toBe('C24');
@@ -1255,7 +1268,9 @@ describe('MaterialsService', () => {
         expect.arrayContaining(['Industrial', 'Australia', 12.5, 'CC-400', 'GST']),
       );
       const text = sql.strings.join(' ');
-      expect(text).toContain('material_type');
+      // The Material Type is saved as the sub category (FOR-434).
+      expect(text).toContain('COALESCE(EXCLUDED.sub_category, materials.sub_category)');
+      expect(text).not.toContain('material_type');
       expect(text).toContain('country_of_origin');
       expect(text).toContain('price_per_unit');
       expect(text).toContain('cost_code');
@@ -1320,12 +1335,29 @@ describe('MaterialsService', () => {
       await service.importCatalogueFromExtraction('ext-1', superAdmin);
 
       expect(mockPrisma.material.create.mock.calls[0][0].data).toMatchObject({
-        materialType: 'Industrial',
+        subCategory: 'Industrial',
         pricePerUnit: 9.99,
         taxCode: 'GST',
         countryOfOrigin: null,
         costCode: null,
       });
+    });
+
+    it.each([
+      [{ materialType: null, subCategory: 'Building Wire' }, 'Building Wire'],
+      [{ materialType: 'Industrial', subCategory: 'Cable Management' }, 'Industrial'],
+      [{ materialType: null, subCategory: null }, undefined],
+    ])('takes the Material Type of an imported row from %j', async (columns, expected) => {
+      mockPrisma.docExtraction.findUnique.mockResolvedValue(
+        confirmedExtraction([line({ sku: null, ...columns })]),
+      );
+      mockPrisma.material.findFirst.mockResolvedValue({ id: 'mat-existing' });
+      mockPrisma.material.update.mockResolvedValue({});
+
+      await service.importCatalogueFromExtraction('ext-1', superAdmin);
+
+      // A file without a type leaves the type the item has.
+      expect(mockPrisma.material.update.mock.calls[0][0].data.subCategory).toBe(expected);
     });
 
     it('omits null rich attributes when updating a sku-less row, preserving curated values', async () => {
@@ -1338,7 +1370,7 @@ describe('MaterialsService', () => {
       await service.importCatalogueFromExtraction('ext-1', superAdmin);
 
       const data = mockPrisma.material.update.mock.calls[0][0].data;
-      expect(data.materialType).toBe('Industrial');
+      expect(data.subCategory).toBe('Industrial');
       // The file carried no cost/tax code — don't null out what the row has.
       expect(data).not.toHaveProperty('costCode');
       expect(data).not.toHaveProperty('taxCode');
@@ -1753,7 +1785,7 @@ describe('MaterialsService', () => {
       const where = mockPrisma.material.findMany.mock.calls[0][0].where;
       expect(where.manufacturer).toEqual({ contains: 'Acme', mode: 'insensitive' });
       expect(where.uom).toBe('kg');
-      expect(where.materialType).toBe('Steel');
+      expect(where.subCategory).toBe('Steel');
       expect(where.countryOfOrigin).toBe('AU');
     });
   });
@@ -2131,7 +2163,7 @@ describe('MaterialsService', () => {
       mockPrisma.material.update.mockResolvedValue({
         ...loaded,
         description: 'Updated',
-        materialType: 'Bar',
+        subCategory: 'Bar',
       });
 
       const result = await service.updateMaterial(
@@ -2141,7 +2173,7 @@ describe('MaterialsService', () => {
       );
 
       const data = mockPrisma.material.update.mock.calls[0][0].data;
-      expect(data).toEqual({ description: 'Updated', materialType: 'Bar' });
+      expect(data).toEqual({ description: 'Updated', subCategory: 'Bar' });
       expect(data.name).toBeUndefined();
       expect(result.description).toBe('Updated');
       expect(result.materialType).toBe('Bar');
