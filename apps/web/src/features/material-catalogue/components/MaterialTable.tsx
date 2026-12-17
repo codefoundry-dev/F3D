@@ -314,12 +314,12 @@ export function MaterialTable({
                     </td>
                   )}
                   <td className="px-3 py-3 md:py-2">
-                    <div className="flex items-center gap-3 min-w-[180px]">
+                    <div className="flex items-center gap-3 md:min-w-[180px]">
                       <ImageThumb url={material.imageUrl} alt={material.name} />
                       <button
                         type="button"
                         onClick={() => onView(material.id)}
-                        className="truncate text-left font-medium text-foreground hover:underline"
+                        className="max-w-[320px] truncate text-left font-medium text-foreground hover:underline"
                         title={material.name}
                         data-testid={`material-name-${material.id}`}
                       >
