@@ -30,7 +30,7 @@ function secretRemover(pathname: string): (text: string) => string {
 }
 
 function describeError(error: unknown): { message: string; stack?: string } {
-  // React Router's own errors, e.g. 404 when no page has this address.
+  // React Router's own errors carry a status instead of a message.
   if (isRouteErrorResponse(error)) {
     return { message: `${String(error.status)} ${error.statusText}` };
   }
