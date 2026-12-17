@@ -253,9 +253,11 @@ export function formToCreateInput(values: MaterialFormValues): CreateMaterialInp
 
 /** PATCH payload that owns ONLY the Core-identification fields. */
 export function formToUpdateCore(values: MaterialFormValues): UpdateMaterialInput {
-  return pruneUndefined(
-    coreFields(values) as unknown as Record<string, unknown>,
-  ) as unknown as UpdateMaterialInput;
+  return pruneUndefined({
+    ...coreFields(values),
+    // Sent even when empty: a new category clears the old type (FOR-434).
+    materialType: values.materialType?.trim() ?? '',
+  } as unknown as Record<string, unknown>) as unknown as UpdateMaterialInput;
 }
 
 /** PATCH payload that owns ONLY the Additional-properties fields. */

@@ -8,9 +8,21 @@ const EMPTY_FACETS: MaterialFacets = {
   manufacturers: [],
   uoms: [],
   materialTypes: [],
+  materialTypesByCategory: {},
   countriesOfOrigin: [],
   unitsToFix: 0,
 };
+
+/**
+ * The Material Types to offer: those of the chosen category, or all of them
+ * (FOR-434). An API from before the per-category lists gives all of them.
+ */
+export function materialTypesFor(facets: MaterialFacets, categoryId: string): string[] {
+  const byCategory = facets.materialTypesByCategory as
+    | MaterialFacets['materialTypesByCategory']
+    | undefined;
+  return categoryId && byCategory ? (byCategory[categoryId] ?? []) : facets.materialTypes;
+}
 
 /**
  * Loads the catalogue filter facets (manufacturer / UoM / material type /

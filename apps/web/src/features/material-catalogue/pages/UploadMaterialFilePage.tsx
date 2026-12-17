@@ -938,9 +938,12 @@ function MapStep({
                       <td className="p-1.5">
                         <Input
                           aria-label={t('upload.step2.columns.materialType')}
-                          value={item.materialType ?? ''}
+                          value={item.materialType ?? item.subCategory ?? ''}
                           onChange={(e) =>
-                            onUpdate(index, { materialType: e.target.value || null })
+                            onUpdate(index, {
+                              materialType: e.target.value || null,
+                              subCategory: null,
+                            })
                           }
                         />
                       </td>
@@ -1137,9 +1140,9 @@ function ReviewStep({
                 <ReviewField
                   label={t('upload.step3.meta.materialType')}
                   field="materialType"
-                  value={item.materialType}
+                  value={item.materialType ?? item.subCategory}
                   editing={isEditing}
-                  onChange={(v) => onUpdate(index, { materialType: v || null })}
+                  onChange={(v) => onUpdate(index, { materialType: v || null, subCategory: null })}
                 />
                 <ReviewField
                   label={t('upload.step3.meta.manufacturer')}

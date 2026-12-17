@@ -17,7 +17,7 @@ import { MaterialStatus, Prisma } from '@prisma/client';
 import { ERR } from '../../common/constants/error-messages.const';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../prisma/prisma.service';
-import { MaterialsService } from '../materials/materials.service';
+import { MaterialsService, materialTypeOf } from '../materials/materials.service';
 
 const materialListDetailInclude = {
   items: {
@@ -33,6 +33,7 @@ const materialListDetailInclude = {
           // Surfaced so the US 4.03 single-list table renders the same columns
           // as the catalogue (Status / Material type / UPC / Last Price / Updated).
           status: true,
+          subCategory: true,
           materialType: true,
           upc: true,
           pricePerUnit: true,
@@ -121,7 +122,7 @@ export class MaterialListsService {
           // values but are nominally distinct TS types (mirrors materials.service).
           status: item.material
             .status as MaterialListDetailDto['items'][number]['material']['status'],
-          materialType: item.material.materialType,
+          materialType: materialTypeOf(item.material),
           upc: item.material.upc,
           pricePerUnit:
             item.material.pricePerUnit !== null && item.material.pricePerUnit !== undefined

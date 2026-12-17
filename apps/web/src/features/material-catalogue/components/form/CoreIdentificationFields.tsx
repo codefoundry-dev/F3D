@@ -13,6 +13,7 @@ import {
 import ImageIcon from '@forethread/ui-components/assets/icons/image.svg?react';
 import { Controller, useFormContext } from 'react-hook-form';
 
+import { materialTypesFor, useMaterialFacets } from '../../hooks/useMaterialFacets';
 import { FieldIcon } from '../../icons/fieldIcons';
 import { TrashSimpleIcon, UploadSimpleIcon } from '../../icons/phosphor';
 import {
@@ -21,7 +22,6 @@ import {
   currencyOptions,
   gradeClassOptions,
   itemTypeOptions,
-  materialTypeOptions,
   standardNormOptions,
   unitListOptions,
   uomOptions,
@@ -60,8 +60,19 @@ export function CoreIdentificationFields({
   const {
     control,
     register,
+    setValue,
+    getValues,
+    watch,
     formState: { errors },
   } = useFormContext<MaterialFormValues>();
+
+  // The types already used in the chosen category; a category with none yet
+  // offers every type (FOR-434).
+  const { facets } = useMaterialFacets();
+  const typesOfCategory = materialTypesFor(facets, watch('categoryId'));
+  const materialTypeOptions: DropdownOption[] = (
+    typesOfCategory.length > 0 ? typesOfCategory : facets.materialTypes
+  ).map((type) => ({ value: type, label: type }));
 
   const categoryOptions: DropdownOption[] = categories.map((c) => ({
     value: c.id,
@@ -136,7 +147,14 @@ export function CoreIdentificationFields({
                     leftIcon={<FieldIcon field="category" />}
                     options={categoryOptions}
                     value={field.value}
-                    onChange={field.onChange}
+                    onChange={(categoryId) => {
+                      field.onChange(categoryId);
+                      // A type belongs to its category, so it does not move along.
+                      const types = materialTypesFor(facets, categoryId);
+                      if (types.length > 0 && !types.includes(getValues('materialType') ?? '')) {
+                        setValue('materialType', '', { shouldDirty: true });
+                      }
+                    }}
                     placeholder={t('form.selectCategory')}
                     error={Boolean(errors.categoryId)}
                     searchable
@@ -156,6 +174,7 @@ export function CoreIdentificationFields({
                     value={field.value ?? ''}
                     onChange={field.onChange}
                     placeholder={t('form.selectMaterialType')}
+                    searchable
                   />
                 )}
               />

@@ -131,9 +131,8 @@ const SYNONYMS: Record<Exclude<CatalogueField, 'name'>, string[]> = {
   uom: ['uom', 'unit', 'unit of measure', 'units'],
   mainCategory: ['main category', 'category'],
   subCategory: ['sub category', 'subcategory', 'sub-category'],
-  // "Material type" is its OWN column on Material (and its own catalogue filter)
-  // — it used to be folded into subCategory, which left the catalogue table's
-  // Material-type column permanently blank.
+  // Read apart from the sub category, so a file with both keeps both values for
+  // the review step. The import saves one Material Type from them (FOR-434).
   materialType: ['material type', 'materialtype', 'mat. type', 'mat type', 'product type'],
   countryOfOrigin: ['country of origin', 'country', 'origin', 'made in'],
   pricePerUnit: ['price per unit', 'unit price', 'price', 'list price', 'rrp'],

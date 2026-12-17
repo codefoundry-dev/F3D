@@ -97,9 +97,23 @@ function nullableTrim(raw: string | null | undefined): string | null {
   return trimmed.length === 0 ? null : trimmed;
 }
 
+/**
+ * An item's Material Type (FOR-434). It is stored in `subCategory`: the filter,
+ * the attributes and supplier matching all read that column. `materialType` is
+ * an older column that is no longer written; it is read only for an item that
+ * was given a type there and has none in `subCategory`.
+ */
+export function materialTypeOf(m: {
+  subCategory: string | null;
+  materialType: string | null;
+}): string | null {
+  return m.subCategory ?? m.materialType;
+}
+
 /** The rich catalogue attributes an import carries onto Material, normalized. */
 interface CatalogueRichFields {
-  materialType: string | null;
+  /** The Material Type (FOR-434). */
+  subCategory: string | null;
   countryOfOrigin: string | null;
   pricePerUnit: number | null;
   costCode: string | null;
@@ -114,7 +128,8 @@ interface CatalogueRichFields {
 function catalogueRichFields(item: CatalogueLineItem): CatalogueRichFields {
   const price = item.pricePerUnit;
   return {
-    materialType: nullableTrim(item.materialType),
+    // A file names the type in a "Material type" or a "Sub category" column.
+    subCategory: nullableTrim(item.materialType) ?? nullableTrim(item.subCategory),
     countryOfOrigin: nullableTrim(item.countryOfOrigin),
     pricePerUnit: typeof price === 'number' && Number.isFinite(price) ? price : null,
     costCode: nullableTrim(item.costCode),
@@ -224,7 +239,7 @@ export class MaterialsService {
         manufacturerPartNumber: m.manufacturerPartNumber,
         subCategory: m.subCategory,
         imageUrl: m.imageUrl,
-        materialType: m.materialType,
+        materialType: materialTypeOf(m),
         countryOfOrigin: m.countryOfOrigin,
         pricePerUnit:
           m.pricePerUnit !== null && m.pricePerUnit !== undefined
@@ -276,9 +291,9 @@ export class MaterialsService {
       }),
       this.prisma.material.findMany({
         where,
-        select: { materialType: true },
-        distinct: ['materialType'],
-        orderBy: { materialType: 'asc' },
+        select: { categoryId: true, subCategory: true },
+        distinct: ['categoryId', 'subCategory'],
+        orderBy: { subCategory: 'asc' },
       }),
       this.prisma.material.findMany({
         where,
@@ -294,10 +309,20 @@ export class MaterialsService {
         : 0,
     ]);
 
+    const typesOfCategory = new Map<string, (string | null)[]>();
+    for (const { categoryId, subCategory } of materialTypes) {
+      const types = typesOfCategory.get(categoryId) ?? [];
+      types.push(subCategory);
+      typesOfCategory.set(categoryId, types);
+    }
+
     return {
       manufacturers: cleanSort(manufacturers.map((m) => m.manufacturer)),
       uoms: cleanSort(uoms.map((m) => m.uom)),
-      materialTypes: cleanSort(materialTypes.map((m) => m.materialType)),
+      materialTypes: cleanSort(materialTypes.map((m) => m.subCategory)),
+      materialTypesByCategory: Object.fromEntries(
+        [...typesOfCategory].map(([categoryId, types]) => [categoryId, cleanSort(types)]),
+      ),
       countriesOfOrigin: cleanSort(countriesOfOrigin.map((m) => m.countryOfOrigin)),
       unitsToFix,
     };
@@ -547,9 +572,8 @@ export class MaterialsService {
         sku,
         brand: dto.brand ?? null,
         manufacturerPartNumber: dto.manufacturerPartNumber ?? null,
-        subCategory: dto.subCategory ?? null,
+        subCategory: nullableTrim(dto.materialType) ?? nullableTrim(dto.subCategory),
         imageUrl: dto.imageUrl ?? null,
-        materialType: dto.materialType ?? null,
         itemType: dto.itemType ?? null,
         countryOfOrigin: dto.countryOfOrigin ?? null,
         manufacturerSeriesModel: dto.manufacturerSeriesModel ?? null,
@@ -935,8 +959,8 @@ export class MaterialsService {
         ${randomUUID()}, ${item.name.trim()}, ${categoryId}::uuid,
         ${canonicalizeUnit(item.uom) ?? ''}, ${item.upc ?? null}, ${manufacturer},
         ${item.description ?? null}, ${sku}, ${brand},
-        ${item.manufacturerPartNumber ?? null}, ${item.subCategory ?? null}, ${item.imageUrl ?? null},
-        ${rich.materialType}, ${rich.countryOfOrigin}, ${rich.pricePerUnit}::numeric,
+        ${item.manufacturerPartNumber ?? null}, ${rich.subCategory}, ${item.imageUrl ?? null},
+        ${rich.countryOfOrigin}, ${rich.pricePerUnit}::numeric,
         ${rich.costCode}, ${rich.taxCode},
         ${status}::"MaterialStatus", ${companyId}, ${user.id}, ${now}, ${now}
       )`;
@@ -955,7 +979,7 @@ export class MaterialsService {
         INSERT INTO materials (
           id, name, category_id, uom, upc, manufacturer, description,
           sku, brand, manufacturer_part_number, sub_category, image_url,
-          material_type, country_of_origin, price_per_unit, cost_code, tax_code,
+          country_of_origin, price_per_unit, cost_code, tax_code,
           status, company_id, created_by_id, created_at, updated_at
         )
         VALUES ${Prisma.join(rows)}
@@ -976,13 +1000,12 @@ export class MaterialsService {
           description = EXCLUDED.description,
           brand = EXCLUDED.brand,
           manufacturer_part_number = EXCLUDED.manufacturer_part_number,
-          sub_category = EXCLUDED.sub_category,
           image_url = EXCLUDED.image_url,
           -- COALESCE, not EXCLUDED: these five are curated in-app as well as
           -- uploaded (price, cost/tax codes especially). A re-import from a file
           -- that simply lacks the column must not wipe what is already there —
           -- it can only set or change a value.
-          material_type = COALESCE(EXCLUDED.material_type, materials.material_type),
+          sub_category = COALESCE(EXCLUDED.sub_category, materials.sub_category),
           country_of_origin = COALESCE(EXCLUDED.country_of_origin, materials.country_of_origin),
           price_per_unit = COALESCE(EXCLUDED.price_per_unit, materials.price_per_unit),
           cost_code = COALESCE(EXCLUDED.cost_code, materials.cost_code),
@@ -1030,7 +1053,6 @@ export class MaterialsService {
       description: item.description ?? null,
       brand,
       manufacturerPartNumber: item.manufacturerPartNumber ?? null,
-      subCategory: item.subCategory ?? null,
       imageUrl: item.imageUrl ?? null,
       status,
       companyId,
@@ -1200,7 +1222,7 @@ export class MaterialsService {
     }
 
     if (query.materialType) {
-      where.materialType = query.materialType;
+      where.subCategory = query.materialType;
     }
 
     if (query.countryOfOrigin) {
@@ -1236,7 +1258,7 @@ export class MaterialsService {
       manufacturerPartNumber: m.manufacturerPartNumber,
       subCategory: m.subCategory,
       imageUrl: m.imageUrl,
-      materialType: m.materialType,
+      materialType: materialTypeOf(m),
       itemType: m.itemType,
       countryOfOrigin: m.countryOfOrigin,
       manufacturerSeriesModel: m.manufacturerSeriesModel,
@@ -1493,7 +1515,9 @@ export class MaterialsService {
     assign('manufacturerPartNumber', 'manufacturerPartNumber');
     assign('subCategory', 'subCategory');
     assign('imageUrl', 'imageUrl');
-    assign('materialType', 'materialType');
+    if (dto.materialType !== undefined) {
+      data.subCategory = nullableTrim(dto.materialType);
+    }
     assign('itemType', 'itemType');
     assign('countryOfOrigin', 'countryOfOrigin');
     assign('manufacturerSeriesModel', 'manufacturerSeriesModel');
@@ -1541,7 +1565,10 @@ export class MaterialsService {
 
     for (const key of MaterialsService.EDITABLE_SCALAR_FIELDS) {
       if (dto[key] === undefined) continue;
-      const from = (existing as unknown as Record<string, unknown>)[key] ?? null;
+      const from =
+        key === 'materialType'
+          ? materialTypeOf(existing)
+          : ((existing as unknown as Record<string, unknown>)[key] ?? null);
       const to = dto[key] ?? null;
       if ((from ?? '') !== (to ?? '')) changed[key] = { from, to };
     }

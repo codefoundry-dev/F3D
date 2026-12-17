@@ -1168,6 +1168,8 @@ export interface MaterialFacetsDto {
   manufacturers: string[];
   uoms: string[];
   materialTypes: string[];
+  /** The Material Types in use in each category, by category id (FOR-434). */
+  materialTypesByCategory: Record<string, string[]>;
   countriesOfOrigin: string[];
   /**
    * Master Catalogue items whose unit is not on the fixed unit list (FOR-411).

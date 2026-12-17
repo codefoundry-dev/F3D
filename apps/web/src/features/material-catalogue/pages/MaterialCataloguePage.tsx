@@ -42,7 +42,7 @@ import {
   useMaterialChangeRequests,
 } from '../hooks/useMaterialChangeRequests';
 import { useMaterialCodeMutation } from '../hooks/useMaterialCodeMutation';
-import { useMaterialFacets } from '../hooks/useMaterialFacets';
+import { materialTypesFor, useMaterialFacets } from '../hooks/useMaterialFacets';
 import { useMaterialFavouriteMutations } from '../hooks/useMaterialFavouriteMutations';
 import { useMaterialLists, useMaterialListMutations } from '../hooks/useMaterialLists';
 import { useMaterialMutations } from '../hooks/useMaterialMutations';
@@ -327,6 +327,8 @@ export default function MaterialCataloguePage() {
         value={categoryId}
         onChange={(v) => {
           setCategoryId(v);
+          // A type of another category would leave the table empty.
+          if (!materialTypesFor(facets, v).includes(materialType)) setMaterialType('');
           setPage(1);
         }}
         placeholder={t('filters.allCategories')}
@@ -361,7 +363,7 @@ export default function MaterialCataloguePage() {
         }}
         placeholder={t('filters.materialType')}
         testId="filter-material-type"
-        options={facets.materialTypes.map((m) => ({ value: m, label: m }))}
+        options={materialTypesFor(facets, categoryId).map((m) => ({ value: m, label: m }))}
       />
       <FacetFilterSelect
         value={countryOfOrigin}

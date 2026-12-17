@@ -128,27 +128,6 @@ export const packagingUnitOptions: DropdownOption[] = toOptions([
   'each',
 ]);
 
-export const materialTypeOptions: DropdownOption[] = toOptions([
-  'Aggregate',
-  'Cement',
-  'Concrete',
-  'Steel',
-  'Timber',
-  'Insulation',
-  'Roofing',
-  'Cladding',
-  'Plumbing',
-  'Electrical',
-  'Hardware',
-  'Adhesive',
-  'Coating',
-  'Glass',
-  'Masonry',
-  'Plasterboard',
-  'Flooring',
-  'Other',
-]);
-
 export const itemTypeOptions: DropdownOption[] = toOptions([
   'Raw material',
   'Component',
