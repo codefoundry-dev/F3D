@@ -88,6 +88,7 @@ const mockEmailService = {
   // FOR-307 approval routing: the Pool ask, and the empty-Pool fallback.
   sendInvoicePendingApprovalEmail: jest.fn().mockResolvedValue(undefined),
   sendInvoiceApprovalUnroutableEmail: jest.fn().mockResolvedValue(undefined),
+  sendApprovalNoLongerNeededEmail: jest.fn().mockResolvedValue(undefined),
 };
 
 const mockNotifications = {
@@ -121,6 +122,8 @@ const mockApprovals = {
   recordNominationsAtSubmit: jest.fn(),
   resolveNotificationTargets: jest.fn(),
   addNominations: jest.fn(),
+  changeNomination: jest.fn(),
+  withdrawNomination: jest.fn(),
 };
 
 describe('InvoicesService', () => {
@@ -1076,6 +1079,36 @@ describe('InvoicesService', () => {
       expect(mockEmailService.sendInvoicePendingApprovalEmail).not.toHaveBeenCalled();
     });
 
+    it('asks the new nominee and tells the previous one they need not act (FOR-427)', async () => {
+      const released = { id: 'appr-1', email: 'ama@test.com' };
+      mockApprovals.changeNomination.mockResolvedValue({ view: poolView, notify: [yaw], released });
+
+      const result = await service.changeNominatedApprover(
+        'inv-1',
+        'appr-1',
+        'appr-3',
+        companyAdmin,
+      );
+      await new Promise((r) => setTimeout(r, 10));
+
+      expect(result).toBe(poolView);
+      expect(mockEmailService.sendInvoicePendingApprovalEmail.mock.calls[0][0]).toBe(
+        'yaw@test.com',
+      );
+      expect(mockEmailService.sendApprovalNoLongerNeededEmail).toHaveBeenCalledWith(
+        'ama@test.com',
+        expect.stringMatching(/^invoice INV-/),
+        'http://localhost:5179/invoices/inv-1',
+        { companyId: 'comp-1' },
+        undefined,
+      );
+
+      mockApprovals.withdrawNomination.mockResolvedValue({ view: poolView, released });
+      await service.withdrawNominatedApprover('inv-1', 'appr-1', companyAdmin);
+      await new Promise((r) => setTimeout(r, 10));
+      expect(mockEmailService.sendApprovalNoLongerNeededEmail).toHaveBeenCalledTimes(2);
+    });
+
     afterEach(() => mockPrisma.invoice.findUnique.mockReset());
   });
 
@@ -1938,6 +1971,12 @@ describe('InvoicesService', () => {
       mockPrisma.auditLog.findMany.mockResolvedValue([]);
 
       await expect(service.getAuditTrail('inv-1', vendor)).resolves.toEqual([]);
+      // Who the buyer asks to approve stays internal (FOR-427).
+      expect(mockPrisma.auditLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ action: { not: 'NOMINATED_APPROVER_CHANGED' } }),
+        }),
+      );
     });
 
     it('throws NotFoundException for a missing invoice', async () => {

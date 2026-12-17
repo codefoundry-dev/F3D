@@ -221,6 +221,7 @@ export const ERR = {
     nomineeNotInPool: (name: string) => t(errors.approvals.nomineeNotInPool, { name }),
     nomineeUnknown: errors.approvals.nomineeUnknown,
     nominationNotFound: errors.approvals.nominationNotFound,
+    alreadyNominated: errors.approvals.alreadyNominated,
   },
 
   // ── Storage / Files ──────────────────────────────────────

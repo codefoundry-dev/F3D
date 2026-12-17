@@ -159,11 +159,12 @@
     "intakeUnreadable": "The purchase order number could not be read from this document."
   },
   "approvals": {
-    "notNominator": "Only the person who submitted this document for approval can choose who to notify.",
+    "notNominator": "Only the person who submitted this document for approval, or a company admin, can choose who to notify.",
     "notPending": "This document is not awaiting approval, so approvers can no longer be notified.",
     "nomineeNotInPool": "{{name}} can't approve this amount, so they can't be asked to. Choosing people only narrows who is notified — it never grants approval authority.",
     "nomineeUnknown": "One of the selected people is not in this document's approver pool.",
-    "nominationNotFound": "That nomination no longer exists."
+    "nominationNotFound": "That nomination no longer exists.",
+    "alreadyNominated": "That person has already been asked to approve this document."
   },
   "storage": {
     "noFileProvided": "No file provided",

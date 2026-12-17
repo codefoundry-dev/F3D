@@ -32,6 +32,8 @@ export const EMAIL_TEMPLATES = {
   INVOICE_APPROVAL_UNROUTABLE: 'invoice-approval-unroutable',
   MATERIAL_REQUEST_PENDING_APPROVAL: 'material-request-pending-approval',
   MATERIAL_REQUEST_APPROVAL_UNROUTABLE: 'material-request-approval-unroutable',
+  // One layout for PO, invoice and material request; the document label differs.
+  APPROVAL_NO_LONGER_NEEDED: 'approval-no-longer-needed',
   DELIVERY_CODE: 'delivery-code',
   // One layout for the three FOR-394 overdue reminders; the copy differs.
   OVERDUE_REMINDER: 'overdue-reminder',

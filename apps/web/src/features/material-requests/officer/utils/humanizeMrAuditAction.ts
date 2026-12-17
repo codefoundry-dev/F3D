@@ -1,4 +1,5 @@
 import type { MrAuditEntry } from '@forethread/api-client';
+import { describeNominationChange } from '@forethread/approval-shared/utils';
 
 /**
  * i18n translate function shape — matches react-i18next's `t(key, fallback)`
@@ -16,7 +17,7 @@ export interface MrActivityEntry {
   label: string;
   /** Performer name, or null when the entry has no actor (system events). */
   performedBy: string | null;
-  /** Optional reason (decline transitions). */
+  /** Why (decline transitions), or who was asked instead (approver changes). */
   reason: string | null;
   createdAt: string;
 }
@@ -48,6 +49,17 @@ export function humanizeMrAuditAction(
   entry: MrAuditEntry,
   t: TranslateFn = identityT,
 ): MrActivityEntry | null {
+  const nominationChange = describeNominationChange(entry);
+  if (nominationChange) {
+    return {
+      id: entry.id,
+      label: nominationChange.label,
+      performedBy: entry.performedBy?.name ?? null,
+      reason: nominationChange.detail,
+      createdAt: entry.createdAt,
+    };
+  }
+
   let label: { key: string; fallback: string } | undefined;
 
   if (entry.action === 'MATERIAL_REQUEST_CONVERTED') {

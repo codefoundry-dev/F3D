@@ -27,7 +27,7 @@ import { ApprovalEntityType } from '@prisma/client';
 
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/permissions';
-import { NominateApproversDto } from '../approvals/approvals.dto';
+import { ChangeNominationDto, NominateApproversDto } from '../approvals/approvals.dto';
 import { ApprovalsService } from '../approvals/approvals.service';
 
 import { InvoiceExportService } from './invoice-export.service';
@@ -303,12 +303,12 @@ export class InvoicesController {
     summary: 'Nominate further Approver Pool members on an invoice awaiting approval',
     description:
       'Routing only — gated on invoice.read because nominating is not an ' +
-      'approval act. Only the reviewer may nominate, only while the approval is ' +
-      'open, and only Pool members. Re-nominating an existing nominee is a no-op.',
+      'approval act. Only the reviewer or a company admin may nominate, only while the ' +
+      'approval is open, and only Pool members. Re-nominating an existing nominee is a no-op.',
   })
   @ApiResponse({ status: 201, description: 'Updated Approver Pool view' })
   @ApiResponse({ status: 400, description: 'Nominee outside the Pool, or invoice not pending' })
-  @ApiResponse({ status: 403, description: 'Caller did not review this invoice' })
+  @ApiResponse({ status: 403, description: 'Caller is neither the reviewer nor a company admin' })
   async nominateInvoiceApprovers(
     @Param('id') id: string,
     @Body() dto: NominateApproversDto,
@@ -317,6 +317,30 @@ export class InvoicesController {
     // Through InvoicesService, not ApprovalsService: the nominee has to be
     // notified, and the invoice's email templates live with the invoice.
     return this.invoicesService.nominateApprovers(id, dto.userIds, user);
+  }
+
+  // ── PATCH /v1/invoices/:id/nominations/:userId ───
+
+  @Patch(':id/nominations/:userId')
+  @RequirePermissions('invoice.read')
+  @ApiOperation({
+    summary: 'Ask a different Approver Pool member instead of a current nominee',
+    description:
+      'Routing only. The creator or a company admin may do this while the approval ' +
+      'is open. The new nominee is notified, the previous one is told they need not ' +
+      'act, and the change is recorded in the history.',
+  })
+  @ApiResponse({ status: 200, description: 'Updated Approver Pool view' })
+  @ApiResponse({ status: 400, description: 'Outside the Pool, already nominated, or not pending' })
+  @ApiResponse({ status: 403, description: 'Caller is neither the creator nor a company admin' })
+  @ApiResponse({ status: 404, description: 'No such nomination' })
+  async changeInvoiceNomination(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @Body() dto: ChangeNominationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.invoicesService.changeNominatedApprover(id, userId, dto.userId, user);
   }
 
   // ── DELETE /v1/invoices/:id/nominations/:userId ────────────────────────────
@@ -336,7 +360,7 @@ export class InvoicesController {
     @Param('userId') userId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.approvalsService.withdrawNomination(ApprovalEntityType.INVOICE, id, userId, user);
+    return this.invoicesService.withdrawNominatedApprover(id, userId, user);
   }
 
   // ── PATCH /v1/invoices/:id/approve ─────────────────────────────────────────

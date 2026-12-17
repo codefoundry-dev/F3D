@@ -19,12 +19,13 @@ const mockService = {
   convertToRfq: jest.fn(),
   convertToPo: jest.fn(),
   nominateApprovers: jest.fn(),
+  changeNominatedApprover: jest.fn(),
+  withdrawNominatedApprover: jest.fn(),
 };
 
 const mockApprovals = {
   getApproverPool: jest.fn(),
   getProspectivePool: jest.fn(),
-  withdrawNomination: jest.fn(),
 };
 
 const mockLinePhotos = {
@@ -184,13 +185,22 @@ describe('MaterialRequestsController', () => {
       expect(result).toEqual(expected);
     });
 
-    it('withdrawNomination delegates to ApprovalsService', async () => {
+    it('changeNomination passes the current and the new nominee (FOR-427)', async () => {
+      await controller.changeNomination('mr-1', 'user-2', { userId: 'user-3' }, mockUser);
+      expect(mockService.changeNominatedApprover).toHaveBeenCalledWith(
+        'mr-1',
+        'user-2',
+        'user-3',
+        mockUser,
+      );
+    });
+
+    it('withdrawNomination routes through the MR service (owns the notification)', async () => {
       const expected = { nominations: [] };
-      mockApprovals.withdrawNomination.mockResolvedValue(expected);
+      mockService.withdrawNominatedApprover.mockResolvedValue(expected);
 
       const result = await controller.withdrawNomination('mr-1', 'user-2', mockUser);
-      expect(mockApprovals.withdrawNomination).toHaveBeenCalledWith(
-        ApprovalEntityType.MATERIAL_REQUEST,
+      expect(mockService.withdrawNominatedApprover).toHaveBeenCalledWith(
         'mr-1',
         'user-2',
         mockUser,

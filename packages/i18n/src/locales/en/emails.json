@@ -202,6 +202,13 @@
     "body": "Material request {{mrNumber}} for {{projectName}} has been submitted, but no active user in your company is eligible to approve it — a requester can never approve their own request. It cannot move forward until the approval permission is granted to another user under Roles & permissions.",
     "buttonLabel": "Review Request"
   },
+  "approvalNoLongerNeeded": {
+    "subject": "Forethread — Your Approval Is No Longer Needed for {{documentLabel}}",
+    "greeting": "Hi,",
+    "heading": "You no longer need to act on this approval request.",
+    "body": "You were asked to approve {{documentLabel}}. Your team has since changed who is asked, so there is nothing you need to do.",
+    "buttonLabel": "View Document"
+  },
   "invitationExpiredNotification": {
     "subject": "Forethread — Invitation Link Expired for {{invitedUserName}}",
     "greeting": "Hi {{name}},",

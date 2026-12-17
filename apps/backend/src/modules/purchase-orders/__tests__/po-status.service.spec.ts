@@ -118,6 +118,7 @@ const mockEmailService = {
   sendPoDeclinedByVendorEmail: jest.fn(),
   sendPoPendingApprovalEmail: jest.fn(),
   sendPoApprovalUnroutableEmail: jest.fn(),
+  sendApprovalNoLongerNeededEmail: jest.fn(),
 };
 
 const mockPoExportService = {
@@ -180,6 +181,8 @@ const mockApprovals = {
     Promise.resolve(pool),
   ),
   addNominations: jest.fn(),
+  changeNomination: jest.fn(),
+  withdrawNomination: jest.fn(),
 };
 
 describe('PoStatusService', () => {
@@ -2673,6 +2676,50 @@ describe('PoStatusService', () => {
       expect(mockNotifications.createForEmails).not.toHaveBeenCalled();
     });
 
+    it('asks the new nominee and tells the previous one they need not act (FOR-427)', async () => {
+      mockApprovals.changeNomination.mockResolvedValue({
+        view: poolView,
+        notify: [yaw],
+        released: { id: 'u1', email: 'ama@test.com' },
+      });
+
+      const result = await service.changeNominatedApprover('po-big', 'u1', 'u3', creator);
+      await new Promise((r) => setTimeout(r, 10));
+
+      expect(result).toBe(poolView);
+      expect(mockEmailService.sendPoPendingApprovalEmail.mock.calls[0][0]).toBe('yaw@test.com');
+      expect(mockEmailService.sendApprovalNoLongerNeededEmail).toHaveBeenCalledWith(
+        'ama@test.com',
+        'purchase order PO-BIG',
+        'http://localhost:5179/purchase-orders/po-big',
+        expect.objectContaining({ companyId: 'comp-1' }),
+        undefined,
+      );
+      expect(mockNotifications.createForEmails).toHaveBeenCalledWith(
+        ['ama@test.com'],
+        expect.objectContaining({
+          type: 'APPROVAL_NO_LONGER_NEEDED',
+          entityType: 'PURCHASE_ORDER',
+          entityId: 'po-big',
+        }),
+      );
+    });
+
+    it('tells a withdrawn nominee, unless there is nobody to tell (FOR-427)', async () => {
+      mockApprovals.withdrawNomination.mockResolvedValueOnce({
+        view: poolView,
+        released: { id: 'u1', email: 'ama@test.com' },
+      });
+      await service.withdrawNominatedApprover('po-big', 'u1', creator);
+      await new Promise((r) => setTimeout(r, 10));
+      expect(mockEmailService.sendApprovalNoLongerNeededEmail).toHaveBeenCalledTimes(1);
+
+      mockApprovals.withdrawNomination.mockResolvedValueOnce({ view: poolView, released: null });
+      await service.withdrawNominatedApprover('po-big', 'u1', creator);
+      await new Promise((r) => setTimeout(r, 10));
+      expect(mockEmailService.sendApprovalNoLongerNeededEmail).toHaveBeenCalledTimes(1);
+    });
+
     it('propagates a rejected nomination rather than swallowing it', async () => {
       mockApprovals.addNominations.mockRejectedValue(new BadRequestException('outside pool'));
 
@@ -2719,6 +2766,21 @@ describe('PoStatusService', () => {
       await expect(
         service.getAuditTrail('po-1', { ...companyAdmin, companyId: 'vendor-comp-1' }),
       ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('hides approver changes from the vendor (FOR-427)', async () => {
+      mockPrisma.purchaseOrder.findUnique.mockResolvedValue(auditPo);
+      mockPrisma.auditLog.findMany.mockResolvedValue([]);
+      await service.getAuditTrail('po-1', vendorUser);
+      expect(mockPrisma.auditLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            targetType: 'PurchaseOrder',
+            targetId: 'po-1',
+            action: { not: 'NOMINATED_APPROVER_CHANGED' },
+          },
+        }),
+      );
     });
 
     it('returns entries oldest-first for the owning contractor company', async () => {

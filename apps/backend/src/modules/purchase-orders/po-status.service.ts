@@ -29,6 +29,7 @@ import { resolveVendorRecipientsWithState } from '../../common/utils/vendor-reci
 import { PrismaService } from '../../prisma/prisma.service';
 import { AccessTokensService } from '../access-tokens/access-tokens.service';
 import { ApprovalsService } from '../approvals/approvals.service';
+import type { ReleasedNominee } from '../approvals/approvals.types';
 import { AuditService } from '../audit/audit.service';
 import { EXPECTED_DELIVERY_SELECT } from '../deliveries/expected-delivery.util';
 import { BrandingService } from '../export/branding.service';
@@ -1215,7 +1216,14 @@ export class PoStatusService {
     if (!canReadPurchaseOrder(po, user)) throw new ForbiddenException(ERR.general.accessDenied);
 
     const logs = await this.prisma.auditLog.findMany({
-      where: { targetType: 'PurchaseOrder', targetId: id },
+      where: {
+        targetType: 'PurchaseOrder',
+        targetId: id,
+        // Who the buyer asks to approve is their internal business (FOR-427).
+        ...(user.role === UserRole.VENDOR && {
+          action: { not: AuditAction.NOMINATED_APPROVER_CHANGED },
+        }),
+      },
       orderBy: { createdAt: 'asc' },
       include: { performedBy: { select: { id: true, name: true, email: true } } },
     });
@@ -1426,6 +1434,68 @@ export class PoStatusService {
     }
 
     return view;
+  }
+
+  /** Ask a different Pool member instead of a current nominee (FOR-427). */
+  async changeNominatedApprover(
+    poId: string,
+    fromUserId: string,
+    toUserId: string,
+    user: AuthenticatedUser,
+  ) {
+    const { view, notify, released } = await this.approvals.changeNomination(
+      ApprovalEntityType.PURCHASE_ORDER,
+      poId,
+      fromUserId,
+      toUserId,
+      user,
+    );
+    this.notifyNominatedApprovers(poId, notify, user.id).catch(() => {});
+    this.notifyReleasedApprover(poId, released, user.id).catch(() => {});
+    return view;
+  }
+
+  /** Withdraw a nomination and tell that person they need not act (FOR-427). */
+  async withdrawNominatedApprover(poId: string, userId: string, user: AuthenticatedUser) {
+    const { view, released } = await this.approvals.withdrawNomination(
+      ApprovalEntityType.PURCHASE_ORDER,
+      poId,
+      userId,
+      user,
+    );
+    this.notifyReleasedApprover(poId, released, user.id).catch(() => {});
+    return view;
+  }
+
+  /** Tell a former nominee they no longer need to act on a PO (FOR-427). */
+  private async notifyReleasedApprover(
+    poId: string,
+    released: ReleasedNominee | null,
+    changedByUserId: string,
+  ): Promise<void> {
+    if (!released) return;
+
+    const po = await this.prisma.purchaseOrder.findUnique({
+      where: { id: poId },
+      select: { poNumber: true, companyId: true },
+    });
+    if (!po) return;
+
+    await this.emailService.sendApprovalNoLongerNeededEmail(
+      released.email,
+      `purchase order ${po.poNumber}`,
+      `${this.webAppUrl}/purchase-orders/${poId}`,
+      { companyId: po.companyId, purchaseOrderId: poId },
+      await this.branding.getEmailBrand(po.companyId),
+    );
+    await this.notifications.createForEmails([released.email], {
+      type: NotificationType.APPROVAL_NO_LONGER_NEEDED,
+      title: 'Your approval is no longer needed',
+      body: `You no longer need to act on purchase order ${po.poNumber}.`,
+      entityType: NotificationEntityType.PURCHASE_ORDER,
+      entityId: poId,
+      sender: { userId: changedByUserId },
+    });
   }
 
   /**

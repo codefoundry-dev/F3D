@@ -155,6 +155,10 @@ jest.mock(
       subject: 'Forethread — No One Can Approve Material Request {{mrNumber}}',
       greeting: 'Hi,',
     },
+    approvalNoLongerNeeded: {
+      subject: 'Forethread — Your Approval Is No Longer Needed for {{documentLabel}}',
+      greeting: 'Hi,',
+    },
     footer: { privacyPolicy: 'Privacy policy', and: 'and', termsOfService: 'Terms of service' },
   }),
   { virtual: true },
@@ -916,6 +920,30 @@ describe('EmailService', () => {
           'Downtown Reno',
           'https://view.test',
         ),
+      ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('sendApprovalNoLongerNeededEmail (FOR-427)', () => {
+    it('names the document the recipient need not act on', async () => {
+      await service.sendApprovalNoLongerNeededEmail(
+        'ama@test.com',
+        'purchase order PO-00012',
+        'https://view.test',
+        { companyId: 'comp-1' },
+      );
+      expect(mockSendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'ama@test.com',
+          subject: 'Forethread — Your Approval Is No Longer Needed for purchase order PO-00012',
+        }),
+      );
+    });
+
+    it('should not throw when sendMail fails', async () => {
+      mockSendMail.mockRejectedValue(new Error('SMTP error'));
+      await expect(
+        service.sendApprovalNoLongerNeededEmail('a@test.com', 'invoice INV-1', 'https://view.test'),
       ).resolves.toBeUndefined();
     });
   });

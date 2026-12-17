@@ -27,8 +27,8 @@ describe('EMAIL_TEMPLATES', () => {
     expect(EMAIL_TEMPLATES.OVERDUE_REMINDER).toBe('overdue-reminder');
   });
 
-  it('should have exactly 35 templates', () => {
-    expect(Object.keys(EMAIL_TEMPLATES)).toHaveLength(35);
+  it('should have exactly 36 templates', () => {
+    expect(Object.keys(EMAIL_TEMPLATES)).toHaveLength(36);
   });
 
   it('should have unique values', () => {

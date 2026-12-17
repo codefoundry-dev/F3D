@@ -30,7 +30,8 @@ vi.mock('@forethread/api-client', () => ({
   downloadFile: vi.fn(),
 }));
 
-vi.mock('@forethread/i18n', () => ({
+vi.mock('@forethread/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@forethread/i18n')>()),
   useTranslation: () => ({
     t: (_key: string, options?: { defaultValue?: string } & Record<string, unknown>) => {
       const template = options?.defaultValue ?? _key;
@@ -95,6 +96,24 @@ describe('InvoiceHistoryTab', () => {
     expect(screen.getByText('Details reviewed')).toBeInTheDocument();
     expect(screen.getByText('By Casey Admin')).toBeInTheDocument();
     expect(screen.getByText('Reason: Wrong amount')).toBeInTheDocument();
+  });
+
+  it('shows who was asked to approve before and after a change (FOR-427)', async () => {
+    mockGetInvoiceAuditTrail.mockResolvedValue([
+      {
+        id: 'log-3',
+        action: 'NOMINATED_APPROVER_CHANGED',
+        metadata: { from: { id: 'u-2', name: 'Ama' }, to: { id: 'u-3', name: 'Kojo' } },
+        performedBy: { id: 'u-1', name: 'Casey Admin', email: 'ca@test.com' },
+        createdAt: '2026-07-28T10:00:00.000Z',
+      },
+    ]);
+
+    render(<InvoiceHistoryTab invoice={makeInvoice()} />, { wrapper });
+
+    expect(await screen.findByText('Nominated approver changed')).toBeInTheDocument();
+    expect(screen.getByText('From Ama to Kojo')).toBeInTheDocument();
+    expect(screen.getByText('By Casey Admin')).toBeInTheDocument();
   });
 
   it('ignores unknown audit actions and omits the reviewed entry when never reviewed', async () => {
