@@ -1,10 +1,11 @@
 import { UserRole } from '@forethread/shared-types/client';
-import { lazy, Suspense } from 'react';
+import { lazyWithReload } from '@forethread/ui-components';
+import { Suspense } from 'react';
 
 import { ComingSoon } from '@/shared/components/ComingSoon';
 import { RoleSwitch } from '@/shared/role';
 
-const VendorMaterialDetailPage = lazy(() => import('./vendor/pages/MaterialDetailPage'));
+const VendorMaterialDetailPage = lazyWithReload(() => import('./vendor/pages/MaterialDetailPage'));
 
 /**
  * The vendor side of "Material detail" lives in `features/rfqs/vendor/`. The

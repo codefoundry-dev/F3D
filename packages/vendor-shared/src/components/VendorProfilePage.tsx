@@ -7,6 +7,7 @@ import {
   Spinner,
   CustomDropdown,
   AddressInput,
+  lazyWithReload,
 } from '@forethread/ui-components';
 import AbnIcon from '@forethread/ui-components/assets/icons/abn.svg?react';
 import EditIcon from '@forethread/ui-components/assets/icons/edit-without-line.svg?react';
@@ -18,7 +19,7 @@ import PlusIcon from '@forethread/ui-components/assets/icons/plus.svg?react';
 import TaxIcon from '@forethread/ui-components/assets/icons/tax.svg?react';
 import WebIcon from '@forethread/ui-components/assets/icons/web.svg?react';
 import WrenchIcon from '@forethread/ui-components/assets/icons/wrench.svg?react';
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 
 import { useAddressSearch } from '../hooks/useAddressSearch';
 import { useVendorProfileForm } from '../hooks/useVendorProfileForm';
@@ -35,10 +36,10 @@ import { WarehouseLocationFields } from './WarehouseLocationFields';
 // This is the company-scoped invite-USER modal, not the buyer-only
 // invite-a-vendor-company flow (FOR-289): it invites a user to THIS vendor,
 // and both the vendor's own admins and buyers hold vendor.user.invite.
-const InviteVendorUserModal = lazy(() =>
+const InviteVendorUserModal = lazyWithReload(() =>
   import('./InviteVendorUserModal').then((m) => ({ default: m.InviteVendorUserModal })),
 );
-const VendorInviteSuccessModal = lazy(() =>
+const VendorInviteSuccessModal = lazyWithReload(() =>
   import('./VendorInviteSuccessModal').then((m) => ({ default: m.VendorInviteSuccessModal })),
 );
 

@@ -1,12 +1,13 @@
 import { UserRole } from '@forethread/shared-types/client';
-import { lazy, Suspense } from 'react';
+import { lazyWithReload } from '@forethread/ui-components';
+import { Suspense } from 'react';
 
 import { RoleSwitch } from '@/shared/role';
 
-const BuyerBulkOrderReviewChangePage = lazy(
+const BuyerBulkOrderReviewChangePage = lazyWithReload(
   () => import('./buyer/pages/BulkOrderReviewChangePage'),
 );
-const VendorBulkOrderReviewChangePage = lazy(
+const VendorBulkOrderReviewChangePage = lazyWithReload(
   () => import('./vendor/pages/BulkOrderReviewChangePage'),
 );
 

@@ -1,6 +1,6 @@
 import { UserRole } from '@forethread/shared-types/client';
-import { PageLoader } from '@forethread/ui-components';
-import { lazy, Suspense } from 'react';
+import { PageLoader, lazyWithReload } from '@forethread/ui-components';
+import { Suspense } from 'react';
 
 import { ComingSoon } from '@/shared/components/ComingSoon';
 import { RoleSwitch } from '@/shared/role';
@@ -18,11 +18,11 @@ import { RoleSwitch } from '@/shared/role';
  * placeholder here instead of falling through to `/forbidden`. Tracked in
  * apps/web/MIGRATION.md.
  */
-const BuyerDashboard = lazy(() => import('./pages/buyer/DashboardPage'));
-const FinanceDashboard = lazy(() => import('./pages/finance/DashboardPage'));
-const WarehouseDashboard = lazy(() => import('./pages/warehouse/DashboardPage'));
-const VendorDashboard = lazy(() => import('./pages/vendor/DashboardPage'));
-const SuperAdminDashboard = lazy(() => import('./pages/super-admin/DashboardPage'));
+const BuyerDashboard = lazyWithReload(() => import('./pages/buyer/DashboardPage'));
+const FinanceDashboard = lazyWithReload(() => import('./pages/finance/DashboardPage'));
+const WarehouseDashboard = lazyWithReload(() => import('./pages/warehouse/DashboardPage'));
+const VendorDashboard = lazyWithReload(() => import('./pages/vendor/DashboardPage'));
+const SuperAdminDashboard = lazyWithReload(() => import('./pages/super-admin/DashboardPage'));
 
 export function DashboardRoleSwitch() {
   return (
