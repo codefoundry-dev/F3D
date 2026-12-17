@@ -9,6 +9,7 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 
 import { AppModule } from './app.module';
+import { trustProxy } from './common/utils/trust-proxy.util';
 
 // Node 18+ defaults DNS resolution to "verbatim" order, which often returns the
 // IPv6 (AAAA) address first. On hosts with broken IPv6, outbound HTTPS (e.g. the
@@ -30,6 +31,8 @@ async function bootstrap(): Promise<void> {
   // `ids[]=a&ids[]=b` (how axios sends arrays) and `filter[x]=y` unparsed.
   // Keep the Express 4 behaviour.
   app.set('query parser', 'extended');
+
+  trustProxy(app);
 
   app.use(cookieParser());
 
