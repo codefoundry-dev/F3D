@@ -30,9 +30,9 @@ export interface CatalogueLineItem {
   mainCategory: string | null;
   subCategory: string | null;
   /**
-   * Material type (a.k.a. "Mat. type") — its own catalogue attribute, distinct
-   * from the sub-category. Lands in `Material.materialType`, which backs the
-   * catalogue table's Material-type column and its facet filter.
+   * Material type (a.k.a. "Mat. type"). The import saves it as the item's
+   * Material Type in `Material.subCategory`, and uses the file's sub-category
+   * when this is empty (FOR-434).
    */
   materialType: string | null;
   /** Country of manufacture / origin, when the catalogue states it. */

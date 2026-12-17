@@ -17,7 +17,7 @@ import PlusInCircleIcon from '@forethread/ui-components/assets/icons/plus-in-cir
 import SearchIcon from '@forethread/ui-components/assets/icons/search.svg?react';
 import { useMemo, useState } from 'react';
 
-import { useMaterialFacets } from '../hooks/useMaterialFacets';
+import { materialTypesFor, useMaterialFacets } from '../hooks/useMaterialFacets';
 import { useMaterialListMutations } from '../hooks/useMaterialLists';
 import { useMaterialCategories, useMaterials } from '../hooks/useMaterials';
 
@@ -236,7 +236,11 @@ export function AddMaterialsToListModal({
             <div className="space-y-3" data-testid="add-materials-filters">
               <FacetFilterSelect
                 value={categoryId}
-                onChange={setCategoryId}
+                onChange={(v) => {
+                  setCategoryId(v);
+                  // A type of another category would leave the list empty.
+                  if (!materialTypesFor(facets, v).includes(materialType)) setMaterialType('');
+                }}
                 placeholder={t('filters.allCategories')}
                 testId="add-materials-filter-category"
                 options={(categories ?? []).map((c) => ({ value: c.id, label: c.name }))}
@@ -263,7 +267,7 @@ export function AddMaterialsToListModal({
                 onChange={setMaterialType}
                 placeholder={t('filters.materialType')}
                 testId="add-materials-filter-material-type"
-                options={facets.materialTypes.map((m) => ({ value: m, label: m }))}
+                options={materialTypesFor(facets, categoryId).map((m) => ({ value: m, label: m }))}
                 className="w-full"
               />
               <FacetFilterSelect

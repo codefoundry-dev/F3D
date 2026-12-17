@@ -13,6 +13,7 @@ vi.mock('@forethread/api-client', async (importOriginal) => {
     ...actual,
     createMaterial: vi.fn(),
     getMaterialCategories: vi.fn(),
+    getMaterialFacets: vi.fn().mockRejectedValue(new Error('no facets')),
   };
 });
 

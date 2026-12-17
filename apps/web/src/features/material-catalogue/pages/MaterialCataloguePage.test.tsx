@@ -322,6 +322,42 @@ describe('MaterialCataloguePage', () => {
     expect(within(listbox).getByRole('option', { name: 'Nucor Steel' })).toBeInTheDocument();
   });
 
+  it('lists the Material Types of the chosen category, and drops one of another category (FOR-434)', async () => {
+    mockedGetCategories.mockResolvedValue([
+      { id: 'c-cable', name: 'Cable', isActive: true, materialCount: 2 },
+      { id: 'c-lamps', name: 'Lamps', isActive: true, materialCount: 1 },
+    ]);
+    mockedGetMaterials.mockResolvedValue(page([{ name: 'Portland Cement' }]));
+    mockedGetFacets.mockResolvedValue({
+      manufacturers: [],
+      uoms: [],
+      materialTypes: ['Building Wire', 'LED lamp'],
+      materialTypesByCategory: { 'c-cable': ['Building Wire'], 'c-lamps': ['LED lamp'] },
+      countriesOfOrigin: [],
+      unitsToFix: 0,
+    });
+    const lastQuery = () => mockedGetMaterials.mock.calls.slice(-1)[0]?.[0];
+    const pick = async (testId: string, name: string) => {
+      fireEvent.click(within(screen.getByTestId(testId)).getByRole('button'));
+      fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name }));
+    };
+
+    renderPage();
+    await screen.findByText('Portland Cement');
+
+    await pick('filter-material-type', 'Building Wire');
+    await waitFor(() => expect(lastQuery()).toMatchObject({ materialType: 'Building Wire' }));
+
+    await pick('filter-category', 'Lamps');
+    await waitFor(() => expect(lastQuery()).toMatchObject({ categoryId: 'c-lamps' }));
+    expect(lastQuery()).toMatchObject({ materialType: undefined });
+
+    fireEvent.click(within(screen.getByTestId('filter-material-type')).getByRole('button'));
+    const types = await screen.findByRole('listbox');
+    expect(within(types).getByRole('option', { name: 'LED lamp' })).toBeInTheDocument();
+    expect(within(types).queryByRole('option', { name: 'Building Wire' })).not.toBeInTheDocument();
+  });
+
   it('opens the search dropdown with grouped suggestions when the input is focused', async () => {
     mockedGetMaterials.mockResolvedValue(page([{ name: 'Portland Cement' }]));
     mockedGetSuggestions.mockResolvedValue({

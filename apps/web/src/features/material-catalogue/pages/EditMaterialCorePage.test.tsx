@@ -13,6 +13,7 @@ vi.mock('@forethread/api-client', async (importOriginal) => {
     getMaterial: vi.fn(),
     updateMaterial: vi.fn(),
     getMaterialCategories: vi.fn(),
+    getMaterialFacets: vi.fn(),
   };
 });
 
@@ -26,6 +27,15 @@ vi.mock('@/shared/role', () => ({
   }),
 }));
 
+const mockedFacets = apiClient.getMaterialFacets as unknown as ReturnType<typeof vi.fn>;
+const FACETS = {
+  manufacturers: [],
+  uoms: [],
+  materialTypes: ['Roofing'],
+  materialTypesByCategory: { 'cat-roofing': ['Roofing'] },
+  countriesOfOrigin: [],
+  unitsToFix: 0,
+};
 const mockedGet = apiClient.getMaterial as unknown as ReturnType<typeof vi.fn>;
 const mockedUpdate = apiClient.updateMaterial as unknown as ReturnType<typeof vi.fn>;
 const mockedCategories = apiClient.getMaterialCategories as unknown as ReturnType<typeof vi.fn>;
@@ -92,6 +102,7 @@ describe('EditMaterialCorePage', () => {
     // Default: an approver (SA) — a direct edit that navigates to the detail page.
     permissionSet.current = new Set(['material.approve']);
     mockedCategories.mockResolvedValue(CATEGORIES);
+    mockedFacets.mockResolvedValue(FACETS);
   });
 
   it('prefills the Core Identification form from the loaded material', async () => {
@@ -145,6 +156,34 @@ describe('EditMaterialCorePage', () => {
       expect(await screen.findByText('Unit of Measure')).toBeInTheDocument();
       expect(screen.queryByTestId('material-form-base-unit-hint')).not.toBeInTheDocument();
     });
+  });
+
+  it('clears the Material Type when the new category does not have it (FOR-434)', async () => {
+    mockedCategories.mockResolvedValue([
+      { id: 'cat-roofing', name: 'Roofing sheets', isActive: true, materialCount: 1 },
+      { id: 'cat-cable', name: 'Cable', isActive: true, materialCount: 1 },
+    ]);
+    mockedFacets.mockResolvedValue({
+      ...FACETS,
+      materialTypes: ['Building Wire', 'Roofing'],
+      materialTypesByCategory: { 'cat-roofing': ['Roofing'], 'cat-cable': ['Building Wire'] },
+    });
+    mockedGet.mockResolvedValue(material());
+    mockedUpdate.mockResolvedValue(material());
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Roofing sheets/ }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Cable' }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Select material type/i }));
+    expect(await screen.findByRole('option', { name: 'Building Wire' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Roofing' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('edit-material-core-submit'));
+    await waitFor(() => expect(mockedUpdate).toHaveBeenCalledTimes(1));
+    const [, input] = mockedUpdate.mock.calls[0] as [string, apiClient.UpdateMaterialInput];
+    expect(input.categoryId).toBe('cat-cable');
+    expect(input.materialType).toBe('');
   });
 
   it('submits ONLY the Core-identification fields (no dimensions / properties)', async () => {
