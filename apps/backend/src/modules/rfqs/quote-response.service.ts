@@ -117,6 +117,9 @@ export class QuoteResponseService {
         li.unitPrice,
         li.discount,
         li.discountType,
+        // Tax-inclusive prices already carry the GST. Otherwise the line's own
+        // rate applies, or the quote-level one when the line has none.
+        li.taxIncluded ? 0 : (li.tax ?? dto.bulkTax ?? 0),
       ),
     }));
 
@@ -1018,21 +1021,20 @@ export class QuoteResponseService {
     return user.companyId;
   }
 
+  /**
+   * Line total after discount and with GST, as the vendor's quote form shows it
+   * and as the buyer's review screens label it. Rounded to the column's 4 places.
+   */
   private calculateLineTotal(
     quantity: number,
     unitPrice: number,
-    discount?: number,
-    discountType?: DiscountType,
+    discount: number | undefined,
+    discountType: DiscountType | undefined,
+    taxPercent: number,
   ): number {
-    const subtotal = quantity * unitPrice;
-    if (!discount || !discountType) return subtotal;
-
-    if (discountType === DiscountType.PERCENT) {
-      return subtotal * (1 - discount / 100);
-    }
-    if (discountType === DiscountType.AMOUNT) {
-      return subtotal - discount;
-    }
-    return subtotal;
+    let net = quantity * unitPrice;
+    if (discount && discountType === DiscountType.PERCENT) net *= 1 - discount / 100;
+    if (discount && discountType === DiscountType.AMOUNT) net -= discount;
+    return Math.round(net * (1 + taxPercent / 100) * 10_000) / 10_000;
   }
 }
