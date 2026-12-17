@@ -19,6 +19,7 @@ import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BomsModule } from './modules/boms/boms.module';
 import { BulkOrdersModule } from './modules/bulk-orders/bulk-orders.module';
+import { ClientErrorsModule } from './modules/client-errors/client-errors.module';
 import { CompaniesModule } from './modules/companies/companies.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { DeliveriesModule } from './modules/deliveries/deliveries.module';
@@ -119,6 +120,7 @@ import { PrismaModule } from './prisma/prisma.module';
     VendorsModule,
     MessagesModule,
     ViewsModule,
+    ClientErrorsModule,
     HealthModule,
   ],
   providers: [
