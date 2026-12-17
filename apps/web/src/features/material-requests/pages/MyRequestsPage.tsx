@@ -102,16 +102,20 @@ function RequestRow({ mr }: { mr: MrListItem }) {
   const { t } = useTranslation('materialRequests');
   return (
     <tr className="border-b border-border transition-colors last:border-b-0 hover:bg-[color:color-mix(in_srgb,hsl(var(--accent))_50%,hsl(var(--card)))]">
-      <td className="whitespace-nowrap px-4 py-3 font-medium text-foreground">{mr.mrNumber}</td>
-      <td className="max-w-[220px] truncate px-4 py-3 text-foreground">{mr.project.name}</td>
-      <td className="px-4 py-3 text-foreground">{mr.lineItemCount}</td>
-      <td className="whitespace-nowrap px-4 py-3 text-foreground">
+      <td className="whitespace-nowrap px-4 py-3 md:py-2 font-medium text-foreground">
+        {mr.mrNumber}
+      </td>
+      <td className="max-w-[220px] truncate px-4 py-3 md:py-2 text-foreground">
+        {mr.project.name}
+      </td>
+      <td className="px-4 py-3 md:py-2 text-foreground">{mr.lineItemCount}</td>
+      <td className="whitespace-nowrap px-4 py-3 md:py-2 text-foreground">
         {mr.neededByDate ? formatDate(mr.neededByDate) : t('myRequests.noNeededBy')}
       </td>
-      <td className="px-4 py-3">
+      <td className="px-4 py-3 md:py-2">
         <MrPriorityBadge priority={mr.priority ?? 'MEDIUM'} />
       </td>
-      <td className="px-4 py-3">
+      <td className="px-4 py-3 md:py-2">
         <MrStatusBadge status={mr.status} />
       </td>
     </tr>

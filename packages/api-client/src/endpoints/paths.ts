@@ -77,6 +77,9 @@ export const PROJECTS_PATHS = {
   byId: (id: string) => `/projects/${id}`,
   members: (id: string) => `/projects/${id}/members`,
   member: (id: string, userId: string) => `/projects/${id}/members/${userId}`,
+  requestCode: (id: string) => `/projects/${id}/request-code`,
+  reissueRequestCode: (id: string) => `/projects/${id}/request-code/reissue`,
+  resolveRequestCode: (code: string) => `/projects/request-codes/${encodeURIComponent(code)}`,
 } as const;
 
 // ── BOMs (US 5.01) ──────────────────────────────────────────────────────────
@@ -255,6 +258,11 @@ export const INVOICES_PATHS = {
   nomination: (id: string, userId: string) => `/invoices/${id}/nominations/${userId}`,
 } as const;
 
+// ── Client errors ───────────────────────────────────────────────────────────
+export const CLIENT_ERRORS_PATHS = {
+  ROOT: '/client-errors',
+} as const;
+
 // ── Views ───────────────────────────────────────────────────────────────────
 export const VIEWS_PATHS = {
   ROOT: '/views',
@@ -268,6 +276,7 @@ export const MATERIALS_PATHS = {
   categoryById: (id: string) => `/materials/categories/${id}`,
   FACETS: '/materials/facets',
   SUGGESTIONS: '/materials/suggestions',
+  SUGGESTED_ALTERNATIVES: '/materials/suggested-alternatives',
   CATALOGUE_IMPORT: '/materials/catalogue-import',
   DETECT_DUPLICATES: '/materials/detect-duplicates',
   CHANGE_REQUESTS: '/materials/change-requests',
@@ -279,16 +288,47 @@ export const MATERIALS_PATHS = {
   archive: (id: string) => `/materials/${id}/archive`,
   restore: (id: string) => `/materials/${id}/restore`,
   favourite: (id: string) => `/materials/${id}/favourite`,
+  attributes: (id: string) => `/materials/${id}/attributes`,
+  supplierListings: (id: string) => `/materials/${id}/supplier-listings`,
+  supplierListingById: (id: string, listingId: string) =>
+    `/materials/${id}/supplier-listings/${listingId}`,
+  SUPPLIER_LISTING_LOADS: '/supplier-listing-loads',
+  SUPPLIER_LISTING_LOADS_PREVIEW: '/supplier-listing-loads/preview',
+  SUPPLIER_LISTING_MATCHES: '/supplier-listing-matches',
+  SUPPLIER_LISTING_REVIEWS: '/supplier-listing-reviews',
+  SUPPLIER_LISTING_REVIEW_ATTACH: (id: string) => `/supplier-listing-reviews/${id}/attach`,
+  SUPPLIER_LISTING_REVIEW_NEW_ITEM: (id: string) => `/supplier-listing-reviews/${id}/new-item`,
+  SUPPLIER_LISTING_REVIEW_REJECT: (id: string) => `/supplier-listing-reviews/${id}/reject`,
+  SUPPLIER_LISTING_REVIEW_PACK: (id: string) => `/supplier-listing-reviews/${id}/pack`,
+  CATALOGUE_ITEM_MERGES: '/catalogue-item-merges',
+  CATALOGUE_ITEM_MERGES_PREVIEW: '/catalogue-item-merges/preview',
 } as const;
 
 // ── Vendors ─────────────────────────────────────────────────────────────────
+// Price Books (FOR-420): the caller's own company's books only.
+export const PRICE_BOOKS_PATHS = {
+  ROOT: '/price-books',
+  FILE_PREVIEW: '/price-books/file-preview',
+  IMPORT_PREVIEW: '/price-books/import-preview',
+  IMPORTS: '/price-books/imports',
+  LINE_PRICES: '/price-books/line-prices',
+  byId: (id: string) => `/price-books/${id}`,
+  rows: (id: string) => `/price-books/${id}/rows`,
+  deleteRows: (id: string) => `/price-books/${id}/rows/delete`,
+} as const;
+
 export const VENDORS_PATHS = {
   ROOT: '/vendors',
   INVITE: '/vendors/invite',
   RESOLVE_SELECTION: '/vendors/selection/resolve',
   ONE_OFF: '/vendors/one-off',
+  IMPORT: '/vendors/import',
+  IMPORT_PREVIEW: '/vendors/import/preview',
+  IMPORT_REVIEW: '/vendors/import/review',
   promote: (id: string) => `/vendors/${id}/promote`,
   categories: (id: string) => `/vendors/${id}/categories`,
+  branches: (id: string) => `/vendors/${id}/branches`,
+  branch: (id: string, branchId: string) => `/vendors/${id}/branches/${branchId}`,
   profile: (id: string) => `/vendors/${id}/profile`,
   logo: (id: string) => `/vendors/${id}/logo`,
   warehouses: (id: string) => `/vendors/${id}/warehouses`,

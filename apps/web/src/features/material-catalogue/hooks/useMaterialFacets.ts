@@ -9,6 +9,7 @@ const EMPTY_FACETS: MaterialFacets = {
   uoms: [],
   materialTypes: [],
   countriesOfOrigin: [],
+  unitsToFix: 0,
 };
 
 /**

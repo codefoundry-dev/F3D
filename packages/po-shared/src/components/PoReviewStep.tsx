@@ -34,6 +34,8 @@ interface PoReviewStepProps {
   watch: UseFormWatch<FormValues>;
   projectDetail: ProjectDetail | undefined;
   vendorsData: VendorAssignment[] | undefined;
+  /** "Name (CODE)" of the branch the PO is addressed to (FOR-418), if any. */
+  branchLabel?: string;
   locationOptions: { value: string; label: string }[];
   subtotal: number;
   totalItems: number;
@@ -49,6 +51,7 @@ export function PoReviewStep({
   watch,
   projectDetail,
   vendorsData,
+  branchLabel,
   locationOptions,
   subtotal,
   totalItems,
@@ -66,7 +69,8 @@ export function PoReviewStep({
 
   const filledLineItems = data.lineItems.filter((item) => !!item.materialName);
 
-  const shipmentHandling = 0;
+  // FOR-424: the shipping cost entered in step 1.
+  const shipmentHandling = Number(data.shippingAmount) || 0;
   const total = subtotal + shipmentHandling;
 
   return (
@@ -146,6 +150,12 @@ export function PoReviewStep({
               <span className="text-muted-foreground">{t('create.vendorCompany')}</span>
               <p className="font-medium">{vendor.legalName ?? vendor.tradeName}</p>
             </div>
+            {branchLabel && (
+              <div data-testid="po-review-branch">
+                <span className="text-muted-foreground">{t('create.branch')}</span>
+                <p className="font-medium">{branchLabel}</p>
+              </div>
+            )}
             <div>
               <span className="text-muted-foreground">{t('create.contactPerson')}</span>
               <p className="font-medium">{vendor.contactEmail ?? '-'}</p>

@@ -85,6 +85,8 @@ export interface InvoiceExportOptions {
   rows: InvoiceTableItem[];
   /** Optional total row (label + value) */
   totalRow?: { label: string; value: string };
+  /** Optional rows above the total row, in regular weight (e.g. Subtotal, Shipping). */
+  summaryRows?: Array<{ label: string; value: string }>;
   /** Optional extra tables rendered after the main table (e.g. delivery schedule). */
   sections?: InvoiceSection[];
   /** Optional terms / notes block rendered before the signature lines. */
@@ -365,7 +367,15 @@ export class PdfExportService {
     currentY = Math.max(leftEndY, rightEndY) + 20;
 
     // ── Main line-item table ───────────────────────────────────────────
-    currentY = this.drawTable(doc, leftMargin, currentY, columns, rows, totalRow);
+    currentY = this.drawTable(
+      doc,
+      leftMargin,
+      currentY,
+      columns,
+      rows,
+      totalRow,
+      options.summaryRows,
+    );
 
     // ── Extra sections (e.g. delivery schedule) ────────────────────────
     for (const section of sections ?? []) {
@@ -578,6 +588,7 @@ export class PdfExportService {
     columns: PdfTableColumn[],
     rows: InvoiceTableItem[],
     totalRow?: { label: string; value: string },
+    summaryRows: Array<{ label: string; value: string }> = [],
   ): number {
     let currentY = startY;
     const colSpacing = 12;
@@ -668,23 +679,30 @@ export class PdfExportService {
       currentY += height;
     });
 
-    if (totalRow) {
-      // The label spans every column but the last; the value sits in the last one.
-      const labelWidth = Math.max(1, xs[lastIdx] - colSpacing - xs[0]);
-      doc.font('Helvetica-Bold').fontSize(10);
-      const height = measureRow(
-        [totalRow.label, totalRow.value],
-        [labelWidth, cols[lastIdx].width],
-      );
+    // Summary + total rows: the value spans the last two columns (one when the
+    // table has fewer than three), so an amount with its currency fits on one
+    // line; the label spans the rest.
+    const valueIdx = lastIdx >= 2 ? lastIdx - 1 : lastIdx;
+    const valueWidth = xs[lastIdx] + cols[lastIdx].width - xs[valueIdx];
+    const labelWidth = Math.max(1, xs[valueIdx] - colSpacing - xs[0]);
+    const drawSummaryRow = (row: { label: string; value: string }, bold: boolean): void => {
+      const font = bold ? 'Helvetica-Bold' : 'Helvetica';
+      const size = bold ? 10 : 9;
+      doc.font(font).fontSize(size);
+      const height = measureRow([row.label, row.value], [labelWidth, valueWidth]);
       ensureRoom(height);
-      doc.font('Helvetica-Bold').fontSize(10);
+      doc.font(font).fontSize(size);
       fillRow(height, PDF_STYLES.layer.totalRow);
-      doc.text(totalRow.label, xs[0], currentY + textPadding, { width: labelWidth });
-      doc.text(totalRow.value, xs[lastIdx], currentY + textPadding, {
-        width: cols[lastIdx].width,
+      doc.text(row.label, xs[0], currentY + textPadding, { width: labelWidth });
+      doc.text(row.value, xs[valueIdx], currentY + textPadding, {
+        width: valueWidth,
         align: cols[lastIdx].align ?? 'left',
       });
       currentY += height;
+    };
+    if (totalRow) {
+      for (const row of summaryRows) drawSummaryRow(row, false);
+      drawSummaryRow(totalRow, true);
     }
 
     return currentY;

@@ -9,6 +9,8 @@
   "companiesSubtitle": "Manage registered companies",
   "company": "Company",
   "companySubtitle": "View and manage company information",
+  "priceBooks": "Price Books",
+  "priceBooksSubtitle": "Import vendors' price lists and see your prices from each vendor",
   "projects": "Projects",
   "projectsSubtitle": "Manage your projects",
   "invoices": "Invoices",

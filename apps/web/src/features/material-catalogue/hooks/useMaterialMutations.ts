@@ -1,4 +1,5 @@
 import {
+  ApiRequestError,
   approveMaterial,
   archiveMaterial,
   deleteMaterial,
@@ -12,8 +13,13 @@ import { toast } from '@forethread/ui-components';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 
-/** Pull a human message off an axios error, falling back to a translated default. */
+/**
+ * Pull the server's message off a failed request, falling back to a translated
+ * default. The shared API client rejects with an `ApiRequestError` that already
+ * carries the message; a raw axios error is handled too.
+ */
 export function errorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiRequestError) return error.message.trim() || fallback;
   if (isAxiosError(error)) {
     const data = error.response?.data as { message?: string | string[] } | undefined;
     const message = data?.message;

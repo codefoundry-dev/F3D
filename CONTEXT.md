@@ -74,6 +74,16 @@ Vendor, and no other company sees or can change them. The same real branch may t
 once per contractor. _Avoid_: treating a branch as its own Vendor; "store", "outlet", "location" (a
 warehouse location on a quote is a different thing).
 
+**Supplier directory import**: Loading a company's existing supplier list from a file. Each row
+names a Vendor and may name one **Vendor Branch** and one contact. It creates Vendors, the company's
+own branches and **contact-only** Sales Reps, after the user has checked the column mapping and a
+review of what will be created; nothing is saved before that. It **sends no emails and no
+invitations**. A Vendor is recognised the way "add vendor" recognises one, by its company email, and
+failing that by name among the company's own vendors. What already exists is never changed: an
+existing Vendor only gains the branches and contacts it lacks. A row with an error is left out and
+reported with its row number; the other rows are still imported. Payment details are not read from
+the file. _Avoid_: vendor upload, bulk invite (nobody is invited).
+
 ### Price books
 
 **Price Book**: One company's prices from one **Vendor** (and **Vendor Branch**, where the vendor
@@ -87,6 +97,13 @@ the input), catalogue price.
   changed is updated, a new row is added, and a row missing from the file is kept: the file is read
   as a set of changes, never as the complete list. A price a vendor proposes on a quote or a PO does
   not change the Price Book.
+- **An import is previewed before it is applied.** The user sees how many prices would change, how
+  many rows are new, unchanged and unmatched, and nothing is saved until they confirm. The first
+  import of a Price Book goes through the same preview.
+- **A row leaves a Price Book only when a user deletes it by hand.** Rows the latest file did not
+  mention can be listed, so stale prices can be found and removed. Each row carries the date its
+  price last changed; an import that repeats the same price does not move it. There is no price
+  history: a new price replaces the old one.
 
 **Unmatched Price Row**: A row of an imported price list whose supplier code has no **Supplier
 Listing**. It is held with its import for someone to resolve. It is never dropped silently and never
@@ -268,10 +285,16 @@ Listing**), part number (the manufacturer's).
 
 **Suggested Alternative**: A **Catalogue Item** from a different manufacturer that the platform
 offers a buyer in place of the one they chose, because the matching found the two very similar.
-Nobody has checked the pair, and it is always shown as a similar item, never as interchangeable: the
-buyer decides, and may swap it in. Both items must share a **Base Unit** and both must be in the
-**Master Catalogue**. _Avoid_: substitute (that is the item a _vendor_ proposes on a quote),
-equivalent (claims more than is known).
+Where both state an attribute that must match for their material type, such as a rating or a size,
+the values agree. Nobody has checked the pair, and it is always shown as a similar item, never as
+interchangeable: the buyer decides, and may swap it in. Both items must share a **Base Unit** and
+both must be in the **Master Catalogue**. _Avoid_: substitute (that is the item a _vendor_ proposes
+on a quote), equivalent (claims more than is known).
+
+**Checked Value**: An attribute value of a **Catalogue Item** that the super admin confirmed or
+corrected. It is used in place of the value read from the item's name and description, on the
+material page and in matching. "Not known" is also a Checked Value: the reading was wrong and the
+right value is not known. _Avoid_: verified, approved.
 
 **Company Catalogue**: A single company's own private materials, visible to that company only. Phase
 3 does not normalise it.

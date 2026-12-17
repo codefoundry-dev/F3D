@@ -47,7 +47,18 @@ export interface RfqInvitationDetails {
   projectName?: string | null;
   /** Response deadline (`Rfq.deadlineEnd`) — a calendar date. */
   deadline?: Date | null;
+  /** The Vendor Branch the RFQ is addressed to (FOR-418), if any. */
+  branch?: EmailBranch | null;
 }
+
+/** The Vendor Branch a document is addressed to, as an email names it. */
+export interface EmailBranch {
+  name: string;
+  code: string;
+}
+
+/** "Brisbane (BNE)": how a branch is written in an email. */
+const branchText = (branch: EmailBranch) => `${branch.name} (${branch.code})`;
 
 /** Context for the material-request pending-approval copy. */
 export interface MaterialRequestEmailDetails {
@@ -515,6 +526,7 @@ export class EmailService implements OnModuleInit {
           nonBlank([senderFullName, contractorCompanyName].filter(Boolean).join(', ')) ??
           NOT_SPECIFIED,
       },
+      ...(d?.branch ? [{ label: t.branchLabel, value: branchText(d.branch) }] : []),
       { label: t.deadlineLabel, value: formatEmailDate(d?.deadline) },
     ];
 
@@ -548,8 +560,11 @@ export class EmailService implements OnModuleInit {
     pdfBuffer?: Buffer,
     log?: EmailLogContext,
     brand?: EmailBrand,
+    /** The Vendor Branch the PO is addressed to (FOR-418), if any. */
+    branch?: EmailBranch | null,
   ): Promise<void> {
     const t = this.getTranslations('poIssued', { poNumber });
+    const branchName = branch ? branchText(branch) : null;
 
     try {
       const attachments = pdfBuffer ? [{ filename: `PO-${poNumber}.pdf`, content: pdfBuffer }] : [];
@@ -557,7 +572,7 @@ export class EmailService implements OnModuleInit {
       await this.dispatch({
         to,
         subject: t.subject,
-        html: this.renderEmail(EMAIL_TEMPLATES.PO_ISSUED, t, { viewUrl }, brand),
+        html: this.renderEmail(EMAIL_TEMPLATES.PO_ISSUED, t, { viewUrl, branchName }, brand),
         ...this.brandSender(brand),
         attachments,
         template: EMAIL_TEMPLATES.PO_ISSUED,
@@ -761,6 +776,34 @@ export class EmailService implements OnModuleInit {
         ),
         ...this.brandSender(brand),
         template: EMAIL_TEMPLATES.MATERIAL_REQUEST_APPROVAL_UNROUTABLE,
+        ...(log ? { log } : {}),
+      });
+    } catch {
+      // fire-and-forget: email failures are non-critical
+    }
+  }
+
+  /**
+   * Tell someone who had been asked to approve a document that they no longer
+   * need to act, because the Nomination was changed or withdrawn (FOR-427).
+   * `documentLabel` reads mid-sentence: "purchase order PO-00012".
+   */
+  async sendApprovalNoLongerNeededEmail(
+    to: string,
+    documentLabel: string,
+    viewUrl: string,
+    log?: EmailLogContext,
+    brand?: EmailBrand,
+  ): Promise<void> {
+    const t = this.getTranslations('approvalNoLongerNeeded', { documentLabel });
+
+    try {
+      await this.dispatch({
+        to,
+        subject: t.subject,
+        html: this.renderEmail(EMAIL_TEMPLATES.APPROVAL_NO_LONGER_NEEDED, t, { viewUrl }, brand),
+        ...this.brandSender(brand),
+        template: EMAIL_TEMPLATES.APPROVAL_NO_LONGER_NEEDED,
         ...(log ? { log } : {}),
       });
     } catch {

@@ -81,6 +81,14 @@ export interface RfqVendorContact {
   email: string;
 }
 
+/** The Vendor Branch a document is addressed to (FOR-418). */
+export interface DocumentVendorBranch {
+  id: string;
+  name: string;
+  code: string;
+  address: string;
+}
+
 export interface RfqVendor {
   id: string;
   name: string;
@@ -88,6 +96,8 @@ export interface RfqVendor {
   category: string | null;
   location: string | null;
   approved: boolean;
+  /** The branch this vendor is addressed at; null when asked as a whole. */
+  branch?: DocumentVendorBranch | null;
   contacts: RfqVendorContact[];
 }
 
@@ -110,9 +120,18 @@ export interface RfqLineItem {
   materialName: string;
   /** Catalogue material image URL (null for free-text/BOM lines or materials without one). */
   imageUrl?: string | null;
+  /** Internal ID (`FT-000123`) of the Master Catalogue item; null for a free-text line or a private material. */
+  internalId?: string | null;
+  /** Company Code of a company's private material; null for a Master Catalogue item or a free-text line. */
+  companyCode?: string | null;
   description: string | null;
   quantity: number;
   unit: string;
+  /**
+   * FOR-423, vendors only: the buying company's Price Book price for this
+   * vendor, per `unit`. The quote form starts from it. Null or absent: none.
+   */
+  priceBookPrice?: number | null;
   /** Catalogue codes carried on the line (snapshot/default from the material). */
   costCode?: string | null;
   upc?: string | null;
@@ -535,6 +554,8 @@ export async function confirmBulkSuggestions(
 // ── Line Item CRUD ──────────────────────────────────────────────────────────
 
 export interface UpdateLineItemPayload {
+  /** Swap another catalogue item in (drafts only): the line takes its codes and description. */
+  materialId?: string;
   materialName?: string;
   quantity?: number;
   unit?: string;
@@ -865,6 +886,13 @@ export interface QuoteComparisonCell {
   hasQuote: boolean;
   /** True when this cell holds the lowest line total in its row. */
   isLowest: boolean;
+  /**
+   * The company's Price Book price for the line when the vendor quoted
+   * (FOR-423), per the line's unit; null when there was none.
+   */
+  priceBookPrice?: number | null;
+  /** True when the vendor quoted the item at a price other than the Price Book's. */
+  differsFromPriceBook?: boolean;
 }
 
 /** One RFQ line item row, with a cell per vendor (aligned to `vendors` order). */
@@ -922,6 +950,8 @@ export interface GuestRfqDetail {
     quantity: number;
     description: string | null;
     costCode: string | null;
+    /** The buying company's Price Book price per `unit` (FOR-423); null when none. */
+    priceBookPrice?: number | null;
     expectedDeliveryDate: string | null;
     /** Line location (label — address), falling back to the RFQ's. */
     deliveryLocation: string | null;
@@ -935,6 +965,8 @@ export interface GuestRfqDetail {
   }>;
   vendorName: string;
   vendorId: string;
+  /** The branch the invitation is addressed to (FOR-418); null = the vendor as a whole. */
+  vendorBranch?: { name: string; code: string } | null;
 }
 
 export async function getGuestRfq(token: string): Promise<GuestRfqDetail> {

@@ -72,6 +72,13 @@ export const PERMISSIONS = {
   'material.approveChange': 'Approve a material change request',
   'material.rejectChange': 'Reject a material change request',
   'material.favourite': 'Add or remove a material from the current user favourites',
+  // Supplier Listings belong to the Master Catalogue (FOR-410): SUPER_ADMIN
+  // only, via ALL_KEYS_LIST. The service also checks the role, so a custom
+  // role granted these keys still cannot use them.
+  'material.listSupplierListings': 'List the supplier listings of a Master Catalogue item',
+  'material.manageSupplierListings': 'Add, edit and remove supplier listings',
+  // Checked attribute values (FOR-429) are SUPER_ADMIN only in the same way.
+  'material.manageAttributes': 'Check and correct the attribute values of a Master Catalogue item',
 
   // ── Material lists (US 5.05 + 4.03) ─────────────────────────────────────
   'materialList.list': 'List saved material lists',
@@ -103,10 +110,15 @@ export const PERMISSIONS = {
 
   // ── Vendors ─────────────────────────────────────────────────────────────
   'vendor.invite': 'Invite a vendor to the platform',
+  'vendor.import': "Import your company's supplier list from a file",
   'vendor.list': 'List vendors',
   'vendor.readProfile': 'Read a vendor profile',
   'vendor.updateProfile': 'Update a vendor profile',
   'vendor.updateCategories': 'Set the vendor categories your company applies to a vendor',
+  'vendor.branch.read': 'See the branches your company has recorded for a vendor',
+  'vendor.branch.manage': "Add, edit and remove your company's branches of a vendor",
+  'vendor.priceBook.manage':
+    "Import a vendor's price list into your company's Price Books and see its prices",
   'vendor.warehouse.create': 'Add a vendor warehouse',
   'vendor.warehouse.update': 'Update a vendor warehouse',
   'vendor.warehouse.delete': 'Delete a vendor warehouse',
@@ -321,10 +333,14 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     'message.send',
 
     'vendor.invite',
+    'vendor.import',
     'vendor.list',
     'vendor.readProfile',
     'vendor.updateProfile',
     'vendor.updateCategories',
+    'vendor.branch.read',
+    'vendor.branch.manage',
+    'vendor.priceBook.manage',
     'vendor.warehouse.create',
     'vendor.warehouse.update',
     'vendor.warehouse.delete',
@@ -493,6 +509,9 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     'vendor.readProfile',
     'vendor.updateProfile',
     'vendor.updateCategories',
+    'vendor.branch.read',
+    'vendor.branch.manage',
+    'vendor.priceBook.manage',
     'vendor.warehouse.create',
     'vendor.warehouse.update',
     'vendor.warehouse.delete',
@@ -717,6 +736,10 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     // contractor's classification of this vendor, held on their assignment and
     // invisible to the vendor itself (ADR-0018). The vendor's own claim about
     // what it supplies is `Company.specialisations`, set via updateProfile.
+    // Nor 'vendor.branch.*': a Vendor Branch is the contractor's own record of
+    // this vendor (ADR-0022). A vendor does not manage "its" branches.
+    // Nor 'vendor.priceBook.manage': a Price Book is the buyer's own prices
+    // from this vendor (FOR-420) and is never shown to the vendor.
     'vendor.warehouse.create',
     'vendor.warehouse.update',
     'vendor.warehouse.delete',

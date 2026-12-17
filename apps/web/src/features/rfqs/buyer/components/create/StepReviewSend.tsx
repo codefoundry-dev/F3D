@@ -13,6 +13,7 @@ import { useMemo, useRef, useState } from 'react';
 
 import { useProjectDeliveryLocations } from '../../services/rfqs.service';
 
+import { PriceBookPricesCard } from './PriceBookPricesCard';
 import { TABLE_BODY_ROW, TABLE_HEADER_ROW, TABLE_TH } from './tableStyles';
 import type { WizardBasicInfo, WizardLineItem } from './wizard-types';
 
@@ -36,6 +37,8 @@ interface StepReviewSendProps {
   onEditItem: (item: WizardLineItem) => void;
   onRemoveItem: (key: string) => void;
   onRemoveVendor: (vendorId: string) => void;
+  /** The branch each vendor is addressed at (FOR-418), by vendor company id. */
+  vendorBranches?: Record<string, { id?: string; name: string; code: string }>;
 }
 
 const ACCEPTED = '.pdf,.xlsx,.docx,.jpg,.jpeg,.csv';
@@ -107,6 +110,7 @@ export function StepReviewSend({
   onEditItem,
   onRemoveItem,
   onRemoveVendor,
+  vendorBranches = {},
 }: StepReviewSendProps) {
   const { t } = useTranslation('rfqs');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -324,6 +328,13 @@ export function StepReviewSend({
         </div>
       </ReviewCard>
 
+      {/* ── Price Book prices (FOR-422) ── */}
+      <PriceBookPricesCard
+        items={items}
+        vendors={selectedVendors}
+        vendorBranches={vendorBranches}
+      />
+
       {/* ── Selected Vendors ── */}
       <ReviewCard
         title={t('create.review.selectedVendors')}
@@ -362,6 +373,15 @@ export function StepReviewSend({
                     <CrossIcon className="w-3 h-3" />
                   </button>
                 </div>
+                {vendorBranches[vendor.companyId] && (
+                  <div
+                    className="mt-1.5 pl-11 text-xs text-foreground"
+                    data-testid={`review-branch-${vendor.companyId}`}
+                  >
+                    {t('create.vendors.branch')}: {vendorBranches[vendor.companyId].name} (
+                    {vendorBranches[vendor.companyId].code})
+                  </div>
+                )}
                 <div className="mt-1.5 pl-11 text-xs text-muted-foreground">
                   {selectedReps.length > 0
                     ? selectedReps.map((rep) => rep.name).join(', ')

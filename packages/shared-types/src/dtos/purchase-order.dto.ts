@@ -187,6 +187,15 @@ export class CreatePurchaseOrderDto {
   vendorId?: string;
 
   /**
+   * The Vendor Branch the PO is addressed to (FOR-418): one of the company's
+   * own branches of `vendorId`. Omitted on a PO raised from an RFQ, the branch
+   * that vendor was asked at is used; `null` means no branch.
+   */
+  @IsOptional()
+  @IsUUID()
+  vendorBranchId?: string | null;
+
+  /**
    * The source bulk order for a drawdown PO (US 5.09). When present together
    * with `sourceOfCreation === BULK_DRAWDOWN`, the create endpoint draws each
    * line item with a `bulkOrderLineItemId` down against the bulk order and
@@ -261,6 +270,12 @@ export class CreatePurchaseOrderDto {
   @IsOptional()
   paymentTermsDays?: number;
 
+  @ApiPropertyOptional({ description: 'Shipping cost, added to the PO total (FOR-424).' })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @IsOptional()
+  shippingAmount?: number;
+
   @IsString()
   @IsOptional()
   costCode?: string;
@@ -314,6 +329,14 @@ export class UpdatePurchaseOrderDto {
   @IsUUID()
   @IsOptional()
   vendorId?: string;
+
+  /**
+   * The Vendor Branch the PO is addressed to (FOR-418). `null` clears it.
+   * Changing `vendorId` without sending this clears it too.
+   */
+  @IsUUID()
+  @IsOptional()
+  vendorBranchId?: string | null;
 
   @IsUUID()
   @IsOptional()
@@ -376,6 +399,14 @@ export class UpdatePurchaseOrderDto {
   @Max(365)
   @IsOptional()
   paymentTermsDays?: number;
+
+  @ApiPropertyOptional({
+    description: 'Shipping cost, added to the PO total (FOR-424). `null` clears it.',
+  })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @IsOptional()
+  shippingAmount?: number | null;
 
   @IsString()
   @IsOptional()
@@ -566,6 +597,14 @@ export class PoLineItemResponseDto {
   @ApiPropertyOptional()
   materialCode!: string | null;
 
+  /** Internal ID (`FT-000123`) of the Master Catalogue item; null for a free-text line or a private material. */
+  @ApiPropertyOptional()
+  internalId?: string | null;
+
+  /** Company Code of a company's private material; null for a Master Catalogue item or a free-text line. */
+  @ApiPropertyOptional()
+  companyCode?: string | null;
+
   @ApiPropertyOptional()
   description!: string | null;
 
@@ -668,6 +707,9 @@ export class PoResponseDto {
 
   @ApiPropertyOptional()
   pickUpPersonPhone!: string | null;
+
+  @ApiPropertyOptional({ description: 'Shipping cost, counted in totalAmount (FOR-424).' })
+  shippingAmount!: number | null;
 
   @ApiPropertyOptional()
   totalAmount!: number | null;

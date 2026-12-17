@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ApprovalEntityType, ApprovalStatus, UserRole } from '@prisma/client';
 
+import { AuthenticatedUser } from '../../../common/decorators/current-user.decorator';
 import { ApprovalsService } from '../approvals.service';
 
 const creator = {
@@ -13,6 +14,12 @@ const bystander = {
   id: 'other-1',
   email: 'other@test.com',
   role: UserRole.PROCUREMENT_OFFICER,
+  companyId: 'comp-1',
+};
+const companyAdmin = {
+  id: 'admin-1',
+  email: 'admin@test.com',
+  role: UserRole.COMPANY_ADMIN,
   companyId: 'comp-1',
 };
 const otherCompany = { ...bystander, id: 'x-1', companyId: 'comp-2' };
@@ -29,11 +36,13 @@ const mockPrisma = {
   materialRequest: { findUnique: jest.fn() },
   approvalNomination: {
     findMany: jest.fn(),
+    create: jest.fn(),
     createMany: jest.fn(),
     deleteMany: jest.fn(),
   },
-  auditLog: { findFirst: jest.fn() },
+  auditLog: { findFirst: jest.fn(), create: jest.fn(), createMany: jest.fn() },
   user: { findFirst: jest.fn() },
+  $transaction: jest.fn(),
 };
 
 const mockApprovalAuth = {
@@ -90,6 +99,7 @@ describe('ApprovalsService (FOR-304)', () => {
     mockPrisma.approvalNomination.createMany.mockResolvedValue({ count: 0 });
     mockPrisma.approvalNomination.deleteMany.mockResolvedValue({ count: 1 });
     mockPrisma.user.findFirst.mockResolvedValue(null);
+    mockPrisma.$transaction.mockImplementation((fn) => fn(mockPrisma));
     mockApprovalAuth.resolveApproverPool.mockResolvedValue([]);
     service = makeService();
   });
@@ -757,6 +767,14 @@ describe('ApprovalsService (FOR-304)', () => {
         creator,
       );
       expect(notify.map((m) => m.id)).toEqual(['u2']);
+      expect(mockPrisma.auditLog.createMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({
+            action: 'NOMINATED_APPROVER_CHANGED',
+            metadata: { from: null, to: expect.objectContaining({ id: 'u2' }) },
+          }),
+        ],
+      });
     });
 
     it('refuses a pool member who is not the creator', async () => {
@@ -796,14 +814,127 @@ describe('ApprovalsService (FOR-304)', () => {
     });
   });
 
-  describe('withdrawNomination (FOR-308)', () => {
+  describe('changeNomination (FOR-427)', () => {
+    const ama = { id: 'u1', name: 'Ama Boateng', email: 'u1@test.com', status: 'ACTIVE' };
+    const change = (user: AuthenticatedUser, to = 'u2') =>
+      service.changeNomination(ApprovalEntityType.PURCHASE_ORDER, 'po-1', 'u1', to, user);
+
     beforeEach(() => {
       givenPo();
       mockApprovalAuth.resolveApproverPool.mockResolvedValue(POOL);
+      mockPrisma.approvalNomination.findMany
+        .mockResolvedValueOnce([{ userId: 'u1', user: ama }])
+        .mockResolvedValue([]);
+    });
+    afterEach(() => mockPrisma.approvalNomination.findMany.mockReset());
+
+    it('swaps the nominee, records who changed whom, and reports both people', async () => {
+      const { notify, released } = await change(creator);
+
+      expect(mockPrisma.approvalNomination.deleteMany).toHaveBeenCalledWith({
+        where: { entityType: ApprovalEntityType.PURCHASE_ORDER, entityId: 'po-1', userId: 'u1' },
+      });
+      expect(mockPrisma.approvalNomination.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ userId: 'u2', nominatedById: creator.id }),
+      });
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith({
+        data: {
+          action: 'NOMINATED_APPROVER_CHANGED',
+          performedById: creator.id,
+          targetType: 'PurchaseOrder',
+          targetId: 'po-1',
+          metadata: {
+            from: { id: 'u1', name: 'Ama Boateng' },
+            to: { id: 'u2', name: POOL[1].name },
+          },
+        },
+      });
+      expect(notify.map((m) => m.id)).toEqual(['u2']);
+      expect(released).toEqual({ id: 'u1', email: 'u1@test.com' });
     });
 
+    it('lets an admin of the same company change it', async () => {
+      await expect(change(companyAdmin)).resolves.toBeDefined();
+    });
+
+    it.each([
+      ['a bystander', bystander],
+      ['an admin of another company', { ...companyAdmin, companyId: 'comp-2' }],
+    ])('refuses %s', async (_label, user) => {
+      await expect(change(user)).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it.each([ApprovalStatus.APPROVED, ApprovalStatus.REJECTED])(
+      'refuses once the document is %s',
+      async (approvalStatus) => {
+        givenPo({ approvalStatus });
+        await expect(change(creator)).rejects.toThrow(BadRequestException);
+      },
+    );
+
+    it('refuses a replacement outside the pool', async () => {
+      await expect(change(creator, 'u9')).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('refuses a replacement who is already nominated', async () => {
+      mockPrisma.approvalNomination.findMany.mockReset().mockResolvedValue([
+        { userId: 'u1', user: ama },
+        { userId: 'u2', user: { ...ama, id: 'u2' } },
+      ]);
+      await expect(change(creator)).rejects.toThrow(BadRequestException);
+    });
+
+    it('404s when the person being replaced is not nominated', async () => {
+      mockPrisma.approvalNomination.findMany.mockReset().mockResolvedValue([]);
+      await expect(change(creator)).rejects.toThrow(NotFoundException);
+    });
+
+    it('404s without adding anyone when a concurrent change got there first', async () => {
+      mockPrisma.approvalNomination.deleteMany.mockResolvedValue({ count: 0 });
+      await expect(change(creator)).rejects.toThrow(NotFoundException);
+      expect(mockPrisma.approvalNomination.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['no longer active', { ...ama, status: 'DEACTIVATED' }, creator],
+      ['the one making the change', { ...ama, id: companyAdmin.id }, companyAdmin],
+    ])('tells nobody when the previous nominee is %s', async (_label, previous, user) => {
+      mockPrisma.approvalNomination.findMany
+        .mockReset()
+        .mockResolvedValueOnce([{ userId: 'u1', user: previous }])
+        .mockResolvedValue([]);
+      const { released } = await change(user);
+      expect(released).toBeNull();
+    });
+  });
+
+  describe('company admin (FOR-427)', () => {
+    it('is offered the change while pending, and not once resolved', async () => {
+      givenPo();
+      const read = () =>
+        service.getApproverPool(ApprovalEntityType.PURCHASE_ORDER, 'po-1', companyAdmin);
+      expect((await read()).canNominate).toBe(true);
+      givenPo({ approvalStatus: ApprovalStatus.APPROVED });
+      expect((await read()).canNominate).toBe(false);
+    });
+  });
+
+  describe('withdrawNomination (FOR-308)', () => {
+    beforeEach(() => {
+      givenPo();
+      mockPrisma.approvalNomination.findMany
+        .mockResolvedValueOnce([
+          { user: { id: 'u1', name: 'Ama Boateng', email: 'u1@test.com', status: 'ACTIVE' } },
+        ])
+        .mockResolvedValue([]);
+      mockApprovalAuth.resolveApproverPool.mockResolvedValue(POOL);
+    });
+    afterEach(() => mockPrisma.approvalNomination.findMany.mockReset());
+
     it('removes the routing hint without touching the pool', async () => {
-      const view = await service.withdrawNomination(
+      const { view, released } = await service.withdrawNomination(
         ApprovalEntityType.PURCHASE_ORDER,
         'po-1',
         'u1',
@@ -813,13 +944,19 @@ describe('ApprovalsService (FOR-304)', () => {
       expect(mockPrisma.approvalNomination.deleteMany).toHaveBeenCalledWith({
         where: { entityType: ApprovalEntityType.PURCHASE_ORDER, entityId: 'po-1', userId: 'u1' },
       });
+      expect(released).toEqual({ id: 'u1', email: 'u1@test.com' });
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          metadata: { from: { id: 'u1', name: 'Ama Boateng' }, to: null },
+        }),
+      });
       // Authority is untouched: the withdrawn user is still in the Pool and the
       // PO stays in their dashboard queue, so this can never strand it.
       expect(view.members.map((m) => m.id)).toEqual(['u1', 'u2']);
     });
 
     it('404s when there was no such nomination', async () => {
-      mockPrisma.approvalNomination.deleteMany.mockResolvedValue({ count: 0 });
+      mockPrisma.approvalNomination.findMany.mockReset().mockResolvedValue([]);
       await expect(
         service.withdrawNomination(ApprovalEntityType.PURCHASE_ORDER, 'po-1', 'u1', creator),
       ).rejects.toThrow(NotFoundException);

@@ -22,6 +22,7 @@ import {
 
 import type { FormValues } from '../schemas/create-po.schema';
 
+import type { PriceBookFill } from '../hooks/usePriceBookFill';
 import { useMaterialSearch } from '../hooks/useMaterialSearch';
 import { useLineItemValidation } from '../hooks/useLineItemValidation';
 import { useLineItemModals } from '../hooks/useLineItemModals';
@@ -50,6 +51,8 @@ interface PoCreateLineItemsStepProps {
   projectId?: string;
   /** True when PO is being created manually (not from RFQ/bulk order) */
   isManualMode?: boolean;
+  /** Point out the buyer's approved RFQs and bulk orders that match a line. */
+  suggestSources?: boolean;
   /** Called when user accepts a vendor suggestion from validation */
   onVendorSuggested?: (vendorId: string) => void;
   /**
@@ -61,6 +64,8 @@ interface PoCreateLineItemsStepProps {
   isDrawdownMode?: boolean;
   /** Human-readable bulk order number for the drawdown banner. */
   bulkOrderNumber?: string;
+  /** FOR-422: each line's Price Book price, and the pack conversion to confirm. */
+  priceBook?: PriceBookFill;
 }
 
 export function PoCreateLineItemsStep({
@@ -77,9 +82,11 @@ export function PoCreateLineItemsStep({
   vendorId,
   projectId,
   isManualMode,
+  suggestSources = true,
   onVendorSuggested,
   isDrawdownMode = false,
   bulkOrderNumber,
+  priceBook,
 }: PoCreateLineItemsStepProps) {
   const { t } = useTranslation('purchaseOrders');
   const watchedLineItems = useWatch({ control, name: 'lineItems' });
@@ -88,7 +95,7 @@ export function PoCreateLineItemsStep({
   const { suggestions: validationSuggestions } = useLineItemValidation({
     projectId: projectId ?? '',
     lineItems: watchedLineItems ?? [],
-    enabled: isManualMode ?? false,
+    enabled: suggestSources && (isManualMode ?? false),
   });
 
   // Material names already in the table (for dedup in modals)
@@ -118,7 +125,7 @@ export function PoCreateLineItemsStep({
   // Approved RFQ alert — show when any filled item has approved quotes
   const [alertDismissed, setAlertDismissed] = useState(false);
   const hasApprovedQuotes =
-    !alertDismissed && (watchedLineItems ?? []).some((li) => li.materialName);
+    suggestSources && !alertDismissed && (watchedLineItems ?? []).some((li) => li.materialName);
 
   const isPhone = useIsPhone();
   const materialSearch = {
@@ -168,6 +175,7 @@ export function PoCreateLineItemsStep({
         materialSearch,
         isDrawdownMode,
         isPhone: true,
+        priceBook,
         onApprRfqClick: (index) =>
           modals.openRfqCoverage(watchedLineItems?.[index]?.materialName ?? ''),
         onBulkOrderClick: (index) =>
@@ -320,6 +328,7 @@ export function PoCreateLineItemsStep({
                       modals.openBulkCoverage(row.item?.materialName ?? '');
                     }}
                     isDrawdownMode={isDrawdownMode}
+                    priceBook={priceBook}
                   />
                 ))}
               </tbody>

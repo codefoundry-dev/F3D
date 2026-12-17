@@ -260,6 +260,7 @@
     }
   },
   "detailFields": {
+    "branch": "Branch",
     "basicInformation": "Basic Information",
     "rfqDetails": "RFQ Details",
     "rfqStatus": "RFQ status",
@@ -303,6 +304,7 @@
     "title": "Line Items",
     "edit": "Edit",
     "materialName": "Material Name",
+    "itemCode": "Item code",
     "viewImage": "View image of {{name}}",
     "description": "Description",
     "qty": "Qty",
@@ -469,6 +471,8 @@
     "validationDiscountMax": "Discount cannot exceed 100%",
     "validationGstMax": "GST cannot exceed 100%",
     "availBelowReq": "Below required qty ({{requested}})",
+    "priceBookPrice": "From the Price Book",
+    "priceBookDiffers": "Price Book: {{price}}",
     "gstTotal": "GST:"
   },
   "responsesTab": {
@@ -524,6 +528,7 @@
     "deliveryDate": "Delivery date",
     "actions": "Actions",
     "notQuoted": "Not quoted",
+    "priceBookDiffers": "Price Book: {{price}}",
     "bestPrice": "Best price",
     "substituteFor": "Substitute for {{name}}",
     "total": "Total",
@@ -595,6 +600,7 @@
   "guest": {
     "title": "RFQ Response — {{rfqNumber}}",
     "subtitle": "From {{contractor}} · Responding as {{vendor}}",
+    "branch": "Branch: {{name}} ({{code}})",
     "infoBanner": "You are responding to this RFQ via an invitation link. No account activation is required.",
     "rfqDetails": "RFQ Details",
     "contractor": "Contractor",
@@ -713,6 +719,9 @@
       "repsAvailable_other": "{{count}} representatives",
       "companyContact": "No reps — company email",
       "allContacts": "All contacts (company email)",
+      "branch": "Branch",
+      "noBranch": "No branch",
+      "branchFor": "Branch of {{name}}",
       "noVendors": "No vendors found",
       "selectedTitle": "Selected Vendors",
       "selectedCount_one": "{{count}} vendor selected",
@@ -725,6 +734,19 @@
       "uncategorised": "Uncategorised",
       "addAllInCategory": "Add all matching",
       "repDeactivated": "Deactivated"
+    },
+    "alternatives": {
+      "open_one": "{{count}} similar item",
+      "open_other": "{{count}} similar items",
+      "none": "No similar items",
+      "title": "Similar items",
+      "description": "Items from other manufacturers that look very similar to {{name}}. Nobody has checked them, so make sure one meets your requirement before you swap it in.",
+      "badge": "Similar item, not checked",
+      "partNumber": "Part no. {{value}}",
+      "swap": "Swap in",
+      "swapAria": "Swap {{name}} in for the item on this line",
+      "keep": "Keep the current item",
+      "swapError": "The item could not be swapped. Please try again."
     },
     "lineItems": {
       "cardTitle": "Add Line Items",
@@ -822,6 +844,20 @@
       "pickUpLocation": "Pick-up location:",
       "deliveryLocation": "Delivery location:",
       "lineItems": "Line Items",
+      "priceBook": {
+        "title": "Price Book prices",
+        "subtitle": "What each vendor charges in your Price Book. Vendors still quote their own prices.",
+        "perUnit": "{{price}} per {{unit}}",
+        "conversion": "{{needed}} {{baseUnit}} needed, sold per {{packQuantity}} {{baseUnit}} {{sellingUnit}}: {{packs}} × {{sellingUnit}} = {{covered}} {{baseUnit}}",
+        "otherUnit": "This line is in another unit",
+        "reason": {
+          "NO_ITEM": "Not a catalogue item",
+          "NO_PRICE_BOOK": "No Price Book for this vendor and branch",
+          "NO_PRICE": "Not in the Price Book",
+          "NO_PACK_QUANTITY": "Sold in another unit; pack size not recorded",
+          "UNIT_UNKNOWN": "Units cannot be compared"
+        }
+      },
       "colItemMaterial": "Item/Material",
       "colUnit": "Unit",
       "colQuantity": "Quantity",

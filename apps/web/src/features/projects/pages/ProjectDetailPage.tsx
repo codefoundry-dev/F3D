@@ -33,6 +33,7 @@ import { BomTab } from '@/features/boms';
 
 import ProjectFinancialsTab from '../components/ProjectFinancialsTab';
 import ProjectProcurementTab from '../components/ProjectProcurementTab';
+import ProjectRequestQrSection from '../components/ProjectRequestQrSection';
 import ProjectVendorsTab from '../components/ProjectVendorsTab';
 import {
   useProject,
@@ -293,7 +294,7 @@ function DetailsTab({
             <tbody>
               {project.assignedUsers.map((member: ProjectMemberResponse) => (
                 <tr key={member.id} className="border-t border-border">
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 md:py-2">
                     <span className="flex items-center gap-2 text-foreground">
                       <AvatarWithStatus
                         name={member.name}
@@ -304,19 +305,19 @@ function DetailsTab({
                       {member.name}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">{member.email}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{member.phone ?? '-'}</td>
-                  <td className="px-4 py-3 text-muted-foreground">
+                  <td className="px-4 py-3 md:py-2 text-muted-foreground">{member.email}</td>
+                  <td className="px-4 py-3 md:py-2 text-muted-foreground">{member.phone ?? '-'}</td>
+                  <td className="px-4 py-3 md:py-2 text-muted-foreground">
                     {tRoles(`roleNames.${member.role}`)}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 md:py-2">
                     <Badge className="bg-muted text-muted-foreground">{member.status}</Badge>
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                  <td className="px-4 py-3 md:py-2 text-muted-foreground whitespace-nowrap">
                     {formatDate(member.assignedAt) ?? '-'}
                   </td>
                   {canManageProject && (
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 md:py-2">
                       <DotActionsMenu
                         bordered={false}
                         actions={[
@@ -335,6 +336,8 @@ function DetailsTab({
           </table>
         </ScrollTable>
       </section>
+
+      <ProjectRequestQrSection project={project} />
 
       {/* Attached Documents — no backend yet */}
       {/* TODO(US5.04): wire ProjectDocument backend */}

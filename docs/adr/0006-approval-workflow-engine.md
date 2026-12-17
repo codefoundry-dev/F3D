@@ -157,7 +157,9 @@ document — which is what made this safe to do while Out-of-Office remains unbu
   Nomination is the creator's recorded intent, so it persists; a nominee who later falls out of the
   Pool renders as no longer eligible rather than silently disappearing. Creators may add nominees
   after submit (the unresponsive-approver remedy); Pool members re-nominating each other is
-  deferred.
+  deferred. _Since FOR-427 (2026-12-16) a company admin may do the same, a nominee can be swapped
+  for another Pool member in one step, the previous nominee is told they need not act, and every
+  change is written to the document's history (hidden from the vendor)._
 - **Pool membership always means "this cap covers this amount", with no exceptions.** When the Pool
   would be empty — only reachable once an admin has _deliberately_ capped `COMPANY_ADMIN` below the
   total, since `thresholdAmount` is unseeded and `null` means unlimited — Company Admins are

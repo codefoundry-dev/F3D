@@ -463,7 +463,7 @@ export function ProposeChangePage({ isVendorView = false }: ProposeChangePagePro
               </tbody>
               <tfoot>
                 <tr className="border-t border-border bg-[color:color-mix(in_srgb,hsl(var(--muted))_50%,hsl(var(--card)))]">
-                  <td colSpan={9} className="px-6 py-3">
+                  <td colSpan={9} className="px-6 py-3 md:py-2">
                     <span className="text-sm text-muted-foreground">
                       {t('detail.totalItems')}:{' '}
                       <span className="text-foreground">

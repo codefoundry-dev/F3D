@@ -39,7 +39,7 @@ export function CompanyGroupRow({
       className="bg-muted/50 hover:bg-muted/70 cursor-pointer transition-colors"
       onClick={onToggle}
     >
-      <td colSpan={4} className="px-6 py-3">
+      <td colSpan={4} className="px-6 py-3 md:py-2">
         <div className="flex items-center gap-3">
           <ChevronRightIcon
             className={cn(
@@ -63,8 +63,8 @@ export function CompanyGroupRow({
           )}
         </div>
       </td>
-      <td className="px-4 py-3" />
-      <td className="px-4 py-3">
+      <td className="px-4 py-3 md:py-2" />
+      <td className="px-4 py-3 md:py-2">
         <div className="flex items-center justify-end gap-1">
           <button
             type="button"

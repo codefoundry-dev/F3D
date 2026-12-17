@@ -30,7 +30,7 @@ export const TABLE_ROW =
 export const TABLE_ROW_SELECTED = 'bg-gray-50';
 
 /** Body cell — primary 14px text, vertically centred. */
-export const TABLE_CELL = 'px-3 py-3 align-middle text-[14px] text-gray-900';
+export const TABLE_CELL = 'px-3 py-3 md:py-2 align-middle text-[14px] text-gray-900';
 
 /** Secondary caption text inside a cell (Gray-500). */
 export const TABLE_CELL_CAPTION = 'text-[12px] text-gray-500';

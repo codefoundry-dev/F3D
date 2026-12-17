@@ -208,6 +208,23 @@
     --table-header-foreground: 0 0% 80%;
   }
 
+  /* ── Desktop density (FOR-428) ──────────────────────────────────────────────
+     The UI was sized for a 1920px frame, so on laptops (about 1280-1536px of
+     browser width) it looked oversized and the client zoomed out to 80%.
+     Between the phone breakpoint and 1700px the root font-size drops to 14px:
+     every rem-based padding, gap, control height and width tightens by 12.5%.
+     Text does not shrink, because font sizes are pinned to px in the Tailwind
+     preset. Phones (below 768px) and wide screens keep the 16px root. */
+  @media (min-width: 768px) and (max-width: 1699.98px) {
+    html {
+      font-size: 14px;
+    }
+    /* Text with no size class inherits from here, not from the smaller root. */
+    body {
+      font-size: 16px;
+    }
+  }
+
   * {
     @apply border-border;
   }

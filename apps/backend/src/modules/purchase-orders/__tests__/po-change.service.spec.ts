@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 
-import { PoChangeService } from '../po-change.service';
+import { PoChangeService, effectiveChangeType } from '../po-change.service';
 
 const companyAdmin = {
   id: 'ca-1',
@@ -18,7 +18,11 @@ const vendorUser = {
 };
 
 const mockTx = {
-  purchaseOrder: { update: jest.fn() },
+  purchaseOrder: {
+    update: jest.fn(),
+    // The PO's shipping after the field changes (FOR-424); none by default.
+    findUniqueOrThrow: jest.fn().mockResolvedValue({ shippingAmount: null }),
+  },
   poLineItem: {
     findFirst: jest.fn(),
     findMany: jest.fn(),
@@ -282,6 +286,48 @@ describe('PoChangeService', () => {
         'http://localhost:5179/purchase-orders/po-1',
         expect.objectContaining({ brand: undefined }),
       );
+    });
+
+    // FOR-423: a vendor's price-only change is a change request the buyer must
+    // approve, whatever change type the client named.
+    it('stores a price-only change sent as INTERNAL as COMMERCIAL', async () => {
+      mockPrisma.purchaseOrder.findUnique.mockResolvedValue(poWithRelations);
+      mockPrisma.poChangeRequest.create.mockResolvedValue(createdCr());
+      const priceOnly = {
+        changeType: 'INTERNAL',
+        changedFields: {
+          lineItems: [
+            { lineItemId: 'li-1', name: 'Cable', changes: { unitPrice: { from: 10, to: 12 } } },
+          ],
+        },
+      };
+
+      await service.proposeChange('po-1', priceOnly as never, vendorUser);
+
+      expect(mockPrisma.poChangeRequest.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            changeType: 'COMMERCIAL',
+            status: 'PENDING',
+            changedFields: priceOnly.changedFields,
+          }),
+        }),
+      );
+    });
+
+    it('tells the buyer who raised the PO as well as the admins, once each (FOR-423)', async () => {
+      mockPrisma.purchaseOrder.findUnique.mockResolvedValue({
+        ...poWithRelations,
+        company: { users: [{ email: 'admin@contractor.com' }, { email: 'buyer@contractor.com' }] },
+        createdBy: { email: 'buyer@contractor.com' },
+      });
+      mockPrisma.poChangeRequest.create.mockResolvedValue(createdCr());
+
+      await service.proposeChange('po-1', dto as never, vendorUser);
+      await new Promise((r) => setTimeout(r, 10));
+
+      const recipients = mockEmailService.sendPoChangeProposedEmail.mock.calls.map((c) => c[0]);
+      expect(recipients.sort()).toEqual(['admin@contractor.com', 'buyer@contractor.com']);
     });
 
     it("includes the proposer's message as the user comment and mirrors into the in-app feed", async () => {
@@ -633,6 +679,45 @@ describe('PoChangeService', () => {
         'Cannot remove every line item',
       );
       expect(mockPrisma.poChangeRequest.create).not.toHaveBeenCalled();
+    });
+
+    it('takes a price-only guest change as COMMERCIAL and tells the PO creator (FOR-423)', async () => {
+      mockPrisma.purchaseOrder.findUnique.mockResolvedValue({
+        ...guestPo,
+        createdBy: { email: 'buyer@contractor.com' },
+      });
+      mockPrisma.poChangeRequest.count.mockResolvedValue(0);
+      mockPrisma.poChangeRequest.create.mockResolvedValue({
+        id: 'cr-9',
+        purchaseOrderId: 'po-1',
+        reference: 'CR-001',
+        changeType: 'COMMERCIAL',
+        changedFields: {},
+        message: null,
+        status: 'PENDING',
+        reason: null,
+        resolvedAt: null,
+        createdAt: new Date('2026-12-14T00:00:00.000Z'),
+        requestedBy: null,
+        requestedByLabel: 'VendorCo',
+        resolvedBy: null,
+      });
+
+      await service.proposeChangeViaToken('po-1', {
+        changeType: 'INTERNAL',
+        changedFields: {
+          lineItems: [
+            { lineItemId: 'li-1', name: 'Cable', changes: { unitPrice: { from: 10, to: 12 } } },
+          ],
+        },
+      } as never);
+      await new Promise((r) => setTimeout(r, 10));
+
+      expect(mockPrisma.poChangeRequest.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ changeType: 'COMMERCIAL' }) }),
+      );
+      const recipients = mockEmailService.sendPoChangeProposedEmail.mock.calls.map((c) => c[0]);
+      expect(recipients.sort()).toEqual(['admin@contractor.com', 'buyer@contractor.com']);
     });
 
     it('creates a CR with no requester user, attributed by the vendor label', async () => {
@@ -1656,6 +1741,43 @@ describe('PoChangeService', () => {
       );
     });
 
+    it('applies a shipping change and counts it in the recomputed total (FOR-424)', async () => {
+      mockPrisma.poChangeRequest.findUnique.mockResolvedValue(
+        pendingCr({ changedFields: { fields: { shippingAmount: { from: 10, to: 25 } } } }),
+      );
+      mockTx.poLineItem.findMany.mockResolvedValue([{ lineTotal: 100, quantityOrdered: 1 }]);
+      mockTx.purchaseOrder.findUniqueOrThrow.mockResolvedValueOnce({ shippingAmount: '25' });
+      mockPrisma.user.findUnique.mockResolvedValue({ name: 'CA Admin' });
+
+      await service.approveChange('po-1', 'cr-1', companyAdmin);
+
+      const [fieldUpdate, totalsUpdate] = mockTx.purchaseOrder.update.mock.calls;
+      expect(fieldUpdate[0].data).toEqual(expect.objectContaining({ shippingAmount: 25 }));
+      expect(totalsUpdate[0].data).toEqual(
+        expect.objectContaining({ subtotal: 100, totalAmount: 125 }),
+      );
+    });
+
+    it('ignores a negative or non-numeric shipping change, and clears it with null', async () => {
+      for (const [to, expected] of [
+        [-5, undefined],
+        ['abc', undefined],
+        [null, null],
+      ] as const) {
+        jest.clearAllMocks();
+        mockPrisma.poChangeRequest.findUnique.mockResolvedValue(
+          pendingCr({ changedFields: { fields: { shippingAmount: { from: 10, to } } } }),
+        );
+        mockTx.poLineItem.findMany.mockResolvedValue([{ lineTotal: 100, quantityOrdered: 1 }]);
+        mockPrisma.user.findUnique.mockResolvedValue({ name: 'CA Admin' });
+
+        await service.approveChange('po-1', 'cr-1', companyAdmin);
+
+        const fieldData = mockTx.purchaseOrder.update.mock.calls[0][0].data;
+        expect(fieldData.shippingAmount).toBe(expected);
+      }
+    });
+
     it('skips invalid added entries and drops an unresolvable materialId', async () => {
       mockPrisma.poChangeRequest.findUnique.mockResolvedValue(
         pendingCr({
@@ -1911,5 +2033,30 @@ describe('PoChangeService', () => {
         ForbiddenException,
       );
     });
+  });
+});
+
+describe('effectiveChangeType (FOR-423)', () => {
+  const line = (changes: Record<string, unknown>) => ({
+    lineItems: [{ lineItemId: 'li-1', name: 'Cable', changes: changes as never }],
+  });
+
+  it('makes a price, quantity or date change COMMERCIAL whatever was asked', () => {
+    expect(effectiveChangeType('INTERNAL', line({ unitPrice: { from: 1, to: 2 } }))).toBe(
+      'COMMERCIAL',
+    );
+    expect(effectiveChangeType('INTERNAL', line({ quantityOrdered: { from: 1, to: 2 } }))).toBe(
+      'COMMERCIAL',
+    );
+    expect(
+      effectiveChangeType('INTERNAL', { fields: { paymentTermsDays: { from: 30, to: 60 } } }),
+    ).toBe('COMMERCIAL');
+    expect(effectiveChangeType('INTERNAL', { cancelPo: true })).toBe('COMMERCIAL');
+  });
+
+  it('keeps INTERNAL for a note-only change', () => {
+    expect(effectiveChangeType('INTERNAL', line({ notes: { from: '', to: 'Gate 2' } }))).toBe(
+      'INTERNAL',
+    );
   });
 });

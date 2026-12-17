@@ -16,6 +16,7 @@ import type { FormValues } from '../schemas/create-po.schema';
 /** PO-level form fields the backend can apply, in display order. */
 export const PO_CHANGE_FIELDS = [
   'paymentTermsDays',
+  'shippingAmount',
   'pickUpTimeExpectation',
   'plannedDeliveryDate',
   'deliveryLocationId',
@@ -45,6 +46,7 @@ export type PoLineChangeFieldKey = (typeof PO_LINE_CHANGE_FIELDS)[number];
  */
 const COMMERCIAL_PO_FIELDS = new Set<string>([
   'paymentTermsDays',
+  'shippingAmount',
   'plannedDeliveryDate',
   'deliveryLocationId',
 ]);
@@ -72,6 +74,8 @@ function existingPoValue(po: PoDetail, key: PoChangeFieldKey): unknown {
   switch (key) {
     case 'paymentTermsDays':
       return po.paymentTermsDays ?? '';
+    case 'shippingAmount':
+      return po.shippingAmount ?? '';
     case 'pickUpTimeExpectation':
       return po.pickUpTimeExpectation ?? '';
     case 'plannedDeliveryDate':
@@ -91,6 +95,8 @@ function formPoValue(form: FormValues, key: PoChangeFieldKey): unknown {
   switch (key) {
     case 'paymentTermsDays':
       return form.paymentTermsDays ?? '';
+    case 'shippingAmount':
+      return form.shippingAmount ?? '';
     case 'pickUpTimeExpectation':
       return form.pickUpTimeExpectation ?? '';
     case 'plannedDeliveryDate':

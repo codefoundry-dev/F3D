@@ -3,12 +3,14 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 const mockUseApproverPool = vi.hoisted(() => vi.fn());
 const mockAddMutate = vi.hoisted(() => vi.fn());
+const mockChangeMutate = vi.hoisted(() => vi.fn());
 const mockSuccess = vi.hoisted(() => vi.fn());
 const mockError = vi.hoisted(() => vi.fn());
 
 vi.mock('../hooks/useApproverPool', () => ({
   useApproverPool: mockUseApproverPool,
   useAddNominations: () => ({ mutate: mockAddMutate, isPending: false }),
+  useChangeNomination: () => ({ mutate: mockChangeMutate, isPending: false }),
   useWithdrawNomination: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
@@ -232,6 +234,57 @@ describe('NominateApproversModal (FOR-306)', () => {
       fireEvent.click(screen.getByTestId('nominate-modal-confirm'));
 
       expect(mockAddMutate).toHaveBeenCalledWith(['u2'], expect.any(Object));
+    });
+  });
+
+  describe('change mode (FOR-427)', () => {
+    const open = (onClose = vi.fn()) => {
+      const pool = makePool({
+        nominations: [
+          {
+            userId: 'u1',
+            name: 'Ama Boateng',
+            role: 'PROCUREMENT_OFFICER',
+            customRoleName: null,
+            nominatedAt: '2026-08-09T10:00:00.000Z',
+            nominatedById: 'creator-1',
+            stillEligible: true,
+          },
+        ],
+      });
+      pool.members.push({
+        id: 'u3',
+        name: 'Efua Sarpong',
+        role: 'COMPANY_ADMIN',
+        customRoleName: null,
+      });
+      const replacing = { userId: 'u1', name: 'Ama Boateng' };
+      renderModal({ mode: 'change', replacing, onClose }, pool);
+    };
+
+    it('swaps the nominee for the one person picked, then closes', () => {
+      mockChangeMutate.mockImplementation((_vars, opts) => opts.onSuccess());
+      const onClose = vi.fn();
+      open(onClose);
+
+      // Single choice: picking again replaces the earlier pick.
+      fireEvent.click(screen.getByLabelText('Efua Sarpong'));
+      fireEvent.click(screen.getByLabelText('Kojo Owusu'));
+      fireEvent.click(screen.getByTestId('nominate-modal-confirm'));
+
+      expect(mockChangeMutate).toHaveBeenCalledWith(
+        { fromUserId: 'u1', toUserId: 'u2' },
+        expect.any(Object),
+      );
+      expect(mockSuccess).toHaveBeenCalledWith('Kojo Owusu was asked instead of Ama Boateng');
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    it('asks for a pick before changing anything', () => {
+      open();
+      fireEvent.click(screen.getByTestId('nominate-modal-confirm'));
+      expect(mockError).toHaveBeenCalledWith('Pick who to ask instead.');
+      expect(mockChangeMutate).not.toHaveBeenCalled();
     });
   });
 });

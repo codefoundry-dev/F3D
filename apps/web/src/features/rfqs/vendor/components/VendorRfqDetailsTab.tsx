@@ -11,6 +11,8 @@ export function VendorRfqDetailsTab({ rfq, layout = 'panel' }: VendorRfqDetailsT
   const { t } = useTranslation(['rfqs', 'common']);
 
   const deadlineDisplay = formatDate(rfq.deadlineStart ?? rfq.deadlineEnd);
+  // A vendor is only told the branch of its own invitation (FOR-418).
+  const ownBranch = rfq.vendors?.find((v) => v.branch)?.branch ?? null;
 
   if (layout === 'page') {
     return (
@@ -62,6 +64,14 @@ export function VendorRfqDetailsTab({ rfq, layout = 'panel' }: VendorRfqDetailsT
               />
             </div>
           </div>
+          {ownBranch && (
+            <div className="flex items-start" data-testid="vendor-rfq-branch">
+              <DetailField
+                label={`${t('detailFields.branch')}:`}
+                value={`${ownBranch.name} (${ownBranch.code})`}
+              />
+            </div>
+          )}
           <div className="flex items-start">
             <div className="w-[296px] shrink-0">
               <DetailField label={t('response.contractorContact')} value={rfq.createdBy.name} />
@@ -89,6 +99,12 @@ export function VendorRfqDetailsTab({ rfq, layout = 'panel' }: VendorRfqDetailsT
           value={rfq.deliveryLocation ?? '-'}
         />
         <DetailField label={t('detailFields.resDeadline')} value={deadlineDisplay} />
+        {ownBranch && (
+          <DetailField
+            label={t('detailFields.branch')}
+            value={`${ownBranch.name} (${ownBranch.code})`}
+          />
+        )}
       </div>
 
       <SectionDivider />

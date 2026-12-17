@@ -29,6 +29,19 @@ const mockCategoriesService = {
   updateCategory: jest.fn(),
 };
 
+const mockSupplierListingsService = {
+  list: jest.fn(),
+  create: jest.fn(),
+  update: jest.fn(),
+  remove: jest.fn(),
+};
+
+const mockAlternativesService = {
+  lookup: jest.fn(),
+};
+
+const mockAttributeValuesService = { check: jest.fn(), uncheck: jest.fn() };
+
 const user = { id: 'u-1', email: 'u@test.com', role: 'COMPANY_ADMIN', companyId: 'c-1' };
 
 describe('MaterialsController', () => {
@@ -40,7 +53,55 @@ describe('MaterialsController', () => {
       mockService as never,
       mockStatusService as never,
       mockCategoriesService as never,
+      mockSupplierListingsService as never,
+      mockAlternativesService as never,
+      mockAttributeValuesService as never,
     );
+  });
+
+  it('attribute routes delegate to the attribute values service (FOR-429)', async () => {
+    mockAttributeValuesService.check.mockResolvedValue([]);
+    mockAttributeValuesService.uncheck.mockResolvedValue([]);
+    const dto = { name: 'Rated current', value: '40 A' };
+
+    await expect(controller.checkAttribute('m-1', dto, user as never)).resolves.toEqual([]);
+    await expect(controller.uncheckAttribute('m-1', dto.name, user as never)).resolves.toEqual([]);
+    expect(mockAttributeValuesService.check).toHaveBeenCalledWith('m-1', dto, user);
+    expect(mockAttributeValuesService.uncheck).toHaveBeenCalledWith('m-1', dto.name, user);
+  });
+
+  it('the Suggested Alternatives lookup delegates to the alternatives service (FOR-416)', async () => {
+    const answer = { items: [] };
+    mockAlternativesService.lookup.mockResolvedValue(answer);
+
+    await expect(controller.suggestedAlternatives({ materialIds: ['m-1'] })).resolves.toBe(answer);
+    expect(mockAlternativesService.lookup).toHaveBeenCalledWith(['m-1']);
+  });
+
+  it('supplier listing routes delegate to the supplier listings service (FOR-410)', async () => {
+    const listing = { id: 'sl-1' };
+    mockSupplierListingsService.list.mockResolvedValue([listing]);
+    mockSupplierListingsService.create.mockResolvedValue(listing);
+    mockSupplierListingsService.update.mockResolvedValue(listing);
+    mockSupplierListingsService.remove.mockResolvedValue({ success: true });
+    const createDto = { supplierId: 'v-1', supplierCode: 'ABC' } as never;
+    const updateDto = { supplierCode: 'XYZ' } as never;
+
+    await expect(controller.listSupplierListings('m-1', user as never)).resolves.toEqual([listing]);
+    await expect(controller.createSupplierListing('m-1', createDto, user as never)).resolves.toBe(
+      listing,
+    );
+    await expect(
+      controller.updateSupplierListing('m-1', 'sl-1', updateDto, user as never),
+    ).resolves.toBe(listing);
+    await expect(controller.removeSupplierListing('m-1', 'sl-1', user as never)).resolves.toEqual({
+      success: true,
+    });
+
+    expect(mockSupplierListingsService.list).toHaveBeenCalledWith('m-1', user);
+    expect(mockSupplierListingsService.create).toHaveBeenCalledWith('m-1', createDto, user);
+    expect(mockSupplierListingsService.update).toHaveBeenCalledWith('m-1', 'sl-1', updateDto, user);
+    expect(mockSupplierListingsService.remove).toHaveBeenCalledWith('m-1', 'sl-1', user);
   });
 
   it('listMaterials delegates to service', async () => {

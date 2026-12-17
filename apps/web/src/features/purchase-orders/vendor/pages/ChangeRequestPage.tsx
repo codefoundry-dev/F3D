@@ -120,6 +120,7 @@ export default function ChangeRequestPage() {
       mode="change"
       existingPo={po}
       lockedFields={VENDOR_LOCKED_FIELDS}
+      suggestSources={false}
       onNavigateBack={goToDetail}
       onSuccess={goToDetail}
       projectsData={projectsData}

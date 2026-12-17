@@ -156,6 +156,26 @@
     "lockedToken": "This delivery link has been locked after too many failed attempts.",
     "invalidToken": "This delivery link is invalid.",
     "invalidTokenHint": "Check the link you scanned and try again.",
+    "app": {
+      "title": "Deliveries",
+      "scanHint": "Scan the QR code on the purchase order with your phone's camera. It opens the delivery page for that PO.",
+      "recent": "Opened on this phone",
+      "untitledPo": "Purchase order",
+      "installPrompt": "Add Deliveries to your home screen to open it like an app.",
+      "install": "Install",
+      "installIos": "To add Deliveries to your home screen, tap Share, then Add to Home Screen."
+    },
+    "offline": {
+      "title": "No connection",
+      "body": "You need an internet connection to open a purchase order and to submit a delivery.",
+      "entriesKept": "What you have entered stays on this screen. Submit it once you are back online.",
+      "openTitle": "This purchase order can't be opened without a connection.",
+      "retry": "Try again",
+      "sendCode": "No connection. The access code was not sent. Connect to mobile data or Wi-Fi and try again.",
+      "verify": "No connection. Your code was not checked. Connect to mobile data or Wi-Fi and tap Verify again.",
+      "submit": "No connection. Your report was not sent. Everything you entered is still here: connect to mobile data or Wi-Fi and tap Submit report again.",
+      "submitPartly": "Your report was saved, but the connection dropped before it finished. Connect to mobile data or Wi-Fi and tap Submit report again to send the rest."
+    },
     "identify": {
       "title": "Identify yourself",
       "subtitle": "Enter your name and email to receive a one-time access code.",

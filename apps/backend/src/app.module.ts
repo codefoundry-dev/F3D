@@ -19,6 +19,7 @@ import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BomsModule } from './modules/boms/boms.module';
 import { BulkOrdersModule } from './modules/bulk-orders/bulk-orders.module';
+import { ClientErrorsModule } from './modules/client-errors/client-errors.module';
 import { CompaniesModule } from './modules/companies/companies.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { DeliveriesModule } from './modules/deliveries/deliveries.module';
@@ -35,6 +36,7 @@ import { MaterialsModule } from './modules/materials/materials.module';
 import { MessagesModule } from './modules/messages/messages.module';
 import { NotificationFeedModule } from './modules/notification-feed/notification-feed.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { PriceBooksModule } from './modules/price-books/price-books.module';
 import { ProcurementRemindersModule } from './modules/procurement-reminders/procurement-reminders.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { PurchaseOrdersModule } from './modules/purchase-orders/purchase-orders.module';
@@ -111,12 +113,14 @@ import { PrismaModule } from './prisma/prisma.module';
     InventoryModule,
     DeliveriesModule,
     MaterialsModule,
+    PriceBooksModule,
     MaterialListsModule,
     DashboardModule,
     StorageModule,
     VendorsModule,
     MessagesModule,
     ViewsModule,
+    ClientErrorsModule,
     HealthModule,
   ],
   providers: [

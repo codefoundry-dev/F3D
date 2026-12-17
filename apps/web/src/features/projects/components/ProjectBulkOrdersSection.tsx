@@ -78,7 +78,7 @@ export default function ProjectBulkOrdersSection({
               <Fragment key={bo.id}>
                 <tr className="border-t border-border hover:bg-[color:color-mix(in_srgb,hsl(var(--muted))_30%,hsl(var(--card)))]">
                   {withDrawdowns && (
-                    <td className="pl-4 py-3 w-8">
+                    <td className="pl-4 py-3 md:py-2 w-8">
                       <button
                         type="button"
                         aria-label={t('detail.procurementTab.expandDrawdowns')}
@@ -94,7 +94,7 @@ export default function ProjectBulkOrdersSection({
                       </button>
                     </td>
                   )}
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 md:py-2">
                     <Link
                       to={ROUTES.bulkOrderDetail.replace(':id', bo.id)}
                       className="font-medium text-primary hover:underline whitespace-nowrap"
@@ -102,8 +102,8 @@ export default function ProjectBulkOrdersSection({
                       {bo.bulkOrderNumber ?? '-'}
                     </Link>
                   </td>
-                  <td className="px-4 py-3 text-foreground">{bo.vendorName}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 md:py-2 text-foreground">{bo.vendorName}</td>
+                  <td className="px-4 py-3 md:py-2">
                     <StatusBadge
                       colorMap={BULK_ORDER_STATUS_COLORS}
                       status={bo.status}
@@ -112,20 +112,20 @@ export default function ProjectBulkOrdersSection({
                       })}
                     />
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">{bo.lineItems}</td>
-                  <td className="px-4 py-3 text-foreground whitespace-nowrap">
+                  <td className="px-4 py-3 md:py-2 text-muted-foreground">{bo.lineItems}</td>
+                  <td className="px-4 py-3 md:py-2 text-foreground whitespace-nowrap">
                     {formatMoney(bo.totalAmount, currency)}
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">
+                  <td className="px-4 py-3 md:py-2 text-muted-foreground">
                     {bo.consumptionPercent !== undefined ? `${bo.consumptionPercent}%` : '-'}
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                  <td className="px-4 py-3 md:py-2 text-muted-foreground whitespace-nowrap">
                     {formatShortDate(bo.validUntil)}
                   </td>
                 </tr>
                 {withDrawdowns && expandedId === bo.id && (
                   <tr className="border-t border-border bg-[color:color-mix(in_srgb,hsl(var(--muted))_20%,hsl(var(--card)))]">
-                    <td colSpan={columns.length} className="px-4 py-3">
+                    <td colSpan={columns.length} className="px-4 py-3 md:py-2">
                       <DrawdownHistory bulkOrderId={bo.id} t={t} />
                     </td>
                   </tr>

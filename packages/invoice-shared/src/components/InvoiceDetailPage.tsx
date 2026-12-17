@@ -343,21 +343,25 @@ function InvoiceDetailsTab({ invoice }: { invoice: InvoiceDetail | undefined }) 
               <tbody>
                 {invoice.lines.map((line) => (
                   <tr key={line.id} className="border-b border-border last:border-b-0">
-                    <td className="py-3 pr-3 text-foreground">{line.description}</td>
-                    <td className="py-3 pr-3 text-muted-foreground">{line.quantity ?? '—'}</td>
-                    <td className="py-3 pr-3 text-muted-foreground">{line.unit ?? '—'}</td>
-                    <td className="py-3 pr-3 text-right text-muted-foreground">
+                    <td className="py-3 md:py-2 pr-3 text-foreground">{line.description}</td>
+                    <td className="py-3 md:py-2 pr-3 text-muted-foreground">
+                      {line.quantity ?? '—'}
+                    </td>
+                    <td className="py-3 md:py-2 pr-3 text-muted-foreground">{line.unit ?? '—'}</td>
+                    <td className="py-3 md:py-2 pr-3 text-right text-muted-foreground">
                       {line.unitPrice === null
                         ? '—'
                         : `$${line.unitPrice.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
                     </td>
-                    <td className="py-3 pr-3 text-right text-muted-foreground">
+                    <td className="py-3 md:py-2 pr-3 text-right text-muted-foreground">
                       {line.lineTotal === null
                         ? '—'
                         : `$${line.lineTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
                     </td>
-                    <td className="py-3 pr-3 text-muted-foreground">{line.costCode ?? '—'}</td>
-                    <td className="py-3 text-muted-foreground">{line.glAccount ?? '—'}</td>
+                    <td className="py-3 md:py-2 pr-3 text-muted-foreground">
+                      {line.costCode ?? '—'}
+                    </td>
+                    <td className="py-3 md:py-2 text-muted-foreground">{line.glAccount ?? '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -411,8 +415,8 @@ function AttachmentsTab({ documents }: { documents: InvoiceDocument[] }) {
           <tbody>
             {documents.map((doc) => (
               <tr key={doc.id} className="border-b border-border last:border-b-0">
-                <td className="py-3 font-medium text-foreground">{doc.name}</td>
-                <td className="py-3">
+                <td className="py-3 md:py-2 font-medium text-foreground">{doc.name}</td>
+                <td className="py-3 md:py-2">
                   {/* Email-intake documents have no uploading user (FOR-290) */}
                   {doc.uploadedBy ? (
                     <div className="flex items-center gap-2">
@@ -425,10 +429,10 @@ function AttachmentsTab({ documents }: { documents: InvoiceDocument[] }) {
                     <span className="text-muted-foreground">—</span>
                   )}
                 </td>
-                <td className="py-3 text-muted-foreground">
+                <td className="py-3 md:py-2 text-muted-foreground">
                   {new Date(doc.uploadedAt).toLocaleDateString('en-AU')}
                 </td>
-                <td className="py-3">
+                <td className="py-3 md:py-2">
                   <div className="flex items-center justify-end gap-2">
                     <button
                       type="button"

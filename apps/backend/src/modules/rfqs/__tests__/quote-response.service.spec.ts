@@ -73,6 +73,9 @@ const baseSubmitDto = {
   lineItems: [baseLineItemDto],
 };
 
+/** FOR-423: the Price Book price each RFQ line starts from. */
+const mockRfqPriceBook = { forInvitation: jest.fn() };
+
 describe('QuoteResponseService', () => {
   let service: QuoteResponseService;
 
@@ -87,7 +90,9 @@ describe('QuoteResponseService', () => {
       // Real visibility service on the same prisma mocks — the FOR-351 defaults
       // below make reads pass; 403 tests override them with null.
       new RfqVisibilityService(mockPrisma as never),
+      mockRfqPriceBook as never,
     );
+    mockRfqPriceBook.forInvitation.mockResolvedValue(new Map());
     mockPrisma.projectMember.findFirst.mockResolvedValue({ id: 'pm-1' });
     mockPrisma.rfqVendor.findFirst.mockResolvedValue({ id: 'rv-1' });
     // Default: a valid QUOTE_SUBMIT token for RFQ rfq-1 / vendor vendor-co-1.
@@ -240,6 +245,52 @@ describe('QuoteResponseService', () => {
       await service.submitQuote('rfq-1', { lineItems: [baseLineItemDto] } as never, vendorUser);
 
       expect(persisted.map((li) => li.lineNumber)).toEqual([0, 1]);
+    });
+
+    // FOR-423: the Price Book price each line started from is read on the
+    // server and kept on the line; the form's own figure is never trusted.
+    it('keeps the Price Book price of each line, read for the quoting vendor', async () => {
+      mockPrisma.rfq.findUnique.mockResolvedValue(baseRfq);
+      mockPrisma.quoteResponse.findFirst.mockResolvedValue(null);
+      mockRfqPriceBook.forInvitation.mockResolvedValue(new Map([['li-1', 95]]));
+
+      let persisted: Array<{ rfqLineItemId: string; priceBookPrice: number | null }> = [];
+      mockPrisma.$transaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
+        const create = jest.fn().mockImplementation(
+          (args: {
+            data: {
+              lineItems: {
+                createMany: {
+                  data: Array<{ rfqLineItemId: string; priceBookPrice: number | null }>;
+                };
+              };
+            };
+          }) => {
+            persisted = args.data.lineItems.createMany.data;
+            return {
+              id: 'quote-1',
+              rfqId: 'rfq-1',
+              vendorId: 'vendor-co-1',
+              lineItems: persisted,
+              vendor: { id: 'vendor-co-1', legalName: 'VendorCo' },
+            };
+          },
+        );
+        return fn(txWith(create));
+      });
+      mockAuditService.log.mockResolvedValue(undefined);
+
+      await service.submitQuote(
+        'rfq-1',
+        { lineItems: [{ ...baseLineItemDto, priceBookPrice: 1 }] } as never,
+        vendorUser,
+      );
+
+      expect(mockRfqPriceBook.forInvitation).toHaveBeenCalledWith('rfq-1', 'vendor-co-1');
+      expect(persisted.map((li) => [li.rfqLineItemId, li.priceBookPrice])).toEqual([
+        ['li-1', 95],
+        ['li-2', null],
+      ]);
     });
   });
 
@@ -726,6 +777,46 @@ describe('QuoteResponseService', () => {
 
       await service.submitQuote('rfq-1', dtoWithUnknownDiscount as never, vendorUser);
     });
+
+    // 10 x 100 = 1000 before discount, GST and shipment.
+    it.each([
+      ['adds the line GST', { tax: 10 }, {}, 1100, 1100],
+      [
+        'adds GST after the discount',
+        { tax: 10, discount: 10, discountType: 'PERCENT' },
+        {},
+        990,
+        990,
+      ],
+      ['adds nothing when prices include tax', { tax: 10, taxIncluded: true }, {}, 1000, 1000],
+      ['uses the quote-level GST when the line has none', {}, { bulkTax: 10 }, 1100, 1100],
+      ['keeps a line GST of 0 over the quote-level one', { tax: 0 }, { bulkTax: 10 }, 1000, 1000],
+      ['does not tax the shipment', { tax: 10 }, { bulkShipment: 50 }, 1100, 1150],
+    ])('%s (FOR-423)', async (_name, line, quote, lineTotal, totalCost) => {
+      const create = jest.fn().mockResolvedValue({
+        id: 'quote-1',
+        rfqId: 'rfq-1',
+        vendorId: 'vendor-co-1',
+        lineItems: [],
+        vendor: { id: 'vendor-co-1', legalName: 'VendorCo' },
+      });
+      mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          quoteResponse: { create },
+          quoteAudit: { create: jest.fn().mockResolvedValue({}) },
+        }),
+      );
+
+      await service.submitQuote(
+        'rfq-1',
+        { lineItems: [{ ...baseLineItemDto, ...line }], ...quote } as never,
+        vendorUser,
+      );
+
+      const { data } = create.mock.calls[0][0];
+      expect(data.lineItems.createMany.data[0].lineTotal).toBe(lineTotal);
+      expect(data.totalCost).toBe(totalCost);
+    });
   });
 
   // ── getGuestRfq ──────────────────────────────────────────────────────────
@@ -762,6 +853,22 @@ describe('QuoteResponseService', () => {
       mockPrisma.rfqVendor.findUnique.mockResolvedValue(null);
 
       await expect(service.getGuestRfq('bad-token')).rejects.toThrow(NotFoundException);
+    });
+
+    it('tells the vendor which branch the invitation is addressed to (FOR-418)', async () => {
+      mockPrisma.rfqVendor.findUnique.mockResolvedValue({
+        ...baseRfqVendor,
+        branch: { name: 'Rexel Brisbane', code: 'BNE' },
+      });
+
+      const result = await service.getGuestRfq('valid-token');
+
+      expect(result.vendorBranch).toEqual({ name: 'Rexel Brisbane', code: 'BNE' });
+    });
+
+    it('reports no branch when the invitation went to the vendor as a whole', async () => {
+      mockPrisma.rfqVendor.findUnique.mockResolvedValue(baseRfqVendor);
+      expect((await service.getGuestRfq('valid-token')).vendorBranch).toBeNull();
     });
 
     it('should return RFQ with all fields populated', async () => {

@@ -1,7 +1,9 @@
 import {
   CatalogueImportRequestDto,
+  CheckMaterialAttributeDto,
   CreateMaterialCategoryDto,
   CreateMaterialDto,
+  CreateSupplierListingDto,
   DetectMaterialDuplicatesDto,
   MaterialListQueryDto,
   MaterialSuggestionsQueryDto,
@@ -9,6 +11,7 @@ import {
   ResolveMaterialChangeDto,
   UpdateMaterialCategoryDto,
   UpdateMaterialDto,
+  UpdateSupplierListingDto,
 } from '@forethread/shared-types';
 import {
   Body,
@@ -29,9 +32,13 @@ import { MaterialChangeRequestStatus } from '@prisma/client';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/permissions';
 
+import { SuggestedAlternativesLookupDto } from './catalogue-item-alternatives.dto';
+import { CatalogueItemAlternativesService } from './catalogue-item-alternatives.service';
+import { MaterialAttributeValuesService } from './material-attribute-values.service';
 import { MaterialCategoriesService } from './material-categories.service';
 import { MaterialStatusService } from './material-status.service';
 import { MaterialsService } from './materials.service';
+import { SupplierListingsService } from './supplier-listings.service';
 
 @ApiTags('Materials')
 @ApiBearerAuth()
@@ -41,6 +48,9 @@ export class MaterialsController {
     private readonly materialsService: MaterialsService,
     private readonly materialStatusService: MaterialStatusService,
     private readonly materialCategoriesService: MaterialCategoriesService,
+    private readonly supplierListingsService: SupplierListingsService,
+    private readonly alternatives: CatalogueItemAlternativesService,
+    private readonly attributeValues: MaterialAttributeValuesService,
   ) {}
 
   // ── GET /v1/materials ───────────────────────────────────────────────────────
@@ -118,6 +128,22 @@ export class MaterialsController {
     // `q` is the documented param; `search` is accepted as a legacy alias.
     const term = query.q ?? query.search ?? '';
     return this.materialsService.suggestions(term, user, query.limit);
+  }
+
+  // ── POST /v1/materials/suggested-alternatives ───────────────────────────────
+
+  @Post('suggested-alternatives')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('material.read')
+  @ApiOperation({
+    summary: 'Suggested Alternatives of Master Catalogue items (FOR-416)',
+    description:
+      'Similar items from other manufacturers that matching found, not checked by anyone. ' +
+      'Only Master Catalogue items are answered: a private material is left out.',
+  })
+  @ApiResponse({ status: 200, description: 'Per Master Catalogue item: its alternatives' })
+  async suggestedAlternatives(@Body() body: SuggestedAlternativesLookupDto) {
+    return this.alternatives.lookup(body.materialIds);
   }
 
   // ── POST /v1/materials ──────────────────────────────────────────────────────
@@ -305,5 +331,89 @@ export class MaterialsController {
   @ApiResponse({ status: 200, description: 'Material unfavourited' })
   async removeFavourite(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.materialsService.removeFavourite(id, user);
+  }
+
+  // ── Checked attribute values (FOR-429) ─────────────────────────────────────────
+
+  @Put(':id/attributes')
+  @RequirePermissions('material.manageAttributes')
+  @ApiOperation({ summary: 'Check or correct one attribute value of a Catalogue Item' })
+  @ApiResponse({ status: 200, description: "The item's attributes" })
+  @ApiResponse({ status: 400, description: 'Not an attribute of the type, or not a Master item' })
+  @ApiResponse({ status: 404, description: 'Material not found' })
+  async checkAttribute(
+    @Param('id') id: string,
+    @Body() dto: CheckMaterialAttributeDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.attributeValues.check(id, dto, user);
+  }
+
+  @Delete(':id/attributes')
+  @RequirePermissions('material.manageAttributes')
+  @ApiOperation({ summary: 'Forget a checked attribute value and read it from the text again' })
+  @ApiResponse({ status: 200, description: "The item's attributes" })
+  @ApiResponse({ status: 404, description: 'Material not found' })
+  async uncheckAttribute(
+    @Param('id') id: string,
+    @Query('name') name: string | undefined,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.attributeValues.uncheck(id, name, user);
+  }
+
+  // ── Supplier Listings (FOR-410, ADR-0021) ──────────────────────────────────────
+  // A Master Catalogue item's listings: one per supplier, super admin only.
+
+  @Get(':id/supplier-listings')
+  @RequirePermissions('material.listSupplierListings')
+  @ApiOperation({ summary: "List a Catalogue Item's supplier listings" })
+  @ApiResponse({ status: 200, description: 'Supplier listings, by supplier name' })
+  @ApiResponse({ status: 404, description: 'Material not found' })
+  async listSupplierListings(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.supplierListingsService.list(id, user);
+  }
+
+  @Post(':id/supplier-listings')
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePermissions('material.manageSupplierListings')
+  @ApiOperation({ summary: 'Add a supplier listing to a Catalogue Item' })
+  @ApiResponse({ status: 201, description: 'Supplier listing created' })
+  @ApiResponse({ status: 400, description: 'Not a Master Catalogue item' })
+  @ApiResponse({ status: 409, description: 'Supplier already listed, or code already used' })
+  async createSupplierListing(
+    @Param('id') id: string,
+    @Body() dto: CreateSupplierListingDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.supplierListingsService.create(id, dto, user);
+  }
+
+  @Patch(':id/supplier-listings/:listingId')
+  @RequirePermissions('material.manageSupplierListings')
+  @ApiOperation({ summary: 'Edit a supplier listing' })
+  @ApiResponse({ status: 200, description: 'Supplier listing updated' })
+  @ApiResponse({ status: 404, description: 'Supplier listing not found' })
+  @ApiResponse({ status: 409, description: 'Code already used by this supplier' })
+  async updateSupplierListing(
+    @Param('id') id: string,
+    @Param('listingId') listingId: string,
+    @Body() dto: UpdateSupplierListingDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.supplierListingsService.update(id, listingId, dto, user);
+  }
+
+  @Delete(':id/supplier-listings/:listingId')
+  @RequirePermissions('material.manageSupplierListings')
+  @ApiOperation({ summary: 'Remove a supplier listing' })
+  @ApiResponse({ status: 200, description: 'Supplier listing removed' })
+  @ApiResponse({ status: 404, description: 'Supplier listing not found' })
+  async removeSupplierListing(
+    @Param('id') id: string,
+    @Param('listingId') listingId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.supplierListingsService.remove(id, listingId, user);
   }
 }

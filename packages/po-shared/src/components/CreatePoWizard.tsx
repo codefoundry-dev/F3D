@@ -8,6 +8,7 @@ import type {
 import { useTranslation } from '@forethread/i18n';
 import {
   Button,
+  ConfirmDialog,
   MobileActionBar,
   StatusSuccessModal,
   StatusErrorModal,
@@ -17,6 +18,8 @@ import { useCallback, useEffect, useMemo } from 'react';
 
 import { usePoDropdownOptions } from '../hooks/usePoDropdownOptions';
 import { usePoWizardForm } from '../hooks/usePoWizardForm';
+import { usePriceBookFill } from '../hooks/usePriceBookFill';
+import { useVendorBranchOptions } from '../hooks/useVendorBranchOptions';
 
 import { PoBasicInfoStep } from './PoBasicInfoStep';
 import { PoChangeReviewStep } from './PoChangeReviewStep';
@@ -73,6 +76,17 @@ export interface CreatePoWizardProps {
    * review step once loaded (`undefined` while loading; `null` = none set).
    */
   defaultTermsAndConditions?: string | null;
+  /**
+   * FOR-418: offer the chosen vendor's branches. The host passes the user's
+   * `vendor.branch.read` permission; off, the PO's branch is left as it is.
+   */
+  branchPicker?: boolean;
+  /**
+   * Point out the buyer's approved RFQs and bulk orders that match a line. Off
+   * for a vendor proposing a change: those belong to the buyer, and the vendor
+   * may not look them up.
+   */
+  suggestSources?: boolean;
 }
 
 export function CreatePoWizard({
@@ -94,6 +108,8 @@ export function CreatePoWizard({
   onProposeChange,
   isSubmittingChange,
   defaultTermsAndConditions,
+  branchPicker = false,
+  suggestSources = true,
 }: CreatePoWizardProps) {
   const { t } = useTranslation('purchaseOrders');
 
@@ -148,6 +164,7 @@ export function CreatePoWizard({
     existingPo,
     onProposeChange,
     noChangesMsg: t('change.noChanges'),
+    branchPicker,
   });
 
   const {
@@ -158,6 +175,10 @@ export function CreatePoWizard({
     setValue,
     formState: { errors, isDirty },
   } = form;
+
+  // FOR-422: prices from the company's Price Book for the chosen vendor and
+  // branch. Not in change mode: an issued PO keeps the prices it went out with.
+  const priceBook = usePriceBookFill({ form, enabled: !isChange });
 
   // Phones (ADR-0019 B8): no bottom nav, back arrow confirms unsaved changes,
   // and Back / Save draft / Next live in the fixed footer bar.
@@ -214,6 +235,26 @@ export function CreatePoWizard({
   useEffect(() => {
     onProjectIdChange(watchedProjectId);
   }, [watchedProjectId, onProjectIdChange]);
+
+  // The chosen vendor's branches (FOR-418). A branch belongs to one vendor, so
+  // a branch left over from the previous vendor is dropped once the list loads.
+  const watchedBranchId = watch('vendorBranchId');
+  const { data: vendorBranches, isSuccess: branchesLoaded } = useVendorBranchOptions(
+    watchedVendorId,
+    branchPicker,
+  );
+  const branchOptions = useMemo(
+    () => (vendorBranches ?? []).map((b) => ({ value: b.id, label: `${b.name} (${b.code})` })),
+    [vendorBranches],
+  );
+  useEffect(() => {
+    if (!branchPicker || !watchedBranchId) return;
+    const stale =
+      !watchedVendorId ||
+      (branchesLoaded && !vendorBranches?.some((b) => b.id === watchedBranchId));
+    if (stale) setValue('vendorBranchId', '', { shouldDirty: true });
+  }, [branchPicker, watchedBranchId, watchedVendorId, branchesLoaded, vendorBranches, setValue]);
+  const selectedBranchLabel = branchOptions.find((b) => b.value === watchedBranchId)?.label;
 
   const handleVendorSuggested = useCallback(
     (suggestedVendorId: string) => {
@@ -294,6 +335,7 @@ export function CreatePoWizard({
             control={control}
             errors={errors}
             vendorOptions={vendorOptions}
+            branchOptions={branchOptions}
             projectOptions={projectOptions}
             locationOptions={locationOptions}
             watchedProjectId={watchedProjectId}
@@ -319,9 +361,11 @@ export function CreatePoWizard({
             vendorId={watchedVendorId}
             projectId={watchedProjectId}
             isManualMode={creationMode === 'manual'}
+            suggestSources={suggestSources}
             onVendorSuggested={handleVendorSuggested}
             isDrawdownMode={isDrawdown}
             bulkOrderNumber={bulkOrderNumber}
+            priceBook={priceBook}
           />
         )}
 
@@ -339,6 +383,7 @@ export function CreatePoWizard({
               watch={watch}
               projectDetail={projectDetail ?? undefined}
               vendorsData={vendorsData}
+              branchLabel={selectedBranchLabel}
               locationOptions={locationOptions}
               subtotal={subtotal}
               totalItems={totalItems}
@@ -372,6 +417,19 @@ export function CreatePoWizard({
       </div>
 
       {exitConfirm}
+
+      {priceBook.refillPrompt && (
+        <ConfirmDialog
+          title={t('create.priceBook.refillTitle')}
+          message={t('create.priceBook.refillMessage', {
+            count: priceBook.refillPrompt.editedCount,
+          })}
+          confirmLabel={t('create.priceBook.refillReplace')}
+          cancelLabel={t('create.priceBook.refillKeep')}
+          onConfirm={priceBook.refillPrompt.replace}
+          onCancel={priceBook.refillPrompt.keep}
+        />
+      )}
 
       {showSuccess && isChange && (
         <StatusSuccessModal

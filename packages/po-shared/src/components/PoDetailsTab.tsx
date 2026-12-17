@@ -33,6 +33,9 @@ export function PoDetailsTab({
   const needByDisplay = po.plannedDeliveryDate
     ? formatDate(po.plannedDeliveryDate)
     : t('common:no');
+  // FOR-424: shipping is counted in the total.
+  const shippingDisplay =
+    po.shippingAmount != null ? formatCurrency(po.shippingAmount, po.currency) : '-';
 
   // The vendor/guest view relabels some statuses (vendorStatus: SENT → "In
   // Review"); the buyer/internal view shows the real PO status. ACCEPTED reads
@@ -199,6 +202,12 @@ export function PoDetailsTab({
                     }
                     value={isVendorView ? po.company.name : (po.vendor?.name ?? '-')}
                   />
+                  {po.vendorBranch && (
+                    <DetailField
+                      label={`${t('detailFields.branch')}:`}
+                      value={`${po.vendorBranch.name} (${po.vendorBranch.code})`}
+                    />
+                  )}
                   <DetailField label={`${t('detailFields.abn')}:`} value={'-'} />
                   <DetailField label={`${t('detailFields.legalAddress')}:`} value={'-'} />
                   <DetailField label={`${t('detailFields.taxCode')}:`} value={'-'} />
@@ -220,7 +229,10 @@ export function PoDetailsTab({
                   {!isVendorView ? (
                     <DetailField label={`${t('detailFields.linkedRfqAvgPrice')}:`} value={'-'} />
                   ) : (
-                    <DetailField label={`${t('detailFields.shipmentCost')}:`} value={'-'} />
+                    <DetailField
+                      label={`${t('detailFields.shipmentCost')}:`}
+                      value={shippingDisplay}
+                    />
                   )}
                   <DetailField
                     label={`${t('detailFields.discount')}:`}
@@ -232,7 +244,10 @@ export function PoDetailsTab({
                   />
                 </div>
                 {!isVendorView && (
-                  <DetailField label={`${t('detailFields.shipmentCost')}:`} value={'-'} />
+                  <DetailField
+                    label={`${t('detailFields.shipmentCost')}:`}
+                    value={shippingDisplay}
+                  />
                 )}
               </div>
             </div>
@@ -348,7 +363,7 @@ export function PoDetailsTab({
               label={`${t('detailFields.totalAmount')}:`}
               value={formatCurrency(po.totalAmount, po.currency)}
             />
-            <DetailField label={`${t('detailFields.shipmentCost')}:`} value={'-'} />
+            <DetailField label={`${t('detailFields.shipmentCost')}:`} value={shippingDisplay} />
             <DetailField
               label={`${t('detailFields.discount')}:`}
               value={formatCurrency(po.discountAmount, po.currency)}
@@ -444,6 +459,12 @@ export function PoDetailsTab({
         <SectionTitle>{t('detailFields.vendorDetails')}</SectionTitle>
         <div className="grid grid-cols-2 gap-x-8 gap-y-3">
           <DetailField label={`${t('detailFields.vendors')}:`} value={po.vendor?.name ?? '-'} />
+          {po.vendorBranch && (
+            <DetailField
+              label={`${t('detailFields.branch')}:`}
+              value={`${po.vendorBranch.name} (${po.vendorBranch.code})`}
+            />
+          )}
           <DetailField label={`${t('detailFields.abn')}:`} value={'-'} />
           <DetailField label={`${t('detailFields.legalAddress')}:`} value={'-'} />
           <DetailField label={`${t('detailFields.taxCode')}:`} value={'-'} />
@@ -471,7 +492,7 @@ export function PoDetailsTab({
             value={formatCurrency(po.taxAmount, po.currency)}
           />
         </div>
-        <DetailField label={`${t('detailFields.shipmentCost')}:`} value={'-'} />
+        <DetailField label={`${t('detailFields.shipmentCost')}:`} value={shippingDisplay} />
       </div>
 
       {termsBody && (

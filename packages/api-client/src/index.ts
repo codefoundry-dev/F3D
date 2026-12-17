@@ -35,6 +35,8 @@ export * from './endpoints/doc-extractions';
 export * from './endpoints/boms';
 export * from './endpoints/material-lists';
 export * from './endpoints/approvals';
+export * from './endpoints/price-books';
+export * from './endpoints/client-errors';
 
 // Query key factory
 export { queryKeys } from './queryKeys';

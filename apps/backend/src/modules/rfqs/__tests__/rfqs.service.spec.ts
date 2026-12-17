@@ -132,10 +132,12 @@ const mockPrisma = {
     delete: jest.fn(),
     createMany: jest.fn(),
   },
+  vendorBranch: { findMany: jest.fn().mockResolvedValue([]) },
   rfqVendor: {
     deleteMany: jest.fn(),
     createMany: jest.fn(),
     create: jest.fn(),
+    findMany: jest.fn().mockResolvedValue([]),
     findUnique: jest.fn(),
     findFirst: jest.fn(),
     update: jest.fn(),
@@ -160,6 +162,7 @@ const mockPrisma = {
   },
   material: {
     findMany: jest.fn(),
+    findFirst: jest.fn(),
   },
   company: {
     findMany: jest.fn(),
@@ -175,6 +178,9 @@ const mockPrisma = {
   },
   $transaction: jest.fn(),
 };
+
+/** FOR-423: the Price Book price a vendor's quote form starts from. */
+const mockRfqPriceBook = { forInvitation: jest.fn() };
 
 describe('RfqsService', () => {
   let service: RfqsService;
@@ -194,7 +200,9 @@ describe('RfqsService', () => {
       new RfqVisibilityService(mockPrisma as never),
       mockPermissions as never,
       mockAudit as never,
+      mockRfqPriceBook as never,
     );
+    mockRfqPriceBook.forInvitation.mockResolvedValue(new Map());
     mockAccessTokens.issueToken.mockResolvedValue({
       token: 'issued-token-xyz',
       record: { id: 'tok-1' },
@@ -921,7 +929,7 @@ describe('RfqsService', () => {
           {
             id: 'li-1',
             materialId: 'mat-steel-1',
-            material: { name: 'Steel', imageUrl: 'https://img/steel.png' },
+            material: { name: 'Steel', imageUrl: 'https://img/steel.png', internalId: 'FT-000123' },
             quantity: 100,
             unit: 'tonnes',
             description: null,
@@ -932,6 +940,20 @@ describe('RfqsService', () => {
             materialName: 'Bolts',
             material: null,
             quantity: 10,
+            unit: 'ea',
+            description: null,
+          },
+          {
+            id: 'li-3',
+            materialId: 'mat-private-1',
+            material: {
+              name: 'Site bracket',
+              imageUrl: null,
+              internalId: null,
+              sku: 'MAT-000007',
+              companyId: 'comp-1',
+            },
+            quantity: 4,
             unit: 'ea',
             description: null,
           },
@@ -955,9 +977,17 @@ describe('RfqsService', () => {
       const result = await service.getRfq('rfq-1', companyAdmin);
       expect(result.id).toBe('rfq-1');
       expect(result.projectName).toBe('Alpha');
-      expect(result.lineItems).toHaveLength(2);
+      expect(result.lineItems).toHaveLength(3);
       // FOR-361: catalogue image read through the material link; null for free text.
-      expect(result.lineItems.map((li) => li.imageUrl)).toEqual(['https://img/steel.png', null]);
+      expect(result.lineItems.map((li) => li.imageUrl)).toEqual([
+        'https://img/steel.png',
+        null,
+        null,
+      ]);
+      // FOR-408: the catalogue item's Internal ID; null for a free-text line.
+      expect(result.lineItems.map((li) => li.internalId)).toEqual(['FT-000123', null, null]);
+      // FOR-409: the Company Code, for a company's private material only.
+      expect(result.lineItems.map((li) => li.companyCode)).toEqual([null, null, 'MAT-000007']);
       expect(result.quoteResponses).toHaveLength(1);
       expect(result.quoteResponses[0].vendorName).toBe('VendorCo');
     });
@@ -1623,6 +1653,30 @@ describe('RfqsService', () => {
       expect(poData.status).toBe('DRAFT');
     });
 
+    it('addresses the awarded PO to the branch the quote was asked of (FOR-418)', async () => {
+      mockPrisma.quoteResponse.findUnique.mockResolvedValue(awardableQuote);
+      mockPrisma.rfqVendor.findMany.mockResolvedValueOnce([
+        { vendorId: awardableQuote.vendorId, branchId: 'br-1' },
+      ]);
+      primeAwardTransaction();
+
+      await service.awardQuote('rfq-1', 'quote-1', companyAdmin);
+
+      expect(mockPrisma.rfqVendor.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { rfqId: 'rfq-1', branchId: { not: null } } }),
+      );
+      expect(mockPrisma.purchaseOrder.create.mock.calls[0][0].data.vendorBranchId).toBe('br-1');
+    });
+
+    it('leaves the awarded PO without a branch when the vendor was asked as a whole', async () => {
+      mockPrisma.quoteResponse.findUnique.mockResolvedValue(awardableQuote);
+      primeAwardTransaction();
+
+      await service.awardQuote('rfq-1', 'quote-1', companyAdmin);
+
+      expect(mockPrisma.purchaseOrder.create.mock.calls[0][0].data.vendorBranchId).toBeNull();
+    });
+
     it("carries the RFQ's need-by date and per-line delivery time onto the awarded PO", async () => {
       mockPrisma.quoteResponse.findUnique.mockResolvedValue(awardableQuote);
       primeAwardTransaction();
@@ -2120,8 +2174,37 @@ describe('RfqsService', () => {
       quantity: 100,
       unit: 'kg',
       description: 'Grade A',
-      rfq: { companyId: 'comp-1' },
+      rfq: { companyId: 'comp-1', status: 'DRAFT' },
     };
+    const iron = {
+      upc: '930001',
+      manufacturerPartNumber: 'FE-1',
+      taxCode: 'GST',
+      description: 'Iron bar',
+    };
+
+    beforeEach(() => mockPrisma.material.findFirst.mockResolvedValue(iron));
+
+    it('refuses another item on an RFQ that was sent, and an item the company cannot see (FOR-416)', async () => {
+      mockPrisma.rfqLineItem.findUnique.mockResolvedValue({
+        ...lineItem,
+        rfq: { companyId: 'comp-1', status: 'OPEN' },
+      });
+      await expect(
+        service.updateLineItem('rfq-1', 'li-1', { materialId: 'mat-iron-1' }, companyAdmin),
+      ).rejects.toThrow(BadRequestException);
+
+      mockPrisma.rfqLineItem.findUnique.mockResolvedValue(lineItem);
+      mockPrisma.material.findFirst.mockResolvedValue(null);
+      await expect(
+        service.updateLineItem('rfq-1', 'li-1', { materialId: 'other-co' }, companyAdmin),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.material.findFirst.mock.calls.at(-1)[0].where).toEqual({
+        id: 'other-co',
+        OR: [{ status: 'PUBLIC' }, { companyId: 'comp-1' }],
+      });
+      expect(mockPrisma.rfqLineItem.update).not.toHaveBeenCalled();
+    });
 
     it('throws NotFoundException when line item not found', async () => {
       mockPrisma.rfqLineItem.findUnique.mockResolvedValue(null);
@@ -2172,7 +2255,8 @@ describe('RfqsService', () => {
       });
       expect(mockPrisma.rfqLineItem.update).toHaveBeenCalledWith({
         where: { id: 'li-1' },
-        data: { materialId: 'mat-iron-1' },
+        // Nothing of the old item is left on the line.
+        data: { materialId: 'mat-iron-1', ...iron, materialName: null, photoFileId: null },
         include: { material: { select: { id: true, name: true, uom: true } } },
       });
     });
@@ -2847,10 +2931,71 @@ describe('RfqsService', () => {
         create: [
           {
             vendorId: 'vendor-1',
+            branchId: null,
             contacts: { create: [{ userId: 'rep-1' }, { userId: 'rep-2' }] },
           },
-          { vendorId: 'vendor-2', contacts: { create: [{ userId: 'rep-3' }] } },
+          { vendorId: 'vendor-2', branchId: null, contacts: { create: [{ userId: 'rep-3' }] } },
         ],
+      });
+    });
+
+    describe('vendor branches (FOR-418)', () => {
+      const create = async (vendorBranches: { vendorId: string; branchId: string }[]) => {
+        setupCreateSuccess();
+        const rfqCreate = jest.fn().mockResolvedValue({ id: 'rfq-new' });
+        mockPrisma.$transaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) =>
+          cb({ rfq: { create: rfqCreate }, rfqDocument: { createMany: jest.fn() } }),
+        );
+        await service.createRfq({ ...createDto, vendorBranches } as never, procOfficer);
+        return (
+          rfqCreate.mock.calls[0][0] as {
+            data: { invitedVendors: { create: { vendorId: string; branchId: string | null }[] } };
+          }
+        ).data.invitedVendors.create;
+      };
+
+      afterEach(() => mockPrisma.vendorBranch.findMany.mockResolvedValue([]));
+
+      it('addresses a vendor at the chosen branch and leaves the others whole', async () => {
+        mockPrisma.vendorBranch.findMany.mockResolvedValue([
+          { id: 'br-1', assignment: { vendorId: createDto.vendorIds[0] } },
+        ]);
+
+        const invited = await create([{ vendorId: createDto.vendorIds[0], branchId: 'br-1' }]);
+
+        expect(invited[0]).toMatchObject({ vendorId: createDto.vendorIds[0], branchId: 'br-1' });
+        for (const other of invited.slice(1)) expect(other.branchId).toBeNull();
+        // Only the caller's own branches are looked at.
+        expect(mockPrisma.vendorBranch.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: { in: ['br-1'] }, assignment: { contractorId: procOfficer.companyId } },
+          }),
+        );
+      });
+
+      it('refuses a branch another company recorded (it is not found among the caller’s)', async () => {
+        mockPrisma.vendorBranch.findMany.mockResolvedValue([]);
+        await expect(
+          create([{ vendorId: createDto.vendorIds[0], branchId: 'theirs' }]),
+        ).rejects.toThrow(BadRequestException);
+      });
+
+      it('refuses a branch of a different vendor', async () => {
+        mockPrisma.vendorBranch.findMany.mockResolvedValue([
+          { id: 'br-1', assignment: { vendorId: 'some-other-vendor' } },
+        ]);
+        await expect(
+          create([{ vendorId: createDto.vendorIds[0], branchId: 'br-1' }]),
+        ).rejects.toThrow(BadRequestException);
+      });
+
+      it('refuses a branch for a vendor that is not on the RFQ', async () => {
+        mockPrisma.vendorBranch.findMany.mockResolvedValue([
+          { id: 'br-1', assignment: { vendorId: 'not-invited' } },
+        ]);
+        await expect(create([{ vendorId: 'not-invited', branchId: 'br-1' }])).rejects.toThrow(
+          BadRequestException,
+        );
       });
     });
 
@@ -3418,6 +3563,7 @@ describe('RfqsService', () => {
             supplierCompanyName: 'Steelco',
             projectName: 'Harbour View',
             deadline: new Date('2026-11-20T00:00:00.000Z'),
+            branch: null,
           },
         }),
       );
@@ -4331,6 +4477,40 @@ describe('RfqsService', () => {
         procOfficer,
       );
       expect(mockPrisma.$transaction).toHaveBeenCalled();
+    });
+
+    it('keeps each remaining vendor’s branch when the vendor list is replaced without branches (FOR-418)', async () => {
+      mockPrisma.rfq.findUnique.mockResolvedValueOnce(draftRfq).mockResolvedValueOnce(getRfqResult);
+      mockPrisma.companyVendorAssignment.findMany.mockResolvedValue([
+        { vendorId: 'v-1' },
+        { vendorId: 'v-2' },
+      ]);
+      mockPrisma.rfqVendor.findMany.mockResolvedValueOnce([{ vendorId: 'v-1', branchId: 'br-1' }]);
+      mockPrisma.$transaction.mockResolvedValue([]);
+
+      await service.updateRfq('rfq-1', { vendorIds: ['v-1', 'v-2'] } as never, procOfficer);
+
+      const created = mockPrisma.rfqVendor.create.mock.calls.map(
+        (c: [{ data: { vendorId: string; branchId: string | null } }]) => c[0].data,
+      );
+      expect(created).toEqual([
+        expect.objectContaining({ vendorId: 'v-1', branchId: 'br-1' }),
+        expect.objectContaining({ vendorId: 'v-2', branchId: null }),
+      ]);
+    });
+
+    it('replaces the branches when the caller sends them (FOR-418)', async () => {
+      mockPrisma.rfq.findUnique.mockResolvedValueOnce(draftRfq).mockResolvedValueOnce(getRfqResult);
+      mockPrisma.companyVendorAssignment.findMany.mockResolvedValue([{ vendorId: 'v-1' }]);
+      mockPrisma.$transaction.mockResolvedValue([]);
+
+      await service.updateRfq(
+        'rfq-1',
+        { vendorIds: ['v-1'], vendorBranches: [] } as never,
+        procOfficer,
+      );
+
+      expect(mockPrisma.rfqVendor.create.mock.calls[0][0].data.branchId).toBeNull();
     });
 
     it('clears needByDate and earliestDeliveryDate when null', async () => {

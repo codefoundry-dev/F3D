@@ -31,6 +31,7 @@ const makeGuestRfq = (
     unit: string;
     quantity: number;
     description: string | null;
+    priceBookPrice?: number | null;
   }> = [],
 ) =>
   ({
@@ -49,6 +50,17 @@ const sampleLineItems = [
 describe('useGuestRfqResponse', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('starts each line at its Price Book price (FOR-423)', () => {
+    const { result } = renderHook(() =>
+      useGuestRfqResponse(
+        makeGuestRfq([{ ...sampleLineItems[0], priceBookPrice: 8 }, sampleLineItems[1]]),
+        'token-1',
+      ),
+    );
+    expect(result.current.lineItems.map((li) => li.unitPrice)).toEqual(['8', '']);
+    expect(result.current.lineItems[0].priceBookPrice).toBe(8);
   });
 
   it('initializes line items from guest rfq', () => {

@@ -385,12 +385,17 @@ export class PoExportService {
     const vendorName = po.vendor?.name ?? '—';
     const buyerName = po.company?.name ?? '—';
 
-    // Item code + cost code columns appear only when some line carries one, so
-    // a PO without codes keeps the roomier five-column layout.
+    // FOR-424: who placed the order and who asked for the goods. A PO not raised
+    // from a material request was requested by whoever created it.
+    const orderedBy = po.createdBy?.name ?? '—';
+    const requesters = (po.requestedBy ?? []).map((r) => r.name).filter(Boolean);
+    const requestedBy = requesters.length > 0 ? requesters.join(', ') : orderedBy;
+    const requiredBy = po.deadlineEnd ?? po.plannedDeliveryDate;
+
+    // Every line prints its item code, cost code and price (FOR-424). The MPN
+    // column appears only when some line has one, to keep room for the item name.
     const lines = po.lineItems ?? [];
-    const showCode = lines.some((li) => li.materialCode);
-    const showCostCode = lines.some((li) => li.costCode);
-    const compact = showCode || showCostCode;
+    const showMpn = lines.some((li) => li.manufacturerPartNumber);
 
     return {
       heading: 'Purchase Order',
@@ -406,38 +411,52 @@ export class PoExportService {
           `Type: ${formatEnum(po.poType ?? 'STANDARD')}`,
           `Revision: ${str(po.revision)}`,
           `Buyer: ${buyerName}`,
+          `Ordered by: ${orderedBy}`,
+          `Requested by: ${requestedBy}`,
+          `Required by: ${requiredBy ? formatLongDate(requiredBy) : '—'}`,
           ...(po.costCode ? [`Cost Code: ${po.costCode}`] : []),
+          `Currency: ${currency}`,
         ],
       },
       infoRight: {
         label: 'Vendor',
         lines: [
           vendorName,
+          // The branch the PO is addressed to (FOR-418).
+          ...(po.vendorBranch
+            ? [`Branch: ${po.vendorBranch.name} (${po.vendorBranch.code})`, po.vendorBranch.address]
+            : []),
           ...(po.paymentTermsDays ? [`Payment: Net ${po.paymentTermsDays} days`] : []),
           ...(po.deliveryLocationName ? [`Deliver to: ${po.deliveryLocationName}`] : []),
         ],
       },
       // Sized to the A4 printable width (515pt less cell padding and gaps) so nothing
-      // is scaled or clipped (FOR-388). With a code column the numeric columns
-      // tighten up to make room, keeping codes and "Cost Code" on one line.
+      // is scaled or clipped (FOR-388). Cell prices leave the currency off (it is
+      // in PO Details and on the totals) so they fit on one line.
       columns: [
-        ...(showCode ? [{ header: 'Code', width: 62 }] : []),
-        { header: 'Item', width: compact ? 118 : 165 },
-        ...(showCostCode ? [{ header: 'Cost Code', width: 56 }] : []),
-        { header: 'Qty', width: compact ? 26 : 40, align: 'right' as const },
-        { header: 'Unit', width: compact ? 30 : 45 },
-        { header: 'Unit Price', width: compact ? 66 : 100, align: 'right' as const },
-        { header: 'Total', width: compact ? 73 : 105, align: 'right' as const },
+        { header: 'Item Code', width: showMpn ? 56 : 62 },
+        { header: 'Item', width: showMpn ? 75 : 141 },
+        ...(showMpn ? [{ header: 'MPN', width: 72 }] : []),
+        { header: 'Cost Code', width: showMpn ? 52 : 56 },
+        { header: 'Qty', width: 26, align: 'right' as const },
+        { header: 'Unit', width: 30 },
+        { header: 'Unit Price', width: showMpn ? 52 : 56, align: 'right' as const },
+        { header: 'Total', width: showMpn ? 56 : 60, align: 'right' as const },
       ],
       rows: lines.map((li) => ({
-        ...(showCode ? { Code: str(li.materialCode) } : {}),
+        'Item Code': lineItemCode(li),
         Item: str(li.materialName ?? li.description ?? ''),
-        ...(showCostCode ? { 'Cost Code': str(li.costCode) } : {}),
+        ...(showMpn ? { MPN: str(li.manufacturerPartNumber) } : {}),
+        'Cost Code': str(li.costCode),
         Qty: str(li.quantityOrdered),
         Unit: str(li.unitOfMeasure),
-        'Unit Price': money(li.unitPrice),
-        Total: money(li.lineTotal),
+        'Unit Price': formatAmount(li.unitPrice),
+        Total: formatAmount(li.lineTotal),
       })),
+      summaryRows: [
+        { label: 'Subtotal', value: money(po.subtotal ?? subtotalOf(lines)) },
+        { label: 'Shipping', value: money(po.shippingAmount ?? 0) },
+      ],
       totalRow: {
         label: 'Total Amount',
         value: money(po.totalAmount),
@@ -492,8 +511,32 @@ export class PoExportService {
 
 /** Format a value as currency (e.g. "$1,234.00 AUD"); blank-safe. */
 function formatMoney(value: unknown, currency: string): string {
+  return `${formatAmount(value)} ${currency}`;
+}
+
+/** Format a value as an amount without its currency (e.g. "$1,234.00"); blank-safe. */
+function formatAmount(value: unknown): string {
   const amount = Number(value ?? 0);
-  return `$${amount.toLocaleString('en-US', { minimumFractionDigits: 2 })} ${currency}`;
+  return `$${amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+}
+
+/**
+ * The code printed on a PO line (FOR-424): the Internal ID of a Master
+ * Catalogue item, else the Company Code of a private material, else the code
+ * typed on the line. Never blank: a free-text line with no code prints a dash.
+ */
+function lineItemCode(li: {
+  internalId?: string | null;
+  companyCode?: string | null;
+  materialCode?: string | null;
+}): string {
+  // An empty string counts as missing, so this skips blanks as well as nulls.
+  return [li.internalId, li.companyCode, li.materialCode].find((code) => !!code?.trim()) ?? '—';
+}
+
+/** Sum of line totals, for a PO stored without a subtotal. */
+function subtotalOf(lines: Array<{ lineTotal: number }>): number {
+  return lines.reduce((sum, li) => sum + Number(li.lineTotal ?? 0), 0);
 }
 
 /** Format an ISO date string as "Month D, YYYY". */

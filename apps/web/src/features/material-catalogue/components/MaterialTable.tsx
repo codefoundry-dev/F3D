@@ -158,7 +158,7 @@ export function MaterialTable({
 
   const showStarColumn = Boolean(onToggleFavourite);
   // Base columns = 12; +1 when the leading favourites star column is shown.
-  const columnCount = 12 + (showStarColumn ? 1 : 0);
+  const columnCount = 13 + (showStarColumn ? 1 : 0);
 
   function SortHeader({
     label,
@@ -246,6 +246,7 @@ export function MaterialTable({
               </th>
             )}
             <SortHeader label={t('table.columns.material')} sortKey="name" />
+            <SortHeader label={t('table.columns.internalId')} />
             <SortHeader label={t('table.columns.category')} />
             <SortHeader label={t('table.columns.materialType')} />
             <SortHeader label={t('table.columns.status')} />
@@ -292,7 +293,7 @@ export function MaterialTable({
                   className="border-b border-border last:border-0 hover:bg-muted/30"
                 >
                   {showStarColumn && (
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-3 md:py-2">
                       <button
                         type="button"
                         onClick={() => onToggleFavourite?.(material)}
@@ -312,7 +313,7 @@ export function MaterialTable({
                       </button>
                     </td>
                   )}
-                  <td className="px-3 py-3">
+                  <td className="px-3 py-3 md:py-2">
                     <div className="flex items-center gap-3 min-w-[180px]">
                       <ImageThumb url={material.imageUrl} alt={material.name} />
                       <span className="font-medium text-foreground truncate" title={material.name}>
@@ -320,20 +321,26 @@ export function MaterialTable({
                       </span>
                     </div>
                   </td>
-                  <td className="px-3 py-3 text-muted-foreground truncate max-w-[140px]">
+                  <td
+                    className="px-3 py-3 md:py-2 text-muted-foreground whitespace-nowrap"
+                    data-testid={`material-internal-id-${material.id}`}
+                  >
+                    {material.internalId ?? '—'}
+                  </td>
+                  <td className="px-3 py-3 md:py-2 text-muted-foreground truncate max-w-[140px]">
                     {material.categoryName ?? '—'}
                   </td>
-                  <td className="px-3 py-3 text-muted-foreground">
+                  <td className="px-3 py-3 md:py-2 text-muted-foreground">
                     {material.materialType ?? '—'}
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-3 py-3 md:py-2">
                     <MaterialStatusBadge status={material.status} />
                   </td>
-                  <td className="px-3 py-3 text-muted-foreground">
+                  <td className="px-3 py-3 md:py-2 text-muted-foreground">
                     {material.manufacturer ?? '—'}
                   </td>
-                  <td className="px-3 py-3 text-muted-foreground">{material.uom ?? '—'}</td>
-                  <td className="px-3 py-3">
+                  <td className="px-3 py-3 md:py-2 text-muted-foreground">{material.uom ?? '—'}</td>
+                  <td className="px-3 py-3 md:py-2">
                     {material.upc ? (
                       <Badge className="bg-muted text-muted-foreground">{material.upc}</Badge>
                     ) : (
@@ -341,7 +348,10 @@ export function MaterialTable({
                     )}
                   </td>
                   {(['costCode', 'taxCode'] as const).map((field) => (
-                    <td key={field} className="px-3 py-3 text-muted-foreground whitespace-nowrap">
+                    <td
+                      key={field}
+                      className="px-3 py-3 md:py-2 text-muted-foreground whitespace-nowrap"
+                    >
                       <InlineEditCell
                         value={material[field]}
                         label={t(`table.columns.${field}`)}
@@ -354,13 +364,13 @@ export function MaterialTable({
                       />
                     </td>
                   ))}
-                  <td className="px-3 py-3 text-foreground whitespace-nowrap">
+                  <td className="px-3 py-3 md:py-2 text-foreground whitespace-nowrap">
                     {formatPrice(material.pricePerUnit, material.currency)}
                   </td>
-                  <td className="px-3 py-3 text-muted-foreground whitespace-nowrap">
+                  <td className="px-3 py-3 md:py-2 text-muted-foreground whitespace-nowrap">
                     {formatShortDate(material.updatedAt)}
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-3 py-3 md:py-2">
                     <div className="flex items-center gap-1">
                       <button
                         type="button"

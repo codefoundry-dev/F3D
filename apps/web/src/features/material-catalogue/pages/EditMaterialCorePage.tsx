@@ -160,6 +160,8 @@ export default function EditMaterialCorePage() {
           <CoreIdentificationFields
             categories={assignableCategories(categories, material?.categoryId)}
             heading={false}
+            companyCode={Boolean(material?.companyId)}
+            baseUnit={Boolean(material) && !material?.companyId}
           />
           {isChangeRequest && (
             <ChangeReasonField

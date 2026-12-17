@@ -3,69 +3,21 @@ import {
   type BomExtractionResult,
   type BomLineItem,
   EMPTY_BOM_RESULT,
+  normalizeUnit,
+  unitSpellingKey,
 } from '@forethread/shared-types';
 
 /**
  * Canonicalises a unit-of-measure string so downstream consumers can group
- * "EA", "ea", "Ea." together. We keep the mapping small and conservative —
- * units we don't recognise pass through lowercased so the user can correct
- * them in the review UI.
+ * "EA", "ea", "Ea." together. A spelling the fixed unit list knows (FOR-411)
+ * becomes that unit's code; anything else passes through lowercased so the
+ * user can correct it in the review UI.
  */
-const UNIT_ALIASES: Record<string, string> = {
-  ea: 'ea',
-  each: 'ea',
-  pc: 'ea',
-  pcs: 'ea',
-  piece: 'ea',
-  pieces: 'ea',
-  unit: 'ea',
-  units: 'ea',
-  m: 'm',
-  meter: 'm',
-  metre: 'm',
-  meters: 'm',
-  metres: 'm',
-  lm: 'm',
-  m2: 'm2',
-  sqm: 'm2',
-  'sq.m': 'm2',
-  'sq m': 'm2',
-  'm²': 'm2',
-  m3: 'm3',
-  'm³': 'm3',
-  cbm: 'm3',
-  kg: 'kg',
-  kgs: 'kg',
-  t: 't',
-  ton: 't',
-  tons: 't',
-  tonne: 't',
-  tonnes: 't',
-  l: 'l',
-  ltr: 'l',
-  litre: 'l',
-  litres: 'l',
-  liter: 'l',
-  liters: 'l',
-  bag: 'bag',
-  bags: 'bag',
-  box: 'box',
-  boxes: 'box',
-  pack: 'pack',
-  packs: 'pack',
-  pallet: 'pallet',
-  pallets: 'pallet',
-  roll: 'roll',
-  rolls: 'roll',
-  sheet: 'sheet',
-  sheets: 'sheet',
-};
-
 export function canonicalizeUnit(raw: string | null | undefined): string | null {
   if (raw === null || raw === undefined) return null;
-  const cleaned = String(raw).trim().toLowerCase().replace(/\.$/u, '');
+  const cleaned = unitSpellingKey(String(raw));
   if (cleaned.length === 0) return null;
-  return UNIT_ALIASES[cleaned] ?? cleaned;
+  return normalizeUnit(cleaned) ?? cleaned;
 }
 
 /**

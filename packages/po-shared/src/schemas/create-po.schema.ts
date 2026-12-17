@@ -45,6 +45,13 @@ export const lineItemSchema = z.object({
   // FOR-391: the approved quote line this row is bought from. Set on every
   // from-RFQ path; the price then renders read-only and the server pins it.
   quoteLineItemId: z.string().optional(),
+  // FOR-422, display-only like imageUrl: the price the company's Price Book put
+  // in, so a price the buyer typed over it is told apart and kept.
+  priceBookPrice: z.number().optional(),
+  // FOR-422: set when the buyer confirmed ordering in the supplier's packs; the
+  // quantity and unit they first asked for, put back if the vendor changes.
+  baseQuantity: z.number().optional(),
+  baseUnit: z.string().optional(),
 });
 
 // FOR-210: a single header-level delivery row. Both fields are optional, but a
@@ -75,9 +82,20 @@ export const formSchema = z.object({
   documentName: z.string().min(1, 'Required'),
   projectId: z.string().min(1, 'Required'),
   vendorId: z.string().optional(),
+  /** The Vendor Branch the PO is addressed to (FOR-418); '' = the vendor as a whole. */
+  vendorBranchId: z.string().optional(),
   paymentTermsDays: z.preprocess(
     (val) => (val === '' || val === undefined || val === null ? undefined : val),
     z.coerce.number().int().min(0, 'Must be >= 0').max(365, 'Must be <= 365').optional(),
+  ),
+  // FOR-424: shipping cost, added to the PO total and printed on the PO.
+  shippingAmount: z.preprocess(
+    (val) => (val === '' || val === undefined || val === null ? undefined : val),
+    z.coerce
+      .number()
+      .min(0, 'Must be >= 0')
+      .refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, 'At most 2 decimal places')
+      .optional(),
   ),
   deliveryLocationId: z.string().min(1, 'Required'),
   plannedDeliveryDate: z.string().min(1, 'Required'),
@@ -146,6 +164,9 @@ export const EMPTY_LINE_ITEM = {
   availableQty: undefined as number | undefined,
   lineItemId: undefined as string | undefined,
   quoteLineItemId: undefined as string | undefined,
+  priceBookPrice: undefined as number | undefined,
+  baseQuantity: undefined as number | undefined,
+  baseUnit: undefined as string | undefined,
 };
 
 export const EMPTY_DELIVERY_ROW = {

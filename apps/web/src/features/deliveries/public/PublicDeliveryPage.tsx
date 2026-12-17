@@ -35,6 +35,15 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
+import {
+  forgetDeliveryPo,
+  isConnectionError,
+  rememberDeliveryPo,
+  useDeliveryAppShell,
+  useOnlineStatus,
+} from './deliveryApp';
+import { InstallDeliveryAppHint } from './InstallDeliveryAppHint';
+import { OfflineNotice } from './OfflineNotice';
 import { PortalLineItem } from './PortalLineItem';
 import {
   LINE_FILTERS,
@@ -71,6 +80,9 @@ function formatCountdown(seconds: number): string {
 export default function PublicDeliveryPage() {
   const { t } = useTranslation('deliveries');
   const { token } = useParams<{ token: string }>();
+  // Installable from here (FOR-425): manifest, home-screen tags, offline page.
+  useDeliveryAppShell();
+  const online = useOnlineStatus();
 
   const [step, setStep] = useState<Step>('identify');
   const [name, setName] = useState('');
@@ -86,12 +98,27 @@ export default function PublicDeliveryPage() {
     isLoading,
     isError,
     error,
+    refetch,
   } = useQuery({
     queryKey: ['delivery-portal-po', token],
     queryFn: () => getDeliveryPortalPo(token ?? ''),
     enabled: !!token,
     retry: false,
   });
+
+  const connectionLost = isError && isConnectionError(error);
+
+  // Remember the PO so the home-screen app can reopen it; forget a dead link.
+  useEffect(() => {
+    if (!token) return;
+    if (po) rememberDeliveryPo(token, po.poNumber);
+    else if (isError && !connectionLost) forgetDeliveryPo(token);
+  }, [token, po, isError, connectionLost]);
+
+  // Opened with no connection: load the PO as soon as the phone is back online.
+  useEffect(() => {
+    if (connectionLost && online) void refetch?.();
+  }, [connectionLost, online, refetch]);
 
   const resetToIdentify = useCallback(() => {
     setSessionToken(null);
@@ -100,6 +127,17 @@ export default function PublicDeliveryPage() {
 
   if (!token) {
     return <PortalError title={t('portal.invalidToken')} hint={t('portal.invalidTokenHint')} />;
+  }
+
+  // No connection is not a bad link: say so and offer a retry.
+  if (connectionLost) {
+    return (
+      <PortalError
+        title={t('portal.offline.openTitle')}
+        hint={t('portal.offline.body')}
+        onRetry={() => void refetch?.()}
+      />
+    );
   }
 
   // A 403 means the token is expired / revoked — distinct from a malformed link.
@@ -121,6 +159,10 @@ export default function PublicDeliveryPage() {
     // Phones: every field at ≥16px so iOS Safari doesn't zoom on focus (ADR-0019).
     <div className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-8 max-md:[&_input]:text-base max-md:[&_select]:text-base max-md:[&_textarea]:text-base">
       <div className="w-full max-w-md">
+        <div className="mb-4 empty:hidden">
+          <OfflineNotice keepsEntries={step === 'form'} />
+        </div>
+
         {step === 'identify' && (
           <IdentifyStep
             token={token}
@@ -182,12 +224,32 @@ export default function PublicDeliveryPage() {
 
 /* ─── Token error ──────────────────────────────────────────────────────────── */
 
-function PortalError({ title, hint }: { title: string; hint: string }) {
+function PortalError({
+  title,
+  hint,
+  onRetry,
+}: {
+  title: string;
+  hint: string;
+  onRetry?: () => void;
+}) {
+  const { t } = useTranslation('deliveries');
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <Alert variant="destructive">{title}</Alert>
         <p className="mt-4 text-sm text-muted-foreground">{hint}</p>
+        {onRetry && (
+          <Button
+            variant="primary"
+            size="lg"
+            className="mt-6 w-full"
+            onClick={onRetry}
+            data-testid="portal-retry"
+          >
+            {t('portal.offline.retry')}
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -213,6 +275,7 @@ function IdentifyStep({
   const { t } = useTranslation('deliveries');
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; email?: string }>({});
+  const [noConnection, setNoConnection] = useState(false);
 
   const submit = async () => {
     const next: { name?: string; email?: string } = {};
@@ -220,16 +283,18 @@ function IdentifyStep({
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))
       next.email = t('portal.identify.emailRequired');
     setErrors(next);
+    setNoConnection(false);
     if (next.name || next.email) return;
 
     setSubmitting(true);
     try {
       await identifyDeliveryPortal(token, { name: name.trim(), email: email.trim() });
       onSent();
-    } catch {
+    } catch (err) {
       // Anti-enumeration: the call should always succeed; only a transport error
       // lands here.
-      notificationService.error(t('portal.identify.sendFailed'));
+      if (isConnectionError(err)) setNoConnection(true);
+      else notificationService.error(t('portal.identify.sendFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -280,6 +345,12 @@ function IdentifyStep({
           />
           {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
         </div>
+
+        {noConnection && (
+          <div data-testid="portal-identify-no-connection">
+            <Alert variant="destructive">{t('portal.offline.sendCode')}</Alert>
+          </div>
+        )}
 
         <Button
           type="submit"
@@ -348,6 +419,11 @@ function CodeStep({
         });
         onVerified(sessionToken);
       } catch (err) {
+        // No connection: the code may be fine, so keep it for another try.
+        if (isConnectionError(err)) {
+          setErrorKey('portal.offline.verify');
+          return;
+        }
         // 429 (or a locked 403) → lockout copy; anything else → invalid code.
         setErrorKey(isApiError(err, 429) ? 'portal.code.locked' : 'portal.code.invalid');
         setDigits(Array(OTP_LENGTH).fill(''));
@@ -479,6 +555,16 @@ function ReportFormStep({
   const [showPoDetails, setShowPoDetails] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const attachmentRef = useRef<HTMLInputElement>(null);
+  const online = useOnlineStatus();
+  // Why the last submit didn't go through for lack of a connection, shown next
+  // to the Submit button. Everything the person entered stays on screen.
+  const [sendProblem, setSendProblem] = useState<'offline' | 'reportSaved' | null>(null);
+  // What already reached the server, so a retry after a dropped connection
+  // neither creates a second report nor uploads a photo twice.
+  const progress = useRef<{ reportSent: boolean; uploaded: Set<File> }>({
+    reportSent: false,
+    uploaded: new Set(),
+  });
 
   const updateLine = (id: string, patch: Partial<PortalLineDraft>) =>
     setLines((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
@@ -491,33 +577,56 @@ function ReportFormStep({
 
   const handleSubmit = async () => {
     if (!sessionToken || !allValid || submitting) return;
+    const done = progress.current;
+    // Offline: don't try, say why, keep the entries.
+    if (!online) {
+      setSendProblem(done.reportSent ? 'reportSaved' : 'offline');
+      return;
+    }
+    setSendProblem(null);
     setSubmitting(true);
     try {
-      await submitDeliveryPortal(sessionToken, {
-        overallNotes: overallNotes.trim() || undefined,
-        lines: lines.map(portalLineToInput),
-      });
+      if (!done.reportSent) {
+        await submitDeliveryPortal(sessionToken, {
+          overallNotes: overallNotes.trim() || undefined,
+          lines: lines.map(portalLineToInput),
+        });
+        done.reportSent = true;
+      }
 
       // Best-effort evidence uploads (a failure shouldn't strand the submission).
+      const upload = (file: File, send: () => Promise<unknown>) =>
+        done.uploaded.has(file) ? null : send().then(() => done.uploaded.add(file));
       const uploads: Promise<unknown>[] = [];
       for (const line of lines) {
         for (const file of line.photos) {
-          uploads.push(uploadDeliveryPortalLinePhoto(sessionToken, line.id, file));
+          const p = upload(file, () => uploadDeliveryPortalLinePhoto(sessionToken, line.id, file));
+          if (p) uploads.push(p);
         }
       }
       for (const file of attachments) {
-        uploads.push(uploadDeliveryPortalAttachment(sessionToken, file));
+        const p = upload(file, () => uploadDeliveryPortalAttachment(sessionToken, file));
+        if (p) uploads.push(p);
       }
       const results = await Promise.allSettled(uploads);
-      const failedUploads = results.filter((r) => r.status === 'rejected').length;
+      const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+      // The connection dropped mid-way: stop here so a retry can send the rest.
+      if (failed.some((r) => isConnectionError(r.reason))) {
+        setSendProblem('reportSaved');
+        return;
+      }
 
       await finalizeDeliveryPortal(sessionToken);
       // The report is saved either way; say so rather than dropping evidence silently.
-      if (failedUploads > 0) {
-        notificationService.info(t('portal.report.uploadsFailed', { count: failedUploads }));
+      if (failed.length > 0) {
+        notificationService.info(t('portal.report.uploadsFailed', { count: failed.length }));
       }
       onSubmitted(lines);
     } catch (err) {
+      if (isConnectionError(err)) {
+        setSendProblem(done.reportSent ? 'reportSaved' : 'offline');
+        return;
+      }
       // A 400 carries the server's reason (e.g. the PO can't take a delivery in
       // its current status) — show it instead of a generic retry prompt.
       const reason = err instanceof ApiRequestError && err.statusCode === 400 ? err.message : null;
@@ -527,18 +636,33 @@ function ReportFormStep({
     }
   };
 
+  // Kept with the button so it is in view on phones, where Submit sits in the
+  // fixed bottom bar.
   const submitButton = (
-    <Button
-      variant="primary"
-      size="lg"
-      className="w-full"
-      isLoading={submitting}
-      disabled={!allValid}
-      onClick={() => void handleSubmit()}
-      data-testid="portal-submit"
-    >
-      {t('portal.report.submit')}
-    </Button>
+    <div className="flex w-full flex-col gap-2">
+      {sendProblem && (
+        <div data-testid="portal-submit-no-connection">
+          <Alert variant="destructive">
+            {t(
+              sendProblem === 'reportSaved'
+                ? 'portal.offline.submitPartly'
+                : 'portal.offline.submit',
+            )}
+          </Alert>
+        </div>
+      )}
+      <Button
+        variant="primary"
+        size="lg"
+        className="w-full"
+        isLoading={submitting}
+        disabled={!allValid}
+        onClick={() => void handleSubmit()}
+        data-testid="portal-submit"
+      >
+        {t('portal.report.submit')}
+      </Button>
+    </div>
   );
 
   return (
@@ -800,6 +924,10 @@ function SubmittedStep({
       >
         {t('portal.submitted.logOut')}
       </Button>
+
+      <div className="mt-4">
+        <InstallDeliveryAppHint />
+      </div>
     </PortalCard>
   );
 }

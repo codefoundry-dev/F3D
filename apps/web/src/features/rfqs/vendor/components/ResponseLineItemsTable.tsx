@@ -240,7 +240,7 @@ export function ResponseLineItemsTable({
 
             {/* Footer totals row */}
             <tr className="border-t border-border bg-[hsl(var(--table-header))]">
-              <td colSpan={11} className="py-3 px-4">
+              <td colSpan={11} className="py-3 md:py-2 px-4">
                 <QuoteTotalsSummary totals={totals} />
               </td>
             </tr>
@@ -371,7 +371,10 @@ function LineItemRow({
 
         {/* Unit Price */}
         <td className={cn(TD_CLASS, 'px-1 overflow-clip')}>
-          {fields.unitPrice.input(item, index)}
+          <div className="flex flex-col gap-0.5">
+            {fields.unitPrice.input(item, index)}
+            {fields.unitPrice.hint?.(item, index)}
+          </div>
         </td>
 
         {/* Discount */}

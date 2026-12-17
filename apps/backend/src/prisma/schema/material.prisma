@@ -49,11 +49,28 @@ model Material {
   // column). It is optional only so it is never required on create.
   nameCi                 String?        @map("name_ci")
   categoryId             String         @map("category_id")
+  // On a Master Catalogue item (company_id NULL) this is its Base Unit
+  // (FOR-411, ADR-0021): a code from the fixed unit list in shared-types
+  // `units.ts`. A value from before the list that no known spelling explains is
+  // kept as it was until the super admin fixes it. On a private material it is
+  // still free text.
   uom                    String         @db.VarChar(50)
   upc                    String?        @db.VarChar(100)
   manufacturer           String?        @db.VarChar(255)
   description            String?
-  sku                    String?        @unique(map: "idx_material_sku") @db.VarChar(100)
+  // A private material's Company Code (FOR-409, ADR-0021): unique within its
+  // company, never empty (the database generates MAT-000123 when none is typed)
+  // and never starting with "FT-". On a Master Catalogue item (company_id NULL)
+  // it is still a supplier's code, unique among those items. Both uniqueness
+  // rules are partial indexes Prisma cannot express, so there is no @unique
+  // here. See migration 20261210120000_material_company_code (hand-written, do
+  // not `migrate dev`).
+  sku                    String?        @db.VarChar(100)
+  // Internal ID (FOR-408, ADR-0021): "FT-" plus a number, for Master Catalogue
+  // items only (company_id NULL). Assigned by database triggers from a sequence
+  // and never changed or reused; the app never writes it. See migration
+  // 20261209120000_material_internal_id (hand-written, do not `migrate dev`).
+  internalId             String?        @unique(map: "idx_materials_internal_id") @map("internal_id") @db.VarChar(20)
   brand                  String?        @db.VarChar(255)
   manufacturerPartNumber String?        @map("manufacturer_part_number") @db.VarChar(255)
   subCategory            String?        @map("sub_category") @db.VarChar(255)
@@ -86,11 +103,20 @@ model Material {
   // spec FR-R1-D04). Existing rows default to NULL (public), no backfill.
   companyId              String?        @map("company_id")
   createdById            String         @map("created_by_id")
+  // Set when this Catalogue Item was merged into another (FOR-415, ADR-0021).
+  // The row is kept, ARCHIVED: its Internal ID still leads to the surviving
+  // item, and documents issued before the merge keep pointing at it.
+  mergedIntoId           String?        @map("merged_into_id")
+  mergedAt               DateTime?      @map("merged_at")
+  mergedById             String?        @map("merged_by_id")
   createdAt              DateTime       @default(now()) @map("created_at")
   updatedAt              DateTime       @updatedAt @map("updated_at")
 
   category     MaterialCategory @relation(fields: [categoryId], references: [id])
   createdBy    User             @relation("MaterialCreatedBy", fields: [createdById], references: [id])
+  mergedInto   Material?        @relation("MaterialMergedInto", fields: [mergedIntoId], references: [id], onDelete: Restrict)
+  mergedFrom   Material[]       @relation("MaterialMergedInto")
+  mergedBy     User?            @relation("MaterialMergedBy", fields: [mergedById], references: [id], onDelete: SetNull)
   company      Company?         @relation("MaterialCompany", fields: [companyId], references: [id])
 
   poLineItems          PoLineItem[]
@@ -105,6 +131,10 @@ model Material {
   stockBalances        StockBalance[]          @relation("StockBalanceMaterial")
   stockMovements       StockMovement[]         @relation("StockMovementMaterial")
   deliveryReportLines  DeliveryReportLine[]    @relation("DeliveryReportLineMaterial")
+  supplierListings     SupplierListing[]
+  alternatives         CatalogueItemAlternative[] @relation("CatalogueItemAlternativeOf")
+  alternativeTo        CatalogueItemAlternative[] @relation("CatalogueItemAlternativeItem")
+  attributeValues      MaterialAttributeValue[]
 
   @@index([categoryId], map: "idx_materials_category")
   @@index([status], map: "idx_materials_status")
@@ -113,7 +143,162 @@ model Material {
   @@index([materialType], map: "idx_materials_material_type")
   @@index([itemType], map: "idx_materials_item_type")
   @@index([companyId], map: "idx_materials_company")
+  @@index([mergedIntoId], map: "idx_materials_merged_into")
   @@map("materials")
+}
+
+/// One supplier's own record of a Catalogue Item (FOR-410, ADR-0021): the
+/// supplier's product code, the name they use for the product and the unit
+/// they sell it in. Only a Master Catalogue item (company_id NULL) has
+/// listings, and at most one per supplier. A supplier's code belongs to one
+/// listing, which is how a price list keyed by supplier codes finds our item.
+model SupplierListing {
+  id           String   @id @default(uuid())
+  // NULL while the listing is unmatched: loaded from a supplier's file or
+  // website (FOR-413) and not yet attached to a Catalogue Item.
+  materialId   String?  @map("material_id")
+  // The supplier: a platform-wide VENDOR company.
+  supplierId   String   @map("supplier_id")
+  supplierCode String   @map("supplier_code") @db.VarChar(100)
+  // The supplier's own name for the product.
+  productName  String?  @map("product_name") @db.VarChar(500)
+  // A code from the fixed unit list (FOR-411).
+  sellingUnit  String?  @map("selling_unit") @db.VarChar(50)
+  // Pack Quantity: how many of the item's Base Unit one selling unit holds (one
+  // drum = 100 metres). NULL means the conversion is not known.
+  packQuantity Decimal? @map("pack_quantity") @db.Decimal(18, 4)
+  // What the supplier's file or website says about the product (FOR-413).
+  // Matching reads these; they are the supplier's data, not the item's.
+  manufacturer           String? @db.VarChar(255)
+  manufacturerPartNumber String? @map("manufacturer_part_number") @db.VarChar(100)
+  barcode                String? @db.VarChar(50)
+  imageUrl               String? @map("image_url") @db.VarChar(1000)
+  // ── Matching (FOR-414) ────────────────────────────────────────────────────
+  // How the listing was attached to its item: BARCODE, MANUFACTURER_PART,
+  // NEW_ITEM or MANUAL. NULL on an unmatched listing and on one attached
+  // before matching existed.
+  matchMethod     String?   @map("match_method") @db.VarChar(30)
+  // Where an unmatched listing stands after a match run: REVIEW (held for a
+  // person, with candidates) or NO_MATCH. NULL before its first run and once
+  // it is attached.
+  matchStatus     String?   @map("match_status") @db.VarChar(20)
+  // [{ materialId, relation, confidence, reason }]: the items a run found.
+  // relation SAME = may be this listing's item; ALTERNATIVE = a very similar
+  // product from another manufacturer (a Suggested Alternative candidate).
+  matchCandidates Json?     @map("match_candidates")
+  matchCheckedAt  DateTime? @map("match_checked_at")
+  // The best SAME candidate's confidence: what the review queue sorts by (FOR-415).
+  matchTopConfidence Decimal? @map("match_top_confidence") @db.Decimal(4, 3)
+  // Items a person said are not this listing's item; a later run does not
+  // offer them again.
+  matchRejectedMaterialIds String[] @default([]) @map("match_rejected_material_ids")
+  // A pack quantity read from the product name ("100M DRUM"): a suggestion a
+  // person confirms, never applied by the run.
+  suggestedPackQuantity Decimal? @map("suggested_pack_quantity") @db.Decimal(18, 4)
+  suggestedSellingUnit  String?  @map("suggested_selling_unit") @db.VarChar(50)
+  suggestedBaseUnit     String?  @map("suggested_base_unit") @db.VarChar(50)
+  createdById  String?  @map("created_by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  material  Material? @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  supplier  Company  @relation("SupplierListingSupplier", fields: [supplierId], references: [id])
+  createdBy User?    @relation("SupplierListingCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([materialId, supplierId], map: "idx_supplier_listings_material_supplier")
+  @@unique([supplierId, supplierCode], map: "idx_supplier_listings_supplier_code")
+  @@index([matchStatus], map: "idx_supplier_listings_match_status")
+  @@index([matchStatus, matchTopConfidence(sort: Desc)], map: "idx_supplier_listings_match_queue")
+  @@map("supplier_listings")
+}
+
+/// A Suggested Alternative (FOR-416, CONTEXT.md): a Master Catalogue item from
+/// another manufacturer that matching found very similar to `material`. Nobody
+/// has checked the pair: a buyer sees it as "similar item, not checked". Each
+/// pair is stored both ways round, so an item's alternatives are one lookup.
+model CatalogueItemAlternative {
+  id            String   @id @default(uuid())
+  materialId    String   @map("material_id")
+  alternativeId String   @map("alternative_id")
+  // How alike the two names are, 0 to 1, without the makers' names and part numbers.
+  similarity    Decimal  @db.Decimal(4, 3)
+  // NAME: found by a match run comparing items. LISTING: kept from a supplier
+  // listing's candidates when a person attached the listing to `material`.
+  // A match run replaces the NAME pairs only.
+  source        String   @db.VarChar(20)
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  material    Material @relation("CatalogueItemAlternativeOf", fields: [materialId], references: [id], onDelete: Cascade)
+  alternative Material @relation("CatalogueItemAlternativeItem", fields: [alternativeId], references: [id], onDelete: Cascade)
+
+  @@unique([materialId, alternativeId], map: "idx_catalogue_item_alternatives_pair")
+  @@index([alternativeId], map: "idx_catalogue_item_alternatives_alternative")
+  @@map("catalogue_item_alternatives")
+}
+
+/// One run that matched unmatched Supplier Listings to Catalogue Items
+/// (FOR-414). It runs in the background; the counts are its report.
+model SupplierListingMatchRun {
+  id          String    @id @default(uuid())
+  // RUNNING, DONE or FAILED.
+  status      String    @db.VarChar(20)
+  // The one supplier the run was limited to; NULL for every supplier.
+  supplierId  String?   @map("supplier_id")
+  createItems Boolean   @map("create_items")
+  useAi       Boolean   @map("use_ai")
+  consideredCount          Int @default(0) @map("considered_count")
+  attachedBarcodeCount     Int @default(0) @map("attached_barcode_count")
+  attachedPartCount        Int @default(0) @map("attached_part_count")
+  newItemCount             Int @default(0) @map("new_item_count")
+  newItemUnitAssumedCount  Int @default(0) @map("new_item_unit_assumed_count")
+  attachedNewItemCount     Int @default(0) @map("attached_new_item_count")
+  reviewCount              Int @default(0) @map("review_count")
+  noMatchCount             Int @default(0) @map("no_match_count")
+  alternativeCount         Int @default(0) @map("alternative_count")
+  // Suggested Alternative pairs between items after the run (FOR-416), each
+  // counted once.
+  alternativePairCount     Int @default(0) @map("alternative_pair_count")
+  packSuggestionCount      Int @default(0) @map("pack_suggestion_count")
+  aiJudgedCount            Int @default(0) @map("ai_judged_count")
+  aiFailedCount            Int @default(0) @map("ai_failed_count")
+  error       String?
+  createdById String?   @map("created_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  finishedAt  DateTime? @map("finished_at")
+
+  supplier  Company? @relation("SupplierListingMatchRunSupplier", fields: [supplierId], references: [id])
+  createdBy User?    @relation("SupplierListingMatchRunCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([createdAt], map: "idx_supplier_listing_match_runs_created_at")
+  @@map("supplier_listing_match_runs")
+}
+
+/// One run that loaded a supplier's products into Supplier Listings (FOR-413):
+/// from the supplier's own file, or from a file collected from its website.
+/// The counts and the skipped rows are the run's report.
+model SupplierListingLoad {
+  id             String   @id @default(uuid())
+  supplierId     String   @map("supplier_id")
+  // FILE (the supplier's own file) or WEBSITE (collected from its website).
+  source         String   @db.VarChar(20)
+  fileName       String?  @map("file_name") @db.VarChar(255)
+  rowCount       Int      @map("row_count")
+  createdCount   Int      @map("created_count")
+  updatedCount   Int      @map("updated_count")
+  unchangedCount Int      @map("unchanged_count")
+  skippedCount   Int      @map("skipped_count")
+  // Rows loaded without a selling unit because the file's unit is not in the list.
+  unitNotRecognisedCount Int @map("unit_not_recognised_count")
+  // [{ row, supplierCode, reason }], capped; skippedCount is the full number.
+  skippedRows    Json     @map("skipped_rows")
+  createdById    String?  @map("created_by_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  supplier  Company @relation("SupplierListingLoadSupplier", fields: [supplierId], references: [id])
+  createdBy User?   @relation("SupplierListingLoadCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([createdAt], map: "idx_supplier_listing_loads_created_at")
+  @@map("supplier_listing_loads")
 }
 
 /// A proposed edit to a PUBLIC catalogue material (US 4.01 Phase 3). A
@@ -222,4 +407,25 @@ model MaterialUsage {
   @@index([userId, useCount], map: "idx_material_usage_user_frequent")
   @@index([materialId], map: "idx_material_usage_material")
   @@map("material_usage")
+}
+
+// An attribute value the super admin checked on a Master Catalogue item
+// (FOR-429). It stands in for the value read from the item's name and
+// description, on the material page and in matching. An attribute with no row
+// here is still read from the text.
+model MaterialAttributeValue {
+  id          String   @id @default(uuid())
+  materialId  String   @map("material_id")
+  // The attribute's name in material-type-attributes.json, e.g. "Conductor size".
+  name        String   @db.VarChar(100)
+  // NULL: checked, and the value is not known. The reading is not used.
+  value       String?  @db.VarChar(255)
+  checkedById String?  @map("checked_by_id")
+  checkedAt   DateTime @default(now()) @map("checked_at")
+
+  material  Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  checkedBy User?    @relation("MaterialAttributeValueCheckedBy", fields: [checkedById], references: [id], onDelete: SetNull)
+
+  @@unique([materialId, name], map: "idx_material_attribute_values_name")
+  @@map("material_attribute_values")
 }

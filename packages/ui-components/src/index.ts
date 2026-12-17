@@ -244,6 +244,8 @@ export type { RadioButtonProps } from './components/RadioButton';
 export { RadioGroup } from './components/RadioGroup';
 export type { RadioGroupProps, RadioGroupOption } from './components/RadioGroup';
 
+export { QuickFilterBar } from './components/QuickFilterBar';
+export type { QuickFilterBarProps } from './components/QuickFilterBar';
 export { FilterChip } from './components/FilterChip';
 export type { FilterChipProps } from './components/FilterChip';
 
@@ -422,3 +424,6 @@ export { useDropdown } from './hooks/useDropdown';
 export { useColumnResize } from './hooks/useColumnResize';
 export type { UseColumnResizeOptions } from './hooks/useColumnResize';
 export { useColumnDragDrop } from './hooks/useColumnDragDrop';
+
+// Lazy loading
+export { lazyWithReload } from './lib/lazyWithReload';

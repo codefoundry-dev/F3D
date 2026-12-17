@@ -92,6 +92,15 @@ model Company {
   // Company-private catalogue materials (US 4.02)
   materials             Material[]        @relation("MaterialCompany")
 
+  // Supplier Listings this vendor has on Master Catalogue items (FOR-410)
+  supplierListings      SupplierListing[] @relation("SupplierListingSupplier")
+  supplierListingLoads  SupplierListingLoad[] @relation("SupplierListingLoadSupplier")
+  supplierListingMatchRuns SupplierListingMatchRun[] @relation("SupplierListingMatchRunSupplier")
+  // Price Books this company imported, and those other companies hold for it
+  // as a vendor (FOR-420)
+  priceBooks            PriceBook[]       @relation("PriceBookCompany")
+  vendorPriceBooks      PriceBook[]       @relation("PriceBookVendor")
+
   // Material requests (Epic 6)
   materialRequests      MaterialRequest[] @relation("MaterialRequestCompany")
 
@@ -119,12 +128,60 @@ model CompanyVendorAssignment {
   vendor        Company  @relation("VendorCompany", fields: [vendorId], references: [id], onDelete: Cascade)
   contractor    Company  @relation("ContractorCompany", fields: [contractorId], references: [id], onDelete: Cascade)
   oneOffProject Project? @relation("OneOffVendorProject", fields: [oneOffProjectId], references: [id], onDelete: Cascade)
+  branches      VendorBranch[]
 
   @@unique([vendorId, contractorId], map: "idx_vendor_contractor_unique")
   @@index([vendorId], map: "idx_vendor_assignment_vendor")
   @@index([contractorId], map: "idx_vendor_assignment_contractor")
   @@index([oneOffProjectId], map: "idx_vendor_assignment_one_off_project")
   @@map("company_vendor_assignments")
+}
+
+/// A Vendor Branch (ADR-0022, FOR-417): a trading location of one Vendor, with
+/// its own code, address, contacts and payment details. It belongs to ONE
+/// contractor's relationship with the vendor (the assignment), so another
+/// contractor buying from the same vendor never sees it. Two levels only: a
+/// branch has no branches. Not a WarehouseLocation, which is the vendor's own
+/// stock location on a quote response.
+model VendorBranch {
+  id           String  @id @default(uuid())
+  assignmentId String  @map("assignment_id")
+  name         String  @db.VarChar(255)
+  code         String  @db.VarChar(50)
+  address      String
+  region       String? @db.VarChar(100)
+  // Payment details: where this contractor pays this branch.
+  bankAccountName   String? @map("bank_account_name") @db.VarChar(255)
+  bankBsb           String? @map("bank_bsb") @db.VarChar(20)
+  bankAccountNumber String? @map("bank_account_number") @db.VarChar(50)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  assignment CompanyVendorAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  contacts   VendorBranchContact[]
+  rfqVendors     RfqVendor[]     @relation("RfqVendorBranch")
+  purchaseOrders PurchaseOrder[] @relation("PoVendorBranch")
+  priceBooks     PriceBook[]
+
+  @@unique([assignmentId, code], map: "idx_vendor_branches_assignment_code")
+  @@index([assignmentId], map: "idx_vendor_branches_assignment")
+  @@map("vendor_branches")
+}
+
+/// A Sales Rep assigned to a Vendor Branch. `userId` is a VENDOR-role User of
+/// the branch's vendor company. The rep record is shared platform-wide; the
+/// assignment to a branch is this contractor's own.
+model VendorBranchContact {
+  branchId  String   @map("branch_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  branch VendorBranch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([branchId, userId])
+  @@index([userId], map: "idx_vendor_branch_contacts_user")
+  @@map("vendor_branch_contacts")
 }
 
 model CompanyDocument {

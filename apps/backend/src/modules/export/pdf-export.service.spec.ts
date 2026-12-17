@@ -431,6 +431,41 @@ describe('PdfExportService', () => {
       expect(result).toEqual({ url: 'https://signed.url/exports/test.pdf' });
     });
 
+    it('renders summary rows above the total row (FOR-424)', async () => {
+      const PDFDocument = require('pdfkit');
+      const doc = mockDocWith({});
+      PDFDocument.mockImplementationOnce(() => doc);
+
+      await service.exportInvoicePDF({
+        ...baseOptions,
+        summaryRows: [
+          { label: 'Subtotal', value: '$250' },
+          { label: 'Shipping', value: '$50' },
+        ],
+        totalRow: { label: 'Total', value: '$300' },
+      });
+
+      const labels = (doc.text as jest.Mock).mock.calls.map((c) => c[0]);
+      const order = ['Subtotal', '$250', 'Shipping', '$50', 'Total', '$300'].map((l) =>
+        labels.indexOf(l),
+      );
+      expect(order.every((i) => i >= 0)).toBe(true);
+      expect([...order].sort((a, b) => a - b)).toEqual(order);
+    });
+
+    it('draws no summary rows without a total row', async () => {
+      const PDFDocument = require('pdfkit');
+      const doc = mockDocWith({});
+      PDFDocument.mockImplementationOnce(() => doc);
+
+      await service.exportInvoicePDF({
+        ...baseOptions,
+        summaryRows: [{ label: 'Subtotal', value: '$250' }],
+      });
+
+      expect((doc.text as jest.Mock).mock.calls.map((c) => c[0])).not.toContain('Subtotal');
+    });
+
     it('handles empty rows', async () => {
       const options: InvoiceExportOptions = { ...baseOptions, rows: [] };
       const result = await service.exportInvoicePDF(options);

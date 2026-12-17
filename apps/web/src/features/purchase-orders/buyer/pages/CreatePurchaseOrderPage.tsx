@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 
 import { ROUTES } from '@/app/route-config';
+import { usePermissions } from '@/shared/role/usePermissions';
 
 import {
   useProjectsList,
@@ -40,6 +41,7 @@ export default function CreatePurchaseOrderPage() {
   const location = useLocation();
   const routeState = (location.state as RouteState) ?? {};
   const { rfqSource } = routeState;
+  const { has } = usePermissions();
 
   const { data: sourceRfq, isError: sourceRfqError } = useSourceRfq(rfqSource?.rfqId);
   const rfqDefaults = useMemo(
@@ -121,6 +123,7 @@ export default function CreatePurchaseOrderPage() {
       lockedFields={lockedFields}
       creationMode={routeState.mode ?? 'manual'}
       defaultTermsAndConditions={defaultTermsAndConditions}
+      branchPicker={has('vendor.branch.read')}
     />
   );
 }

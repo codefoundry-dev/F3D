@@ -64,7 +64,7 @@ function PriorityCell({
   onChange: (v: MrPriorityToggle) => void;
 }) {
   const { t } = useTranslation('materialRequests');
-  const base = 'px-3 py-1.5 text-xs transition-colors';
+  const base = 'px-2 py-1.5 text-xs transition-colors';
   const active = 'bg-foreground font-medium text-background';
   const inactive = 'bg-card text-foreground hover:bg-accent/50';
   return (
@@ -350,23 +350,27 @@ export function StepMaterialDetails({
     <div className="p-5 sm:p-6" data-testid="mr-details-step">
       {needByAll}
       <ScrollTable className="rounded-lg border border-border bg-card">
-        <table className="w-full min-w-[1080px] text-sm">
+        {/* Fixed layout: the input columns keep the widths below (810px in all)
+            and Material takes the rest, at least 164px, so a long name wraps
+            onto 2-3 lines, not one word per line (FOR-428). All 8 columns fit
+            from about 1280px of browser width. */}
+        <table className="w-full min-w-[974px] table-fixed text-sm">
           <thead>
             <tr className="border-b border-border bg-[hsl(var(--table-header))] text-left text-[hsl(var(--table-header-foreground))]">
               <th className={TH}>{t('materialDetails.colMaterial')}</th>
-              <th className={`${TH} w-[90px]`}>{t('materialDetails.unit')}</th>
-              <th className={`${TH} w-[150px]`}>
+              <th className={`${TH} w-[60px]`}>{t('materialDetails.unit')}</th>
+              <th className={`${TH} w-[138px]`}>
                 {t('materialDetails.quantityNeeded')}
                 <RequiredMark />
               </th>
-              <th className={`${TH} w-[170px]`}>{t('materialDetails.priority')}</th>
-              <th className={`${TH} w-[160px]`}>{t('materialDetails.needByDate')}</th>
-              <th className={`${TH} w-[130px]`}>{t('materialDetails.deliveryTime')}</th>
-              <th className={`${TH} w-[210px]`}>
+              <th className={`${TH} w-[128px]`}>{t('materialDetails.priority')}</th>
+              <th className={`${TH} w-[136px]`}>{t('materialDetails.needByDate')}</th>
+              <th className={`${TH} w-[120px]`}>{t('materialDetails.deliveryTime')}</th>
+              <th className={`${TH} w-[176px]`}>
                 {t('materialDetails.deliveryAddress')}
                 <RequiredMark />
               </th>
-              <th className={`${TH} w-[70px]`}>{t('materialDetails.colNotes')}</th>
+              <th className={`${TH} w-[52px]`}>{t('materialDetails.colNotes')}</th>
             </tr>
           </thead>
           <tbody>

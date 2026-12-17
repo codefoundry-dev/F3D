@@ -8,6 +8,7 @@ import { AxiosRequestConfig } from 'axios';
 import { getApiClient } from '../client';
 
 import { PURCHASE_ORDERS_PATHS } from './paths';
+import type { DocumentVendorBranch } from './rfqs';
 import type { PaginationMeta } from './users';
 
 // ── Request interfaces ───────────────────────────────────────────────────────
@@ -58,6 +59,8 @@ export interface CreatePurchaseOrderInput {
   documentName?: string;
   projectId: string;
   vendorId?: string;
+  /** One of the company's own branches of `vendorId` (FOR-418). `null` clears it on update. */
+  vendorBranchId?: string | null;
   /**
    * Source bulk order for a drawdown PO (US 5.09). When set together with
    * `sourceOfCreation: 'BULK_DRAWDOWN'`, each line item's `bulkOrderLineItemId`
@@ -76,6 +79,8 @@ export interface CreatePurchaseOrderInput {
   pickUpPersonName?: string;
   pickUpPersonPhone?: string;
   paymentTermsDays?: number;
+  /** Shipping cost, added to the PO total (FOR-424). `null` clears it on update. */
+  shippingAmount?: number | null;
   costCode?: string;
   deadlineStart?: string;
   deadlineEnd?: string;
@@ -159,6 +164,10 @@ export interface PoLineItemDetail {
   /** Catalogue image of the linked material; null for free-text lines or no image. */
   imageUrl?: string | null;
   materialCode: string | null;
+  /** Internal ID (`FT-000123`) of the Master Catalogue item; null for a free-text line or a private material. */
+  internalId?: string | null;
+  /** Company Code of a company's private material; null for a Master Catalogue item or a free-text line. */
+  companyCode?: string | null;
   description: string | null;
   quantityOrdered: number;
   quantityDelivered: number;
@@ -211,6 +220,8 @@ export interface PoDetail {
   subtotal: number | null;
   discountAmount: number | null;
   taxAmount: number | null;
+  /** Shipping cost, counted in totalAmount (FOR-424). */
+  shippingAmount?: number | null;
   totalAmount: number | null;
   paymentTermsDays: number | null;
   costCode: string | null;
@@ -234,9 +245,13 @@ export interface PoDetail {
   rfqId: string | null;
   approvedBy: { id: string; name: string } | null;
   createdBy: { id: string; name: string };
+  /** Raisers of the material requests the PO came from (FOR-424); empty when none. */
+  requestedBy?: Array<{ id: string; name: string }>;
   lastModifiedBy: { id: string; name: string } | null;
   /** Null for a SPLIT parent (vendorless consolidated award). */
   vendor: { id: string; name: string } | null;
+  /** The Vendor Branch the PO is addressed to (FOR-418). */
+  vendorBranch?: DocumentVendorBranch | null;
   company: { id: string; name: string };
   lineItems: PoLineItemDetail[];
   documents: PoDocumentDetail[];

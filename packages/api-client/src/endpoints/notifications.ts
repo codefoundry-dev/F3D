@@ -27,6 +27,8 @@ export type NotificationType =
   | 'INVOICE_APPROVAL_UNROUTABLE'
   | 'MATERIAL_REQUEST_PENDING_APPROVAL'
   | 'MATERIAL_REQUEST_APPROVAL_UNROUTABLE'
+  // The nomination was changed or withdrawn (FOR-427); any approvable document.
+  | 'APPROVAL_NO_LONGER_NEEDED'
   | 'PAYMENT_DUE'
   | 'PAYMENT_OVERDUE'
   // Daily overdue reminders (FOR-394), deep-linked via entityType/entityId.

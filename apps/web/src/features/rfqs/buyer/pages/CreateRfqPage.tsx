@@ -5,6 +5,7 @@ import {
   uploadRfqDocument,
   type RfqAvailabilityResult,
   type RfqDetail,
+  type VendorBranch,
 } from '@forethread/api-client';
 import { useTranslation } from '@forethread/i18n';
 import { Stepper, scrollToFirstInvalid, useWizardChrome } from '@forethread/po-shared';
@@ -26,6 +27,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/app/route-config';
 import { useConfirmedBoms } from '@/features/doc-intelligence';
 import { applyNeedByDefault, trackNeedByOverrides } from '@/shared/need-by/lineNeedBy';
+import { usePermissions } from '@/shared/role/usePermissions';
 
 import {
   autoCoverAllocations,
@@ -86,6 +88,7 @@ function buildPayload(
   vendorIds: string[],
   salesRepIds: string[],
   message: string,
+  vendorBranches: Record<string, VendorBranch>,
 ): SaveRfqDraftValues {
   const payload: SaveRfqDraftValues = {
     projectId: basicInfo.projectIds[0],
@@ -109,6 +112,11 @@ function buildPayload(
   if (message.trim()) payload.message = message.trim();
   if (vendorIds.length > 0) payload.vendorIds = vendorIds;
   if (salesRepIds.length > 0) payload.salesRepIds = salesRepIds;
+  // The branch each vendor is addressed at (FOR-418). Always sent, so clearing
+  // a branch on a saved draft sticks.
+  payload.vendorBranches = vendorIds
+    .filter((vendorId) => vendorBranches[vendorId])
+    .map((vendorId) => ({ vendorId, branchId: vendorBranches[vendorId].id }));
 
   if (items.length > 0) {
     payload.lineItems = items.map((item) => {
@@ -182,6 +190,9 @@ export default function CreateRfqPage() {
   const [basicInfo, setBasicInfo] = useState<WizardBasicInfo>(EMPTY_BASIC_INFO);
   const [vendorIds, setVendorIds] = useState<string[]>([]);
   const [salesRepIds, setSalesRepIds] = useState<string[]>([]);
+  // The branch chosen for a vendor (FOR-418), by vendor company id.
+  const [vendorBranches, setVendorBranches] = useState<Record<string, VendorBranch>>({});
+  const canPickBranch = usePermissions().has('vendor.branch.read');
   const [items, setItems] = useState<WizardLineItem[]>([]);
   const [message, setMessage] = useState('');
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
@@ -255,6 +266,11 @@ export default function CreateRfqPage() {
       .map(resolvedToListItem);
     return [...vendors, ...stubs];
   }, [vendors, vendorIds, vendorPicker.extraSelected]);
+
+  const branchIdByVendor = useMemo(
+    () => Object.fromEntries(Object.entries(vendorBranches).map(([id, b]) => [id, b.id])),
+    [vendorBranches],
+  );
 
   const selectedProjects = useMemo(
     () =>
@@ -339,7 +355,7 @@ export default function CreateRfqPage() {
   const isSaving = saveDraft.isPending || updateDraft.isPending;
 
   const persist = async (): Promise<RfqDetail> => {
-    const payload = buildPayload(basicInfo, items, vendorIds, salesRepIds, message);
+    const payload = buildPayload(basicInfo, items, vendorIds, salesRepIds, message, vendorBranches);
     if (draftId) {
       const { projectId: _omit, ...patch } = payload;
       void _omit;
@@ -689,6 +705,15 @@ export default function CreateRfqPage() {
                   onAddAll={vendorPicker.addAll}
                   isAddingAll={vendorPicker.isAddingAll}
                   extraSelected={vendorPicker.extraSelected}
+                  branchByVendor={branchIdByVendor}
+                  onBranchChange={
+                    canPickBranch
+                      ? (vendorId, branch) =>
+                          setVendorBranches(({ [vendorId]: _previous, ...rest }) =>
+                            branch ? { ...rest, [vendorId]: branch } : rest,
+                          )
+                      : undefined
+                  }
                   error={errors.vendorIds ? t('create.vendors.selectAtLeastOne') : undefined}
                 />
               </WizardAccordion>
@@ -734,6 +759,7 @@ export default function CreateRfqPage() {
               vendors={reviewVendors}
               selectedVendorIds={vendorIds}
               selectedRepIds={salesRepIds}
+              vendorBranches={vendorBranches}
               attachments={attachments}
               onAttachmentsChange={setAttachments}
               message={message}

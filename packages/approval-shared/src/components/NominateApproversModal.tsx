@@ -4,6 +4,7 @@ import {
   Button,
   Checkbox,
   GridModal,
+  RadioButton,
   RadioGroup,
   Spinner,
   cn,
@@ -12,11 +13,11 @@ import {
 import UsersGroupIcon from '@forethread/ui-components/assets/icons/users-group.svg?react';
 import { useMemo, useState } from 'react';
 
-import { useAddNominations, useApproverPool } from '../hooks/useApproverPool';
+import { useAddNominations, useApproverPool, useChangeNomination } from '../hooks/useApproverPool';
 import { useRoleLabel } from '../hooks/useRoleLabel';
 import { hasMonetaryCap } from '../utils/threshold';
 
-type NominateMode = 'submit' | 'add';
+type NominateMode = 'submit' | 'add' | 'change';
 type NotifyChoice = 'everyone' | 'selected';
 
 export interface NominateApproversModalProps {
@@ -24,7 +25,7 @@ export interface NominateApproversModalProps {
   /**
    * Null in `submit` mode only: the document does not exist yet, so the
    * *prospective* Pool is shown instead (FOR-347 — the MR wizard creates and
-   * submits in one call). `add` mode always has a real document.
+   * submits in one call). The other modes always have a real document.
    */
   entityId: string | null;
   /**
@@ -34,8 +35,13 @@ export interface NominateApproversModalProps {
    *
    * `add` — nominating further people on a document already pending (FOR-308).
    * The modal owns the mutation.
+   *
+   * `change` — asking one person instead of a current nominee, named by
+   * `replacing` (FOR-427). The modal owns the mutation.
    */
   mode: NominateMode;
+  /** `change` mode only: the nominee being replaced. */
+  replacing?: { userId: string; name: string };
   onClose: () => void;
   /** `submit` mode only. Empty array means "notify everyone in the pool". */
   onConfirm?: (nomineeIds: string[]) => void;
@@ -73,6 +79,7 @@ export function NominateApproversModal({
   entityType,
   entityId,
   mode,
+  replacing,
   onClose,
   onConfirm,
   isSubmitting = false,
@@ -85,8 +92,9 @@ export function NominateApproversModal({
     amount: mode === 'submit' ? previewAmount : undefined,
     prospective: entityId === null,
   });
-  // Only exercised in `add` mode, which always has a real entity id.
+  // Only exercised in `add` / `change` mode, which always have a real entity id.
   const addNominations = useAddNominations(entityType, entityId ?? '');
+  const changeNomination = useChangeNomination(entityType, entityId ?? '');
 
   const [choice, setChoice] = useState<NotifyChoice>('everyone');
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -96,7 +104,7 @@ export function NominateApproversModal({
     [pool],
   );
 
-  // In `add` mode there is nothing to gain from re-picking an existing nominee —
+  // Once submitted there is nothing to gain from re-picking an existing nominee —
   // the server treats it as a no-op precisely so no one gets a duplicate email.
   const selectable = useMemo(
     () => (pool?.members ?? []).filter((m) => mode === 'submit' || !alreadyNominated.has(m.id)),
@@ -113,15 +121,18 @@ export function NominateApproversModal({
   };
 
   const isAdd = mode === 'add';
+  const isChange = mode === 'change';
   // "Notify everyone" is meaningless once the document is already routed — in
-  // `add` mode the whole point is naming someone new.
-  const effectiveChoice: NotifyChoice = isAdd ? 'selected' : choice;
+  // `add` and `change` mode the whole point is naming someone new.
+  const effectiveChoice: NotifyChoice = mode === 'submit' ? choice : 'selected';
   const nomineeIds = effectiveChoice === 'everyone' ? [] : [...selected];
   const nothingPicked = effectiveChoice === 'selected' && nomineeIds.length === 0;
 
   const handleConfirm = () => {
     if (nothingPicked) {
-      notificationService.error(t('nominateModal.selectAtLeastOne'));
+      notificationService.error(
+        t(isChange ? 'nominateModal.selectReplacement' : 'nominateModal.selectAtLeastOne'),
+      );
       return;
     }
     if (isAdd) {
@@ -132,6 +143,21 @@ export function NominateApproversModal({
         },
         onError: () => notificationService.error(t('nominees.addFailed')),
       });
+      return;
+    }
+    if (isChange && replacing) {
+      const [toUserId] = nomineeIds;
+      const to = selectable.find((m) => m.id === toUserId)?.name ?? '';
+      changeNomination.mutate(
+        { fromUserId: replacing.userId, toUserId },
+        {
+          onSuccess: () => {
+            notificationService.success(t('nominees.changed', { from: replacing.name, to }));
+            onClose();
+          },
+          onError: () => notificationService.error(t('nominees.changeFailed')),
+        },
+      );
       return;
     }
     onConfirm?.(nomineeIds);
@@ -154,7 +180,24 @@ export function NominateApproversModal({
     );
   }
 
-  const busy = isSubmitting || addNominations.isPending;
+  const busy = isSubmitting || addNominations.isPending || changeNomination.isPending;
+  const copy = {
+    submit: {
+      title: t('nominateModal.title'),
+      description: t(capBased ? 'nominateModal.description' : 'nominateModal.descriptionNoCap'),
+      confirm: t('nominateModal.submit'),
+    },
+    add: {
+      title: t('nominateModal.addTitle'),
+      description: t('nominateModal.addDescription'),
+      confirm: t('nominateModal.confirmAdd'),
+    },
+    change: {
+      title: t('nominateModal.changeTitle'),
+      description: t('nominateModal.changeDescription', { name: replacing?.name ?? '' }),
+      confirm: t('nominateModal.confirmChange'),
+    },
+  }[mode];
 
   return (
     <GridModal
@@ -162,14 +205,8 @@ export function NominateApproversModal({
       size="lg"
       scrollBody
       icon={<UsersGroupIcon className="h-6 w-6" />}
-      title={t(isAdd ? 'nominateModal.addTitle' : 'nominateModal.title')}
-      description={t(
-        isAdd
-          ? 'nominateModal.addDescription'
-          : capBased
-            ? 'nominateModal.description'
-            : 'nominateModal.descriptionNoCap',
-      )}
+      title={copy.title}
+      description={copy.description}
       actions={
         <>
           {/* Explicit onClick, never a type="submit" that morphs: a morphing
@@ -181,7 +218,7 @@ export function NominateApproversModal({
             onClick={handleConfirm}
             data-testid="nominate-modal-confirm"
           >
-            {t(isAdd ? 'nominateModal.confirmAdd' : 'nominateModal.submit')}
+            {copy.confirm}
           </Button>
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
             {t('nominateModal.cancel')}
@@ -195,7 +232,7 @@ export function NominateApproversModal({
         </div>
       ) : (
         <div className="flex flex-col gap-4 text-left">
-          {!isAdd && (
+          {mode === 'submit' && (
             <div>
               <RadioGroup
                 orientation="vertical"
@@ -232,13 +269,23 @@ export function NominateApproversModal({
                       effectiveChoice === 'everyone' && 'opacity-60',
                     )}
                   >
-                    <Checkbox
-                      size="sm"
-                      checked={effectiveChoice === 'selected' && selected.has(member.id)}
-                      disabled={effectiveChoice === 'everyone' || nominated}
-                      onChange={(on) => toggle(member, on)}
-                      label={member.name}
-                    />
+                    {isChange ? (
+                      <RadioButton
+                        size="sm"
+                        name="replacement-approver"
+                        checked={selected.has(member.id)}
+                        onChange={() => setSelected(new Set([member.id]))}
+                        label={member.name}
+                      />
+                    ) : (
+                      <Checkbox
+                        size="sm"
+                        checked={effectiveChoice === 'selected' && selected.has(member.id)}
+                        disabled={effectiveChoice === 'everyone' || nominated}
+                        onChange={(on) => toggle(member, on)}
+                        label={member.name}
+                      />
+                    )}
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {nominated ? t('nominateModal.alreadyNominated') : roleLabel(member)}
                     </span>

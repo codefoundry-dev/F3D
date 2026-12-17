@@ -152,6 +152,15 @@ export interface InvoicePoDelivery {
   plannedDeliveryDate: string | null;
 }
 
+/** The Vendor Branch a PO is addressed to, with where it is paid (FOR-418). */
+export interface InvoicePoBranch {
+  name: string;
+  code: string;
+  bankAccountName: string | null;
+  bankBsb: string | null;
+  bankAccountNumber: string | null;
+}
+
 /** The resolved (or candidate) purchase order, header-level. */
 export interface InvoiceMatchedPo {
   id: string;
@@ -159,6 +168,8 @@ export interface InvoiceMatchedPo {
   status: string;
   vendorId: string | null;
   vendorName: string | null;
+  /** The branch the PO went to, with its payment details (FOR-418). */
+  vendorBranch?: InvoicePoBranch | null;
   projectId: string;
   projectName: string | null;
   currency: string;

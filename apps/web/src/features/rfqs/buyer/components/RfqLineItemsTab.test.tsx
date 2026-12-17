@@ -12,6 +12,14 @@ vi.mock('@forethread/api-client', () => ({
   deleteLineItem: mockDeleteLineItem,
   updateLineItem: mockUpdateLineItem,
 }));
+// The control has its own test; here it is one button that swaps in "m-hpm".
+vi.mock('./create/SuggestedAlternatives', () => ({
+  useSuggestedAlternatives: (items: Array<{ materialId?: string | null }>) =>
+    new Map(items.filter((i) => i.materialId).map((i) => [i.materialId, {}])),
+  SuggestedAlternativesControl: (props: { testId: string; onSwap: (a: object) => void }) => (
+    <button data-testid={props.testId} onClick={() => props.onSwap({ id: 'm-hpm' })} />
+  ),
+}));
 
 vi.mock('@forethread/ui-components', async () => ({
   InlineEditCell: (
@@ -98,6 +106,23 @@ describe('RfqLineItemsTab', () => {
     expect(screen.getByText('lineItemsTab.materialName')).toBeInTheDocument();
     expect(screen.getByText('lineItemsTab.qty')).toBeInTheDocument();
     expect(screen.getByText('lineItemsTab.uom')).toBeInTheDocument();
+  });
+
+  it('swaps a Suggested Alternative in on a draft line, and offers none once sent (FOR-416)', async () => {
+    mockUpdateLineItem.mockResolvedValue({});
+    const lines = [{ ...MOCK_LINE_ITEMS[0], materialId: 'm-clipsal' }, MOCK_LINE_ITEMS[1]];
+    const { unmount } = renderWithQuery(
+      <RfqLineItemsTab rfqId="rfq-1" lineItems={lines} layout="page" isDraft />,
+    );
+    expect(screen.queryByTestId('line-alternatives-LI-002')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('line-alternatives-LI-001'));
+    await vi.waitFor(() =>
+      expect(mockUpdateLineItem).toHaveBeenCalledWith('rfq-1', 'LI-001', { materialId: 'm-hpm' }),
+    );
+    unmount();
+
+    renderWithQuery(<RfqLineItemsTab rfqId="rfq-1" lineItems={lines} layout="page" />);
+    expect(screen.queryByTestId('line-alternatives-LI-001')).not.toBeInTheDocument();
   });
 
   it('does not render the project or description columns', () => {
@@ -229,5 +254,34 @@ describe('RfqLineItemsTab', () => {
       expect(mockToast.error).toHaveBeenCalledWith('lineItemsTab.costCodeSaveError');
       expect(screen.getByTestId('rfq-line-cost-code-LI-001')).toHaveTextContent('CC-01');
     });
+  });
+
+  it('shows the Internal ID of a catalogue line and a dash for a free-text line (FOR-408)', () => {
+    renderWithQuery(
+      <RfqLineItemsTab
+        rfqId="rfq-1"
+        layout="page"
+        lineItems={[
+          { ...MOCK_LINE_ITEMS[0], internalId: 'FT-000123' },
+          { ...MOCK_LINE_ITEMS[1], internalId: null },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('lineItemsTab.itemCode')).toBeInTheDocument();
+    expect(screen.getByTestId('rfq-line-internal-id-LI-001')).toHaveTextContent('FT-000123');
+    expect(screen.getByTestId('rfq-line-internal-id-LI-002')).toHaveTextContent('-');
+  });
+
+  it("shows the Company Code of a line for a company's private material (FOR-409)", () => {
+    renderWithQuery(
+      <RfqLineItemsTab
+        rfqId="rfq-1"
+        layout="page"
+        lineItems={[{ ...MOCK_LINE_ITEMS[0], internalId: null, companyCode: 'MAT-000007' }]}
+      />,
+    );
+
+    expect(screen.getByTestId('rfq-line-internal-id-LI-001')).toHaveTextContent('MAT-000007');
   });
 });

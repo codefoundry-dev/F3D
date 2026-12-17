@@ -703,7 +703,7 @@ function QuoteLineItemsTab({
         </tbody>
         <tfoot>
           <tr className="bg-[#F2F2F2]">
-            <td colSpan={colCount} className="px-3 py-3">
+            <td colSpan={colCount} className="px-3 py-3 md:py-2">
               <div className="flex flex-wrap items-center gap-x-10 gap-y-2">
                 <div>
                   <div className="text-sm text-foreground">{t('quoteResponseDetail.delivery')}</div>

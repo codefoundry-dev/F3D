@@ -105,6 +105,48 @@ describe('EditMaterialCorePage', () => {
     expect(screen.getByTestId('material-form-price')).toHaveValue('42.50');
   });
 
+  describe('Base Unit (FOR-411)', () => {
+    it("labels a Master Catalogue item's unit as its Base Unit", async () => {
+      mockedGet.mockResolvedValue(material({ companyId: null, uom: 'sheet' }));
+      renderPage();
+
+      expect(await screen.findByText('Base Unit')).toBeInTheDocument();
+      expect(screen.getByTestId('material-form-base-unit-hint')).toHaveTextContent(
+        'The one unit this item is counted in',
+      );
+      expect(screen.queryByText('Unit of Measure')).not.toBeInTheDocument();
+    });
+
+    it('says so when the stored unit is not in the unit list, and still saves other fields', async () => {
+      mockedGet.mockResolvedValue(material({ companyId: null, uom: '4ft' }));
+      mockedUpdate.mockResolvedValue(material({ companyId: null, uom: '4ft' }));
+      renderPage();
+
+      const hint = await screen.findByTestId('material-form-base-unit-hint');
+      expect(hint).toHaveTextContent('"4ft" is not in the unit list');
+      expect(hint).toHaveAttribute('role', 'alert');
+
+      fireEvent.change(screen.getByTestId('material-form-name'), {
+        target: { value: 'Renamed Sheet' },
+      });
+      fireEvent.click(screen.getByTestId('edit-material-core-submit'));
+
+      // The old unit goes back unchanged: nothing is lost by editing another field.
+      await waitFor(() => expect(mockedUpdate).toHaveBeenCalledTimes(1));
+      const [, input] = mockedUpdate.mock.calls[0] as [string, apiClient.UpdateMaterialInput];
+      expect(input.uom).toBe('4ft');
+    });
+
+    it("keeps a private material's unit as a plain Unit of Measure", async () => {
+      permissionSet.current = new Set(['material.update']);
+      mockedGet.mockResolvedValue(material({ companyId: 'comp-1', status: 'PRIVATE', uom: '4ft' }));
+      renderPage();
+
+      expect(await screen.findByText('Unit of Measure')).toBeInTheDocument();
+      expect(screen.queryByTestId('material-form-base-unit-hint')).not.toBeInTheDocument();
+    });
+  });
+
   it('submits ONLY the Core-identification fields (no dimensions / properties)', async () => {
     mockedGet.mockResolvedValue(material());
     mockedUpdate.mockResolvedValue(material());

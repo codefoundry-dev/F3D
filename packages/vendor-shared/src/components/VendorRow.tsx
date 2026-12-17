@@ -28,10 +28,10 @@ export function VendorRow({ vendor, actions, onView, onEdit }: VendorRowProps) {
 
   return (
     <tr className="hover:bg-accent/50 transition-colors">
-      <td className="px-6 py-4 text-foreground pl-14">{vendor.contactName ?? '\u2014'}</td>
-      <td className="px-4 py-4 text-muted-foreground">{vendor.contactEmail ?? '\u2014'}</td>
-      <td className="px-4 py-4 text-muted-foreground">{vendor.contactPhone ?? '\u2014'}</td>
-      <td className="px-4 py-4">
+      <td className="px-6 py-4 md:py-2 text-foreground pl-14">{vendor.contactName ?? '\u2014'}</td>
+      <td className="px-4 py-4 md:py-2 text-muted-foreground">{vendor.contactEmail ?? '\u2014'}</td>
+      <td className="px-4 py-4 md:py-2 text-muted-foreground">{vendor.contactPhone ?? '\u2014'}</td>
+      <td className="px-4 py-4 md:py-2">
         <Badge
           className={cn(
             'rounded',
@@ -41,10 +41,10 @@ export function VendorRow({ vendor, actions, onView, onEdit }: VendorRowProps) {
           {t(`statuses.${vendor.status}` as 'statuses.INVITED')}
         </Badge>
       </td>
-      <td className="px-4 py-4 text-muted-foreground">
+      <td className="px-4 py-4 md:py-2 text-muted-foreground">
         {new Date(vendor.assignedAt).toLocaleDateString('en-US', DATE_FORMAT_OPTIONS)}
       </td>
-      <td className="px-4 py-4">
+      <td className="px-4 py-4 md:py-2">
         <div className="flex items-center justify-end gap-1">
           <button
             type="button"

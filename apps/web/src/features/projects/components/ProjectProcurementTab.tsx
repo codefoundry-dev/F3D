@@ -78,7 +78,7 @@ function RfqSection({ projectId, t }: { projectId: string; t: TranslationFn }) {
           <tbody>
             {items.map((rfq) => (
               <tr key={rfq.id} className="border-t border-border hover:bg-muted/30">
-                <td className="px-4 py-3">
+                <td className="px-4 py-3 md:py-2">
                   <Link
                     to={ROUTES.rfqDetail.replace(':id', rfq.id)}
                     className="font-medium text-primary hover:underline whitespace-nowrap"
@@ -86,7 +86,7 @@ function RfqSection({ projectId, t }: { projectId: string; t: TranslationFn }) {
                     {rfq.rfqNumber ?? '-'}
                   </Link>
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-3 md:py-2">
                   <StatusBadge
                     colorMap={RFQ_STATUS_COLORS}
                     status={rfq.status}
@@ -95,13 +95,13 @@ function RfqSection({ projectId, t }: { projectId: string; t: TranslationFn }) {
                     })}
                   />
                 </td>
-                <td className="px-4 py-3 text-muted-foreground">{rfq.lineItems}</td>
-                <td className="px-4 py-3 text-muted-foreground">{rfq.invitedVendors}</td>
-                <td className="px-4 py-3 text-muted-foreground">{rfq.recQuotes}</td>
-                <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                <td className="px-4 py-3 md:py-2 text-muted-foreground">{rfq.lineItems}</td>
+                <td className="px-4 py-3 md:py-2 text-muted-foreground">{rfq.invitedVendors}</td>
+                <td className="px-4 py-3 md:py-2 text-muted-foreground">{rfq.recQuotes}</td>
+                <td className="px-4 py-3 md:py-2 text-muted-foreground whitespace-nowrap">
                   {formatShortDate(rfq.createdDate)}
                 </td>
-                <td className="px-4 py-3 text-muted-foreground">{rfq.createdBy}</td>
+                <td className="px-4 py-3 md:py-2 text-muted-foreground">{rfq.createdBy}</td>
               </tr>
             ))}
           </tbody>
@@ -146,7 +146,7 @@ function PoSection({ projectId, t }: { projectId: string; t: TranslationFn }) {
           <tbody>
             {items.map((po) => (
               <tr key={po.id} className="border-t border-border hover:bg-muted/30">
-                <td className="px-4 py-3">
+                <td className="px-4 py-3 md:py-2">
                   <Link
                     to={ROUTES.purchaseOrderDetail.replace(':id', po.id)}
                     className="font-medium text-primary hover:underline whitespace-nowrap"
@@ -154,13 +154,13 @@ function PoSection({ projectId, t }: { projectId: string; t: TranslationFn }) {
                     {po.poNumber ?? '-'}
                   </Link>
                 </td>
-                <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                <td className="px-4 py-3 md:py-2 text-muted-foreground whitespace-nowrap">
                   {po.poType
                     ? tPo(`poTypes.${po.poType}`, { defaultValue: humanizeStatus(po.poType) })
                     : '-'}
                 </td>
-                <td className="px-4 py-3 text-foreground">{po.vendorName ?? '-'}</td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-3 md:py-2 text-foreground">{po.vendorName ?? '-'}</td>
+                <td className="px-4 py-3 md:py-2">
                   <StatusBadge
                     colorMap={PO_STATUS_COLORS}
                     status={po.status}
@@ -169,11 +169,11 @@ function PoSection({ projectId, t }: { projectId: string; t: TranslationFn }) {
                     })}
                   />
                 </td>
-                <td className="px-4 py-3 text-muted-foreground">{po.lineItemCount}</td>
-                <td className="px-4 py-3 text-foreground whitespace-nowrap">
+                <td className="px-4 py-3 md:py-2 text-muted-foreground">{po.lineItemCount}</td>
+                <td className="px-4 py-3 md:py-2 text-foreground whitespace-nowrap">
                   {formatMoney(po.totalAmount, po.currency)}
                 </td>
-                <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                <td className="px-4 py-3 md:py-2 text-muted-foreground whitespace-nowrap">
                   {formatShortDate(po.createdDate)}
                 </td>
               </tr>

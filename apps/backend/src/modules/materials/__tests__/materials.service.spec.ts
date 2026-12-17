@@ -14,6 +14,7 @@ const mockPrisma = {
     findMany: jest.fn(),
     findFirst: jest.fn(),
     findUnique: jest.fn(),
+    findUniqueOrThrow: jest.fn(),
     count: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
@@ -28,6 +29,7 @@ const mockPrisma = {
   rfqLineItem: { count: jest.fn() },
   quoteResponseLineItem: { count: jest.fn() },
   bomItem: { count: jest.fn() },
+  supplierListing: { count: jest.fn() },
   materialListItem: { count: jest.fn(), createMany: jest.fn(), deleteMany: jest.fn() },
   materialList: {
     findFirst: jest.fn(),
@@ -98,6 +100,8 @@ describe('MaterialsService', () => {
     // unless a test overrides these.
     mockPrisma.materialFavourite.findMany.mockResolvedValue([]);
     mockPrisma.materialFavourite.findUnique.mockResolvedValue(null);
+    // The Internal ID is read back after a create (a database trigger assigns it).
+    mockPrisma.material.findUniqueOrThrow.mockResolvedValue({ internalId: null });
     // Default: no usage history — recently/frequently used resolve to [].
     mockPrisma.materialUsage.findMany.mockResolvedValue([]);
   });
@@ -287,7 +291,79 @@ describe('MaterialsService', () => {
       );
 
       const where = mockPrisma.material.findMany.mock.calls[0][0].where;
-      expect(where.name).toEqual({ contains: 'steel', mode: 'insensitive' });
+      expect(where.OR).toEqual([
+        { name: { contains: 'steel', mode: 'insensitive' } },
+        { internalId: { contains: 'steel', mode: 'insensitive' } },
+      ]);
+    });
+
+    it('finds an item by its Internal ID, keeping the visibility rules (FOR-408)', async () => {
+      await service.listMaterials(
+        { page: 1, take: 25, skip: 0, search: ' ft-000123 ' } as never,
+        companyAdmin,
+      );
+
+      // The first read looks for merged-away items with that ID; the list is the second.
+      const where = mockPrisma.material.findMany.mock.calls[1][0].where;
+      expect(where.OR).toContainEqual({
+        internalId: { contains: 'ft-000123', mode: 'insensitive' },
+      });
+      // Visibility stays in AND, so the search cannot widen what the user sees.
+      expect(where.AND).toHaveLength(1);
+    });
+
+    it('finds the surviving item by the Internal ID of an item merged into it (FOR-415)', async () => {
+      mockPrisma.material.findMany.mockResolvedValueOnce([
+        { mergedIntoId: 'm-keep' },
+        { mergedIntoId: 'm-keep' },
+      ]);
+
+      await service.listMaterials(
+        { page: 1, take: 25, skip: 0, search: 'FT-000123' } as never,
+        companyAdmin,
+      );
+
+      const [lookup, list] = mockPrisma.material.findMany.mock.calls.map(([args]) => args.where);
+      expect(lookup).toEqual({
+        mergedIntoId: { not: null },
+        internalId: { contains: 'FT-000123', mode: 'insensitive' },
+      });
+      expect(list.OR).toContainEqual({ id: { in: ['m-keep'] } });
+      // The survivor is still subject to what the user may see.
+      expect(list.AND).toHaveLength(1);
+    });
+
+    it('never lists an item that was merged away, and looks no ID up for a plain word', async () => {
+      await service.listMaterials(
+        { page: 1, take: 25, skip: 0, search: 'steel' } as never,
+        superAdmin,
+      );
+
+      expect(mockPrisma.material.findMany).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.material.findMany.mock.calls[0][0].where.mergedIntoId).toBeNull();
+    });
+
+    it('returns the Internal ID on each listed item (FOR-408)', async () => {
+      const now = new Date('2026-03-01T10:00:00Z');
+      mockPrisma.material.findMany.mockResolvedValue([
+        {
+          id: 'm-1',
+          name: 'Steel Rebar',
+          category: { id: 'cat-1', name: 'Steel' },
+          internalId: 'FT-000123',
+          pricePerUnit: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]);
+      mockPrisma.material.count.mockResolvedValue(1);
+
+      const result = await service.listMaterials(
+        { page: 1, take: 25, skip: 0 } as never,
+        superAdmin,
+      );
+
+      expect(result.items[0].internalId).toBe('FT-000123');
     });
 
     it('sorts by createdAt when specified', async () => {
@@ -306,6 +382,17 @@ describe('MaterialsService', () => {
       // nameCi = lower(name): true A->Z regardless of the column's collation.
       const orderBy = mockPrisma.material.findMany.mock.calls[0][0].orderBy;
       expect(orderBy).toEqual({ nameCi: 'asc' });
+    });
+
+    it('unitNotInList keeps only Master Catalogue items whose unit is not on the list', async () => {
+      await service.listMaterials(
+        { page: 1, take: 25, skip: 0, unitNotInList: true } as never,
+        superAdmin,
+      );
+
+      const where = mockPrisma.material.findMany.mock.calls[0][0].where;
+      expect(where.companyId).toBeNull();
+      expect(where.uom.notIn).toEqual(expect.arrayContaining(['ea', 'm', 'kg']));
     });
 
     it('falls back to case-insensitive name sort for unknown sortBy', async () => {
@@ -342,7 +429,24 @@ describe('MaterialsService', () => {
         uoms: ['bag', 'ton'],
         materialTypes: [],
         countriesOfOrigin: [],
+        unitsToFix: 0,
       });
+      // Only the super admin fixes units, so nobody else is given the count.
+      expect(mockPrisma.material.count).not.toHaveBeenCalled();
+    });
+
+    it('counts, for the super admin, the Master Catalogue items whose unit is not on the list', async () => {
+      mockPrisma.material.findMany.mockResolvedValue([]);
+      mockPrisma.material.count.mockResolvedValue(2);
+
+      const result = await service.getFacets(superAdmin);
+
+      expect(result.unitsToFix).toBe(2);
+      const where = mockPrisma.material.count.mock.calls[0][0].where;
+      expect(where.companyId).toBeNull();
+      expect(where.status).toBe(MaterialStatus.PUBLIC);
+      expect(where.uom.notIn).toEqual(expect.arrayContaining(['ea', 'm', 'drum']));
+      expect(where.uom.notIn).not.toContain('4ft');
     });
 
     it('runs one DISTINCT query per facet, scoped to the user visibility envelope', async () => {
@@ -414,6 +518,7 @@ describe('MaterialsService', () => {
         { name: { contains: 'test', mode: 'insensitive' } },
         { upc: { contains: 'test', mode: 'insensitive' } },
         { manufacturer: { contains: 'test', mode: 'insensitive' } },
+        { internalId: { contains: 'test', mode: 'insensitive' } },
       ]);
     });
 
@@ -568,14 +673,63 @@ describe('MaterialsService', () => {
         updatedAt: now,
       });
 
+      // The database assigns the Internal ID after the insert (FOR-408).
+      mockPrisma.material.findUniqueOrThrow.mockResolvedValue({ internalId: 'FT-000124' });
+
       const result = await service.createMaterial(dto as never, superAdmin);
       expect(result.status).toBe(MaterialStatus.PUBLIC);
       expect(result.id).toBe('m-new');
+      expect(result.internalId).toBe('FT-000124');
+      expect(mockPrisma.material.findUniqueOrThrow).toHaveBeenCalledWith({
+        where: { id: 'm-new' },
+        select: { internalId: true, sku: true },
+      });
 
       const createData = mockPrisma.material.create.mock.calls[0][0].data;
       expect(createData.status).toBe(MaterialStatus.PUBLIC);
       // A SuperAdmin create is a PUBLIC, shared catalogue row (no owning company).
       expect(createData.companyId).toBeNull();
+    });
+
+    const created = (uom: string, companyId: string | null) => ({
+      id: 'm-new',
+      name: 'New Material',
+      category: { id: 'cat-1', name: 'Steel' },
+      uom,
+      status: companyId === null ? MaterialStatus.PUBLIC : MaterialStatus.PRIVATE,
+      companyId,
+      createdAt: new Date('2026-03-01T10:00:00Z'),
+      updatedAt: new Date('2026-03-01T10:00:00Z'),
+    });
+
+    it("stores a Master Catalogue item's Base Unit as its code from the unit list", async () => {
+      mockPrisma.material.findFirst.mockResolvedValue(null);
+      mockPrisma.materialCategory.findUnique.mockResolvedValue({ id: 'cat-1' });
+      mockPrisma.material.create.mockResolvedValue(created('m', null));
+
+      await service.createMaterial({ ...dto, uom: ' Metres ' } as never, superAdmin);
+
+      expect(mockPrisma.material.create.mock.calls[0][0].data.uom).toBe('m');
+    });
+
+    it('refuses a Master Catalogue item whose unit is not on the unit list', async () => {
+      mockPrisma.material.findFirst.mockResolvedValue(null);
+      mockPrisma.materialCategory.findUnique.mockResolvedValue({ id: 'cat-1' });
+
+      const attempt = service.createMaterial({ ...dto, uom: '4ft' } as never, superAdmin);
+      await expect(attempt).rejects.toThrow(BadRequestException);
+      await expect(attempt).rejects.toThrow('"4ft" is not in the unit list');
+      expect(mockPrisma.material.create).not.toHaveBeenCalled();
+    });
+
+    it("leaves a private material's unit as typed", async () => {
+      mockPrisma.material.findFirst.mockResolvedValue(null);
+      mockPrisma.materialCategory.findUnique.mockResolvedValue({ id: 'cat-1' });
+      mockPrisma.material.create.mockResolvedValue(created('4ft', 'comp-1'));
+
+      await service.createMaterial({ ...dto, uom: '4ft' } as never, companyAdmin);
+
+      expect(mockPrisma.material.create.mock.calls[0][0].data.uom).toBe('4ft');
     });
 
     it('creates material with PRIVATE status for non-SuperAdmin', async () => {
@@ -603,6 +757,99 @@ describe('MaterialsService', () => {
       expect(createData.status).toBe(MaterialStatus.PRIVATE);
       // A non-SuperAdmin create is a company-private row scoped to their company.
       expect(createData.companyId).toBe(companyAdmin.companyId);
+    });
+
+    // ── Company Code (FOR-409) ──────────────────────────────────────────────
+    describe('Company Code (FOR-409)', () => {
+      const privateRow = (sku: string | null) => ({
+        id: 'm-new',
+        name: 'New Material',
+        category: { id: 'cat-1', name: 'Steel' },
+        uom: 'kg',
+        upc: null,
+        manufacturer: null,
+        description: null,
+        sku,
+        status: MaterialStatus.PRIVATE,
+        companyId: companyAdmin.companyId,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      beforeEach(() => {
+        mockPrisma.materialCategory.findUnique.mockResolvedValue({ id: 'cat-1' });
+      });
+
+      it('keeps the code a company user typed, trimmed, once it is free in their company', async () => {
+        mockPrisma.material.findFirst.mockResolvedValue(null);
+        mockPrisma.material.create.mockResolvedValue(privateRow('CEM-001'));
+
+        const result = await service.createMaterial(
+          { ...dto, sku: '  CEM-001 ' } as never,
+          companyAdmin,
+        );
+
+        // Second lookup (after the duplicate-name check) is scoped to the company.
+        expect(mockPrisma.material.findFirst.mock.calls[1][0].where).toEqual({
+          companyId: companyAdmin.companyId,
+          sku: 'CEM-001',
+        });
+        expect(mockPrisma.material.create.mock.calls[0][0].data.sku).toBe('CEM-001');
+        expect(result.sku).toBe('CEM-001');
+      });
+
+      it('leaves an empty code to the database and returns the generated one', async () => {
+        mockPrisma.material.findFirst.mockResolvedValue(null);
+        mockPrisma.material.create.mockResolvedValue(privateRow(null));
+        mockPrisma.material.findUniqueOrThrow.mockResolvedValue({
+          internalId: null,
+          sku: 'MAT-000001',
+        });
+
+        const result = await service.createMaterial({ ...dto, sku: '   ' } as never, companyAdmin);
+
+        expect(mockPrisma.material.create.mock.calls[0][0].data.sku).toBeNull();
+        // Only the duplicate-name lookup ran: there is no typed code to check.
+        expect(mockPrisma.material.findFirst).toHaveBeenCalledTimes(1);
+        expect(result.sku).toBe('MAT-000001');
+      });
+
+      it.each(['FT-000123', 'ft-9', ' Ft-ABC'])(
+        'refuses a typed code starting with FT- (%s)',
+        async (sku) => {
+          mockPrisma.material.findFirst.mockResolvedValue(null);
+
+          await expect(
+            service.createMaterial({ ...dto, sku } as never, companyAdmin),
+          ).rejects.toThrow(BadRequestException);
+          expect(mockPrisma.material.create).not.toHaveBeenCalled();
+        },
+      );
+
+      it('refuses a code another material of the same company already uses', async () => {
+        mockPrisma.material.findFirst
+          .mockResolvedValueOnce(null) // duplicate name
+          .mockResolvedValueOnce({ id: 'm-other' }); // code taken
+
+        await expect(
+          service.createMaterial({ ...dto, sku: 'CEM-001' } as never, companyAdmin),
+        ).rejects.toThrow(ConflictException);
+        expect(mockPrisma.material.create).not.toHaveBeenCalled();
+      });
+
+      it('applies none of this to a Master Catalogue item', async () => {
+        mockPrisma.material.findFirst.mockResolvedValue(null);
+        mockPrisma.material.create.mockResolvedValue({
+          ...privateRow('SUP-1'),
+          status: MaterialStatus.PUBLIC,
+          companyId: null,
+        });
+
+        await service.createMaterial({ ...dto, sku: 'SUP-1' } as never, superAdmin);
+
+        expect(mockPrisma.material.findFirst).toHaveBeenCalledTimes(1);
+        expect(mockPrisma.material.create.mock.calls[0][0].data.sku).toBe('SUP-1');
+      });
     });
 
     it('throws ConflictException for duplicate name', async () => {
@@ -1202,6 +1449,47 @@ describe('MaterialsService', () => {
       expect(sql.values).not.toContain(MaterialStatus.PENDING_APPROVAL);
     });
 
+    it('upserts a company import on the code within that company (FOR-409)', async () => {
+      mockPrisma.docExtraction.findUnique.mockResolvedValue(
+        companyExtraction([line({ sku: 'SK-1' })]),
+      );
+      mockPrisma.$queryRaw.mockResolvedValue([{ id: 'mat-1', inserted: true }]);
+      stubImportList();
+
+      await service.importCatalogueFromExtraction('ext-1', companyAdmin);
+
+      const sql = (mockPrisma.$queryRaw.mock.calls[0][0] as { sql: string }).sql;
+      expect(sql).toContain('ON CONFLICT (company_id, sku) WHERE company_id IS NOT NULL');
+    });
+
+    it('upserts a Super-Admin import on the code among Master Catalogue items (FOR-409)', async () => {
+      mockPrisma.docExtraction.findUnique.mockResolvedValue(
+        confirmedExtraction([line({ sku: 'SK-1' })]),
+      );
+      mockPrisma.$queryRaw.mockResolvedValue([{ id: 'mat-1', inserted: true }]);
+
+      await service.importCatalogueFromExtraction('ext-1', superAdmin);
+
+      const sql = (mockPrisma.$queryRaw.mock.calls[0][0] as { sql: string }).sql;
+      expect(sql).toContain('ON CONFLICT (sku) WHERE company_id IS NULL');
+    });
+
+    it('imports a company row whose code starts with FT- without that code (FOR-409)', async () => {
+      mockPrisma.docExtraction.findUnique.mockResolvedValue(
+        companyExtraction([line({ name: 'Cable', sku: 'ft-000123' })]),
+      );
+      mockPrisma.material.findFirst.mockResolvedValue(null);
+      mockPrisma.material.create.mockResolvedValue({ id: 'mat-1' });
+      stubImportList();
+
+      const summary = await service.importCatalogueFromExtraction('ext-1', companyAdmin);
+
+      // Matched by name instead; the database generates its Company Code.
+      expect(mockPrisma.$queryRaw).not.toHaveBeenCalled();
+      expect(mockPrisma.material.create.mock.calls[0][0].data).not.toHaveProperty('sku');
+      expect(summary.created).toBe(1);
+    });
+
     it('collects a company import into a material list named after the uploaded file', async () => {
       mockPrisma.docExtraction.findUnique.mockResolvedValue(
         companyExtraction([line({ sku: 'SK-1' }), line({ name: 'Switch', sku: 'SK-2' })]),
@@ -1611,6 +1899,79 @@ describe('MaterialsService', () => {
       updatedAt: new Date('2026-03-02T10:00:00Z'),
     };
 
+    describe('Base Unit (FOR-411)', () => {
+      beforeEach(() => {
+        mockPrisma.supplierListing.count.mockResolvedValue(0);
+        mockPrisma.material.update.mockImplementation(({ data }: { data: object }) =>
+          Promise.resolve({ ...loaded, ...data }),
+        );
+      });
+
+      it('stores a changed Base Unit as its code from the unit list', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue({ ...loaded });
+
+        const result = await service.updateMaterial('m-1', { uom: 'Mtr' }, superAdmin);
+
+        expect(mockPrisma.material.update.mock.calls[0][0].data.uom).toBe('m');
+        expect(result.uom).toBe('m');
+      });
+
+      it('refuses a Base Unit that is not on the unit list', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue({ ...loaded });
+
+        await expect(service.updateMaterial('m-1', { uom: '4ft' }, superAdmin)).rejects.toThrow(
+          '"4ft" is not in the unit list',
+        );
+        expect(mockPrisma.material.update).not.toHaveBeenCalled();
+      });
+
+      it('lets an item keep an old unit that is not on the list while other fields change', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue({ ...loaded, uom: '4ft' });
+
+        await service.updateMaterial('m-1', { uom: '4ft', description: 'Fixed' }, superAdmin);
+
+        expect(mockPrisma.material.update.mock.calls[0][0].data).toMatchObject({
+          uom: '4ft',
+          description: 'Fixed',
+        });
+      });
+
+      it('refuses to change the Base Unit while listings hold a Pack Quantity counted in it', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue({ ...loaded });
+        mockPrisma.supplierListing.count.mockResolvedValue(2);
+
+        const attempt = service.updateMaterial('m-1', { uom: 'ea' }, superAdmin);
+        await expect(attempt).rejects.toThrow(ConflictException);
+        await expect(attempt).rejects.toThrow('2 supplier listing(s)');
+        expect(mockPrisma.supplierListing.count).toHaveBeenCalledWith({
+          where: { materialId: 'm-1', packQuantity: { not: null } },
+        });
+        expect(mockPrisma.material.update).not.toHaveBeenCalled();
+      });
+
+      it('checks a proposed Base Unit before queuing a change request', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue({ ...loaded });
+
+        await expect(service.updateMaterial('m-1', { uom: '4ft' }, companyAdmin)).rejects.toThrow(
+          BadRequestException,
+        );
+        expect(mockPrisma.materialChangeRequest.create).not.toHaveBeenCalled();
+      });
+
+      it("leaves a private material's unit as typed", async () => {
+        mockPrisma.material.findUnique.mockResolvedValue({
+          ...loaded,
+          status: MaterialStatus.PRIVATE,
+          companyId: 'comp-1',
+        });
+
+        await service.updateMaterial('m-1', { uom: '4ft' }, companyAdmin);
+
+        expect(mockPrisma.material.update.mock.calls[0][0].data.uom).toBe('4ft');
+        expect(mockPrisma.supplierListing.count).not.toHaveBeenCalled();
+      });
+    });
+
     it('queues a change request for a non-SuperAdmin instead of mutating the material (Phase 3)', async () => {
       mockPrisma.material.findUnique.mockResolvedValue({ ...loaded });
       mockPrisma.materialChangeRequest.create.mockResolvedValue({ id: 'cr-1' });
@@ -1670,6 +2031,70 @@ describe('MaterialsService', () => {
       expect(mockPrisma.material.update).toHaveBeenCalledTimes(1);
       expect(mockPrisma.materialChangeRequest.create).not.toHaveBeenCalled();
       expect(result.description).toBe('Updated');
+    });
+
+    describe('Company Code (FOR-409)', () => {
+      const own = {
+        ...loaded,
+        sku: 'CEM-001',
+        status: MaterialStatus.PRIVATE,
+        companyId: companyAdmin.companyId,
+      };
+
+      it('changes the code when the new one is free in the company', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue(own);
+        mockPrisma.material.findFirst.mockResolvedValue(null);
+        mockPrisma.material.update.mockResolvedValue({ ...own, sku: 'CEM-002' });
+
+        const result = await service.updateMaterial('m-1', { sku: ' CEM-002 ' }, companyAdmin);
+
+        // Uniqueness is checked inside the company, leaving this material out.
+        expect(mockPrisma.material.findFirst.mock.calls[0][0].where).toEqual({
+          companyId: companyAdmin.companyId,
+          sku: 'CEM-002',
+          id: { not: 'm-1' },
+        });
+        expect(mockPrisma.material.update.mock.calls[0][0].data.sku).toBe('CEM-002');
+        expect(result.sku).toBe('CEM-002');
+      });
+
+      it('refuses a new code starting with FT-', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue(own);
+
+        await expect(
+          service.updateMaterial('m-1', { sku: 'FT-000001' }, companyAdmin),
+        ).rejects.toThrow(BadRequestException);
+        expect(mockPrisma.material.update).not.toHaveBeenCalled();
+      });
+
+      it('refuses a code another material of the company already uses', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue(own);
+        mockPrisma.material.findFirst.mockResolvedValue({ id: 'm-other' });
+
+        await expect(
+          service.updateMaterial('m-1', { sku: 'CEM-002' }, companyAdmin),
+        ).rejects.toThrow(ConflictException);
+        expect(mockPrisma.material.update).not.toHaveBeenCalled();
+      });
+
+      it('does not check a code that is unchanged', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue(own);
+        mockPrisma.material.update.mockResolvedValue(own);
+
+        await service.updateMaterial('m-1', { sku: 'CEM-001' }, companyAdmin);
+
+        expect(mockPrisma.material.findFirst).not.toHaveBeenCalled();
+      });
+
+      it('writes a cleared code as null, for the database to generate a new one', async () => {
+        mockPrisma.material.findUnique.mockResolvedValue(own);
+        mockPrisma.material.update.mockResolvedValue({ ...own, sku: 'MAT-000004' });
+
+        const result = await service.updateMaterial('m-1', { sku: '  ' }, companyAdmin);
+
+        expect(mockPrisma.material.update.mock.calls[0][0].data.sku).toBeNull();
+        expect(result.sku).toBe('MAT-000004');
+      });
     });
 
     it('404s (no leak) when a non-SuperAdmin edits another company private material', async () => {

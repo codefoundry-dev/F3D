@@ -1,6 +1,7 @@
 import { type MaterialDetailDto, type MaterialDimensions } from '@forethread/api-client';
 import { useTranslation } from '@forethread/i18n';
 import { usePageTitleStore } from '@forethread/rfq-shared';
+import { isUnitCode, unitLabel } from '@forethread/shared-types/client';
 import { Button } from '@forethread/ui-components';
 import BackArrowIcon from '@forethread/ui-components/assets/icons/back-arrow.svg?react';
 import EditIcon from '@forethread/ui-components/assets/icons/edit.svg?react';
@@ -12,7 +13,9 @@ import { ROUTES } from '@/app/route-config';
 import { usePermissions } from '@/shared/role';
 
 import { ConfirmMaterialModal } from '../components/ConfirmMaterialModal';
+import { MaterialAttributesSection } from '../components/MaterialAttributesSection';
 import { MaterialStatusBadge } from '../components/MaterialStatusBadge';
+import { SupplierListingsSection } from '../components/SupplierListingsSection';
 import { useMaterial } from '../hooks/useMaterial';
 import { useMaterialMutations } from '../hooks/useMaterialMutations';
 import { FieldIcon } from '../icons/fieldIcons';
@@ -108,11 +111,13 @@ export default function MaterialDetailPage() {
   }
 
   const material: MaterialDetailDto = data;
-  const internalId = material.sku ?? material.id;
   const editCorePath = ROUTES.materialCatalogueEdit.replace(':id', material.id);
   const editAdditionalPath = ROUTES.materialCatalogueEditAdditional.replace(':id', material.id);
   const canEdit = has('material.update');
   const canDelete = has('material.delete');
+  // Supplier Listings (FOR-410) belong to Master Catalogue items only, and the
+  // super admin curates them.
+  const showSupplierListings = !material.companyId && has('material.listSupplierListings');
 
   const EditButton = ({ to }: { to: string }) =>
     canEdit ? (
@@ -188,11 +193,16 @@ export default function MaterialDetailPage() {
 
           <div className="flex-1 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
             <Field label={t('detail.fields.internalId')} field="internalId">
-              {val(internalId)}
+              {val(material.internalId)}
             </Field>
             {/* No dedicated "material code" column exists on the catalogue model;
                 the SKU is the material's code, so we surface it here too. */}
-            <Field label={t('detail.fields.materialCode')} field="materialCode">
+            <Field
+              label={t(
+                material.companyId ? 'detail.fields.companyCode' : 'detail.fields.materialCode',
+              )}
+              field="materialCode"
+            >
               {val(material.sku)}
             </Field>
             <Field label={t('detail.fields.materialName')} field="name">
@@ -204,12 +214,30 @@ export default function MaterialDetailPage() {
             <Field label={t('detail.fields.categories')} field="category">
               {val(material.categoryName)}
             </Field>
+            {/* On Master Catalogue items the type is held in the sub-category. */}
             <Field label={t('detail.fields.materialType')} field="materialType">
-              {val(material.materialType)}
+              {val(material.materialType ?? material.subCategory)}
             </Field>
-            <Field label={t('detail.fields.unitOfMeasure')} field="uom">
-              {val(material.uom)}
-            </Field>
+            {material.companyId ? (
+              <Field label={t('detail.fields.unitOfMeasure')} field="uom">
+                {val(material.uom)}
+              </Field>
+            ) : (
+              // A Master Catalogue item is counted in one Base Unit (FOR-411).
+              <Field label={t('detail.fields.baseUnit')} field="uom">
+                <span data-testid="material-detail-base-unit">
+                  {isUnitCode(material.uom) ? unitLabel(material.uom) : val(material.uom)}
+                </span>
+                {!isUnitCode(material.uom) && (
+                  <span
+                    className="ml-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive"
+                    data-testid="material-detail-unit-not-in-list"
+                  >
+                    {t('detail.unitNotInList')}
+                  </span>
+                )}
+              </Field>
+            )}
             <Field label={t('detail.fields.itemType')} field="itemType">
               {val(material.itemType)}
             </Field>
@@ -265,6 +293,25 @@ export default function MaterialDetailPage() {
           </Field>
         </div>
       </section>
+
+      {material.subCategory && !!material.attributes?.length && (
+        <MaterialAttributesSection
+          materialId={material.id}
+          type={material.subCategory}
+          attributes={material.attributes}
+          canCheck={!material.companyId && has('material.manageAttributes')}
+        />
+      )}
+
+      {showSupplierListings && (
+        <SupplierListingsSection
+          materialId={material.id}
+          itemName={material.name}
+          legacyCode={material.sku}
+          baseUnit={material.uom}
+          canManage={has('material.manageSupplierListings')}
+        />
+      )}
 
       {/* ── Additional properties ───────────────────────────────────── */}
       <section className="rounded-2xl border border-border bg-card p-6 space-y-6">

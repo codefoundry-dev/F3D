@@ -23,6 +23,10 @@ export const ROUTES = {
   guestPurchaseOrder: '/po/:token',
   guestPurchaseOrderChangeRequest: '/po/:token/change-request',
   guestDelivery: '/delivery/:token',
+  /** Start page of the installed delivery app (FOR-425); the manifest's start_url. */
+  guestDeliveryHome: '/delivery',
+  /** Where a project's material request QR code points (FOR-426); needs a sign-in. */
+  materialRequestScan: '/request/:code',
   forbidden: '/forbidden',
 
   // ── RFQs ───────────────────────────────────────────────────────────
@@ -80,11 +84,14 @@ export const ROUTES = {
   // ── Vendors / materials ────────────────────────────────────────────
   vendors: '/vendors',
   vendorNew: '/vendors/new',
+  vendorImport: '/vendors/import',
   vendorDetail: '/vendors/:id',
   vendorRepDetail: '/vendors/:id/representatives/:userId',
   materialCatalogue: '/material-catalogue',
   materialCatalogueNew: '/material-catalogue/new',
   materialCatalogueUpload: '/material-catalogue/upload',
+  materialCatalogueSupplierListings: '/material-catalogue/supplier-listings',
+  materialCatalogueMatchReview: '/material-catalogue/match-review',
   materialCatalogueListDetail: '/material-catalogue/lists/:id',
   materialCatalogueDetail: '/material-catalogue/:id',
   materialCatalogueEdit: '/material-catalogue/:id/edit',
@@ -105,6 +112,10 @@ export const ROUTES = {
   roles: '/settings/roles',
   roleEdit: '/settings/roles/:role',
   customRoleEdit: '/settings/roles/custom/:id',
+  // Price Books (FOR-420): the company's prices from each vendor.
+  priceBooks: '/settings/price-books',
+  priceBookImport: '/settings/price-books/import',
+  priceBookDetail: '/settings/price-books/:id',
 } as const;
 
 export type RouteKey = keyof typeof ROUTES;

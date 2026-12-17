@@ -7,6 +7,11 @@
 <p style="font-size:14px;line-height:1.5;color:#000;margin:0 0 24px;">
   {{t.body}}
 </p>
+{{#if branchName}}
+<p style="font-size:14px;line-height:1.5;color:#000;margin:0 0 24px;">
+  <strong>{{t.branchLabel}}:</strong> {{branchName}}
+</p>
+{{/if}}
 {{> button url=viewUrl label=t.buttonLabel}}
 <p style="font-size:14px;line-height:1.5;color:#000;margin:24px 0 0;">
   {{t.note}}

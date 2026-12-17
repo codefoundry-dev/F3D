@@ -104,24 +104,24 @@ export function PlatformStateTable() {
                   key={row.id}
                   className="border-b border-border last:border-b-0 hover:bg-accent/50 transition-colors"
                 >
-                  <td className="px-3 py-3 text-foreground font-medium">{row.name}</td>
-                  <td className="px-3 py-3">
+                  <td className="px-3 py-3 md:py-2 text-foreground font-medium">{row.name}</td>
+                  <td className="px-3 py-3 md:py-2">
                     <Badge
                       className={`rounded-full px-2 py-1 text-xs font-normal ${STATUS_COLORS[row.status] ?? ''}`}
                     >
                       {row.status}
                     </Badge>
                   </td>
-                  <td className="px-3 py-3 text-muted-foreground">
+                  <td className="px-3 py-3 md:py-2 text-muted-foreground">
                     {formatTimestamp(row.lastSuccessfulRun)}
                   </td>
-                  <td className="px-3 py-3 text-muted-foreground">
+                  <td className="px-3 py-3 md:py-2 text-muted-foreground">
                     {formatTimestamp(row.lastError)}
                   </td>
-                  <td className="px-3 py-3 text-muted-foreground text-xs">
+                  <td className="px-3 py-3 md:py-2 text-muted-foreground text-xs">
                     {row.errorInfo ?? t('platformState.noErrors')}
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-3 py-3 md:py-2">
                     <div className="flex items-center justify-end gap-1">
                       <button
                         type="button"

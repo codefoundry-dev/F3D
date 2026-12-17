@@ -353,6 +353,87 @@ export async function deleteWarehouse(vendorId: string, warehouseId: string): Pr
   await getApiClient().delete(VENDORS_PATHS.warehouse(vendorId, warehouseId));
 }
 
+// ── Vendor Branches (ADR-0022, FOR-417) ──────────────────────────────────────
+
+/** A Sales Rep assigned to a Vendor Branch. */
+export interface VendorBranchContact {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  position: string | null;
+  status: VendorRepresentativeStatus;
+}
+
+/**
+ * A trading location of a vendor as the *viewing contractor* records it. Each
+ * contractor keeps its own branches; another company's are never returned.
+ */
+export interface VendorBranch {
+  id: string;
+  name: string;
+  code: string;
+  address: string;
+  region: string | null;
+  bankAccountName: string | null;
+  bankBsb: string | null;
+  bankAccountNumber: string | null;
+  contacts: VendorBranchContact[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Creates or edits a branch. An edit replaces every field; `contactIds`
+ *  becomes the whole set of reps assigned to the branch. */
+export interface VendorBranchInput {
+  name: string;
+  code: string;
+  address: string;
+  region?: string;
+  bankAccountName?: string;
+  bankBsb?: string;
+  bankAccountNumber?: string;
+  contactIds?: string[];
+}
+
+export async function getVendorBranches(vendorId: string): Promise<VendorBranch[]> {
+  const { data } = await getApiClient().get<{ data: VendorBranch[] }>(
+    VENDORS_PATHS.branches(vendorId),
+  );
+  return data.data;
+}
+
+export async function createVendorBranch(
+  vendorId: string,
+  input: VendorBranchInput,
+  config?: AxiosRequestConfig,
+): Promise<VendorBranch> {
+  const { data } = await getApiClient().post<{ data: VendorBranch }>(
+    VENDORS_PATHS.branches(vendorId),
+    input,
+    config,
+  );
+  return data.data;
+}
+
+export async function updateVendorBranch(
+  vendorId: string,
+  branchId: string,
+  input: VendorBranchInput,
+  config?: AxiosRequestConfig,
+): Promise<VendorBranch> {
+  const { data } = await getApiClient().patch<{ data: VendorBranch }>(
+    VENDORS_PATHS.branch(vendorId, branchId),
+    input,
+    config,
+  );
+  return data.data;
+}
+
+export async function deleteVendorBranch(vendorId: string, branchId: string): Promise<void> {
+  await getApiClient().delete(VENDORS_PATHS.branch(vendorId, branchId));
+}
+
 // ── Representatives ──────────────────────────────────────────────────────────
 
 export async function getRepresentatives(vendorId: string): Promise<VendorRepresentative[]> {
@@ -461,4 +542,151 @@ export async function getVendorRepresentative(
  */
 export async function removeVendorRepresentative(vendorId: string, userId: string): Promise<void> {
   await getApiClient().delete(VENDORS_PATHS.representative(vendorId, userId));
+}
+
+// ── Supplier directory import (FOR-419) ───────────────────────────────────────
+
+export type VendorImportField =
+  | 'vendorName'
+  | 'vendorEmail'
+  | 'vendorPhone'
+  | 'vendorAddress'
+  | 'branchName'
+  | 'branchCode'
+  | 'branchAddress'
+  | 'branchRegion'
+  | 'contactName'
+  | 'contactEmail'
+  | 'contactPhone'
+  | 'contactPosition';
+
+/** Field → the header of the file column it is read from, or null for none. */
+export type VendorImportMapping = Record<VendorImportField, string | null>;
+
+export interface VendorImportPreviewDto {
+  fileName: string;
+  headers: string[];
+  sampleRows: string[][];
+  rowCount: number;
+  suggestedMapping: VendorImportMapping;
+  /** `AI`: the model read the file. `HEADERS`: matched on the header labels only. */
+  suggestedBy: 'AI' | 'HEADERS';
+}
+
+export type VendorImportRowError =
+  | 'NO_VENDOR_NAME'
+  | 'VENDOR_EMAIL_INVALID'
+  | 'VENDOR_NAME_AMBIGUOUS'
+  | 'BRANCH_INCOMPLETE'
+  | 'CONTACT_INCOMPLETE'
+  | 'CONTACT_EMAIL_INVALID'
+  | 'CONTACT_EMAIL_IN_USE'
+  | 'CONTACT_EMAIL_ON_OTHER_VENDOR'
+  | 'VALUE_TOO_LONG';
+
+export interface VendorImportBranchDto {
+  /** `EXISTING`: already there, left as it is. */
+  action: 'CREATE' | 'EXISTING';
+  name: string;
+  code: string;
+  address: string;
+  region: string | null;
+  rows: number[];
+}
+
+export interface VendorImportContactDto {
+  action: 'CREATE' | 'EXISTING';
+  name: string;
+  email: string;
+  phone: string | null;
+  position: string | null;
+  branchCodes: string[];
+  rows: number[];
+}
+
+export interface VendorImportVendorDto {
+  /**
+   * `CREATE`: a new vendor. `ADD`: already on the platform, added to your
+   * vendors. `EXISTING`: already one of your vendors.
+   */
+  action: 'CREATE' | 'ADD' | 'EXISTING';
+  vendorId: string | null;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  branches: VendorImportBranchDto[];
+  contacts: VendorImportContactDto[];
+  rows: number[];
+}
+
+export interface VendorImportCountsDto {
+  vendorsCreated: number;
+  vendorsAdded: number;
+  vendorsExisting: number;
+  branchesCreated: number;
+  branchesExisting: number;
+  contactsCreated: number;
+  contactsExisting: number;
+  rowsImported: number;
+  rowsSkipped: number;
+}
+
+/** What an import would do (`saved` false) or did (`saved` true). */
+export interface VendorImportReviewDto {
+  saved: boolean;
+  fileName: string;
+  rowCount: number;
+  counts: VendorImportCountsDto;
+  vendors: VendorImportVendorDto[];
+  skippedRows: Array<{ row: number; vendorName: string | null; reasons: VendorImportRowError[] }>;
+}
+
+export interface VendorImportInput {
+  file: File;
+  mapping: VendorImportMapping;
+}
+
+// The preview waits for the mapping suggestion; the save writes every row.
+const VENDOR_IMPORT_TIMEOUT_MS = 120_000;
+
+async function postVendorImport<T>(
+  path: string,
+  file: File,
+  mapping: VendorImportMapping | null,
+  config?: AxiosRequestConfig,
+): Promise<T> {
+  const form = new FormData();
+  form.append('file', file);
+  // Sent as one JSON string so it survives the multipart boundary as a value.
+  if (mapping) form.append('mapping', JSON.stringify(mapping));
+  const { data } = await getApiClient().post<{ data: T }>(path, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: VENDOR_IMPORT_TIMEOUT_MS,
+    ...config,
+  });
+  return data.data;
+}
+
+/** Read a supplier list's columns and get a suggested mapping. Nothing is saved. */
+export function previewVendorImport(
+  file: File,
+  config?: AxiosRequestConfig,
+): Promise<VendorImportPreviewDto> {
+  return postVendorImport(VENDORS_PATHS.IMPORT_PREVIEW, file, null, config);
+}
+
+/** What importing the file with this mapping would create. Nothing is saved. */
+export function reviewVendorImport(
+  input: VendorImportInput,
+  config?: AxiosRequestConfig,
+): Promise<VendorImportReviewDto> {
+  return postVendorImport(VENDORS_PATHS.IMPORT_REVIEW, input.file, input.mapping, config);
+}
+
+/** Import the file: vendors, branches and contact-only reps. Sends no emails. */
+export function runVendorImport(
+  input: VendorImportInput,
+  config?: AxiosRequestConfig,
+): Promise<VendorImportReviewDto> {
+  return postVendorImport(VENDORS_PATHS.IMPORT, input.file, input.mapping, config);
 }

@@ -80,6 +80,10 @@ export const createRfqSchema = z.object({
   vendorIds: z.array(z.string().uuid()).min(1),
   /** Selected vendor sales-rep user ids (US 5.05); the RFQ email targets these reps. */
   salesRepIds: z.array(z.string().uuid()).optional(),
+  /** The Vendor Branch each invited vendor is addressed at (FOR-418). */
+  vendorBranches: z
+    .array(z.object({ vendorId: z.string().uuid(), branchId: z.string().uuid() }))
+    .optional(),
   message: z.string().optional(),
   attachmentIds: z.array(z.string()).optional(),
 });
@@ -119,6 +123,10 @@ export const saveRfqDraftSchema = z.object({
   vendorIds: z.array(z.string().uuid()).optional(),
   /** Selected vendor sales-rep user ids (US 5.05); the RFQ email targets these reps. */
   salesRepIds: z.array(z.string().uuid()).optional(),
+  /** The Vendor Branch each invited vendor is addressed at (FOR-418). */
+  vendorBranches: z
+    .array(z.object({ vendorId: z.string().uuid(), branchId: z.string().uuid() }))
+    .optional(),
   message: z.string().optional(),
   attachmentIds: z.array(z.string()).optional(),
 });

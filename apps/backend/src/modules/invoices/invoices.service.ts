@@ -36,6 +36,7 @@ import { invoiceReference } from '../../common/utils/invoice-reference.util';
 import { resolveVendorEmailRecipients } from '../../common/utils/vendor-recipients.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ApprovalsService } from '../approvals/approvals.service';
+import type { ReleasedNominee } from '../approvals/approvals.types';
 import { AuditAction, AuditService } from '../audit/audit.service';
 import { BrandingService } from '../export/branding.service';
 import { NotificationService } from '../notification-feed/notification.service';
@@ -623,6 +624,69 @@ export class InvoicesService {
     return view;
   }
 
+  /** Ask a different Pool member instead of a current nominee (FOR-427). */
+  async changeNominatedApprover(
+    id: string,
+    fromUserId: string,
+    toUserId: string,
+    user: AuthenticatedUser,
+  ) {
+    const { view, notify, released } = await this.approvals.changeNomination(
+      ApprovalEntityType.INVOICE,
+      id,
+      fromUserId,
+      toUserId,
+      user,
+    );
+    this.notifyNominatedInvoiceApprovers(id, notify, user.id).catch(() => {});
+    this.notifyReleasedInvoiceApprover(id, released, user.id).catch(() => {});
+    return view;
+  }
+
+  /** Withdraw a nomination and tell that person they need not act (FOR-427). */
+  async withdrawNominatedApprover(id: string, userId: string, user: AuthenticatedUser) {
+    const { view, released } = await this.approvals.withdrawNomination(
+      ApprovalEntityType.INVOICE,
+      id,
+      userId,
+      user,
+    );
+    this.notifyReleasedInvoiceApprover(id, released, user.id).catch(() => {});
+    return view;
+  }
+
+  /** Tell a former nominee they no longer need to act on an invoice (FOR-427). */
+  private async notifyReleasedInvoiceApprover(
+    invoiceId: string,
+    released: ReleasedNominee | null,
+    changedByUserId: string,
+  ): Promise<void> {
+    if (!released) return;
+
+    const inv = await this.prisma.invoice.findUnique({
+      where: { id: invoiceId },
+      select: { id: true, companyId: true },
+    });
+    if (!inv) return;
+
+    const reference = invoiceReference(inv.id);
+    await this.emailService.sendApprovalNoLongerNeededEmail(
+      released.email,
+      `invoice ${reference}`,
+      `${this.webAppUrl}/invoices/${invoiceId}`,
+      { companyId: inv.companyId },
+      await this.branding.getEmailBrand(inv.companyId),
+    );
+    await this.notifications.createForEmails([released.email], {
+      type: NotificationType.APPROVAL_NO_LONGER_NEEDED,
+      title: 'Your approval is no longer needed',
+      body: `You no longer need to act on invoice ${reference}.`,
+      entityType: NotificationEntityType.INVOICE,
+      entityId: invoiceId,
+      sender: { userId: changedByUserId },
+    });
+  }
+
   /**
    * Tell newly nominated Pool members that an invoice is waiting on them.
    * Deliberately the same INVOICE_PENDING_APPROVAL signal the review-time
@@ -1029,7 +1093,14 @@ export class InvoicesService {
     if (!hasAccess) throw new ForbiddenException(ERR.general.accessDenied);
 
     const logs = await this.prisma.auditLog.findMany({
-      where: { targetType: 'Invoice', targetId: id },
+      where: {
+        targetType: 'Invoice',
+        targetId: id,
+        // Who the buyer asks to approve is their internal business (FOR-427).
+        ...(user.role === UserRole.VENDOR && {
+          action: { not: AuditAction.NOMINATED_APPROVER_CHANGED },
+        }),
+      },
       orderBy: { createdAt: 'asc' },
       include: { performedBy: { select: { id: true, name: true, email: true } } },
     });

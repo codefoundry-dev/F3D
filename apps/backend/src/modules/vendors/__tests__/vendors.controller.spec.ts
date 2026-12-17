@@ -2,8 +2,10 @@ import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { UserRole } from '@prisma/client';
 
+import { ROLE_DEFAULT_PERMISSIONS } from '../../../common/permissions/permissions.catalog';
 import { PERMISSIONS_KEY } from '../../../common/permissions/permissions.decorator';
 import { CompanyLogoService } from '../../storage/company-logo.service';
+import { VendorBranchesService } from '../vendor-branches.service';
 import { VendorInviteService } from '../vendor-invite.service';
 import { VendorUserInviteService } from '../vendor-user-invite.service';
 import { VendorsController } from '../vendors.controller';
@@ -23,6 +25,12 @@ const mockVendorsService = {
   assertCanEditVendorProfile: jest.fn(),
 };
 const mockCompanyLogo = { save: jest.fn() };
+const mockBranches = {
+  listBranches: jest.fn(),
+  createBranch: jest.fn(),
+  updateBranch: jest.fn(),
+  deleteBranch: jest.fn(),
+};
 const mockInviteService = { inviteVendor: jest.fn() };
 const mockUserInviteService = {
   inviteVendorUser: jest.fn(),
@@ -56,9 +64,43 @@ describe('VendorsController', () => {
         { provide: VendorInviteService, useValue: mockInviteService },
         { provide: VendorUserInviteService, useValue: mockUserInviteService },
         { provide: CompanyLogoService, useValue: mockCompanyLogo },
+        { provide: VendorBranchesService, useValue: mockBranches },
       ],
     }).compile();
     controller = module.get<VendorsController>(VendorsController);
+  });
+
+  describe('vendor branches (FOR-417)', () => {
+    const dto = { name: 'Brisbane', code: 'BNE', address: '1 Queen St' };
+
+    it('delegates each route to VendorBranchesService', async () => {
+      await controller.listBranches('v-1', mockUser as never);
+      await controller.createBranch('v-1', dto as never, mockUser as never);
+      await controller.updateBranch('v-1', 'b-1', dto as never, mockUser as never);
+      await controller.deleteBranch('v-1', 'b-1', mockUser as never);
+
+      expect(mockBranches.listBranches).toHaveBeenCalledWith('v-1', mockUser);
+      expect(mockBranches.createBranch).toHaveBeenCalledWith('v-1', dto, mockUser);
+      expect(mockBranches.updateBranch).toHaveBeenCalledWith('v-1', 'b-1', dto, mockUser);
+      expect(mockBranches.deleteBranch).toHaveBeenCalledWith('v-1', 'b-1', mockUser);
+    });
+
+    it('reads need vendor.branch.read and every write needs vendor.branch.manage', () => {
+      const proto = VendorsController.prototype;
+      /* eslint-disable @typescript-eslint/unbound-method */
+      expect(Reflect.getMetadata(PERMISSIONS_KEY, proto.listBranches)).toEqual([
+        'vendor.branch.read',
+      ]);
+      for (const handler of [proto.createBranch, proto.updateBranch, proto.deleteBranch]) {
+        expect(Reflect.getMetadata(PERMISSIONS_KEY, handler)).toEqual(['vendor.branch.manage']);
+      }
+      /* eslint-enable @typescript-eslint/unbound-method */
+    });
+
+    it('the vendor role holds neither branch permission', () => {
+      expect(ROLE_DEFAULT_PERMISSIONS.VENDOR).not.toContain('vendor.branch.read');
+      expect(ROLE_DEFAULT_PERMISSIONS.VENDOR).not.toContain('vendor.branch.manage');
+    });
   });
 
   it('listVendors delegates to VendorsService', async () => {

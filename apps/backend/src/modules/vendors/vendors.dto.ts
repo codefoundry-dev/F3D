@@ -1,6 +1,7 @@
 import { VendorCategory } from '@forethread/shared-types';
 import { Transform } from 'class-transformer';
 import {
+  ArrayUnique,
   IsArray,
   IsBoolean,
   IsEmail,
@@ -9,6 +10,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
 } from 'class-validator';
 
 /**
@@ -215,3 +217,34 @@ export class CreateVendorRepresentativeDto {
   @IsOptional() @IsString() phone?: string;
   @IsOptional() @IsString() position?: string;
 }
+
+/** Trims a text field; an empty or missing value becomes `undefined`. */
+const trimmed = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() || undefined : value;
+
+/**
+ * A Vendor Branch as a contractor records it (ADR-0022, FOR-417). The same body
+ * creates and edits a branch: an edit replaces every field, and `contactIds`
+ * becomes the whole set of Sales Reps assigned to the branch.
+ */
+export class CreateVendorBranchDto {
+  @Transform(trimmed) @IsString() @IsNotEmpty() @MaxLength(255) name!: string;
+  @Transform(trimmed) @IsString() @IsNotEmpty() @MaxLength(50) code!: string;
+  @Transform(trimmed) @IsString() @IsNotEmpty() address!: string;
+  @Transform(trimmed) @IsOptional() @IsString() @MaxLength(100) region?: string;
+
+  // Payment details. All optional: a branch is often recorded before the
+  // contractor knows where it will pay.
+  @Transform(trimmed) @IsOptional() @IsString() @MaxLength(255) bankAccountName?: string;
+  @Transform(trimmed) @IsOptional() @IsString() @MaxLength(20) bankBsb?: string;
+  @Transform(trimmed) @IsOptional() @IsString() @MaxLength(50) bankAccountNumber?: string;
+
+  /** Sales Reps of this vendor assigned to the branch. */
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  contactIds?: string[];
+}
+
+export class UpdateVendorBranchDto extends CreateVendorBranchDto {}

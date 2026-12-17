@@ -183,3 +183,15 @@ describe('MaterialTable inline cost / tax codes (FOR-365)', () => {
     expect(screen.getByTestId('material-taxCode-m-1').tagName).toBe('SPAN');
   });
 });
+
+describe('MaterialTable Internal ID (FOR-408)', () => {
+  it('shows the Internal ID of a Master Catalogue item', () => {
+    renderTable({ items: [material({ internalId: 'FT-000123' })] });
+    expect(screen.getByTestId('material-internal-id-m-1')).toHaveTextContent('FT-000123');
+  });
+
+  it('shows a dash for a private material, which has no Internal ID', () => {
+    renderTable({ items: [material({ status: 'PRIVATE', internalId: null })] });
+    expect(screen.getByTestId('material-internal-id-m-1')).toHaveTextContent('—');
+  });
+});

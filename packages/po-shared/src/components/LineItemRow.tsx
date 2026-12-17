@@ -12,6 +12,7 @@ import {
 } from 'react-hook-form';
 
 import { ACTION_ICON_SIZE } from '../constants/line-items';
+import type { PriceBookFill } from '../hooks/usePriceBookFill';
 import type { FormValues } from '../schemas/create-po.schema';
 
 import {
@@ -60,6 +61,8 @@ export interface LineItemRowProps {
    * Qty Ordered input when it exceeds the available quantity.
    */
   isDrawdownMode?: boolean;
+  /** FOR-422: the line's Price Book price, and the pack conversion to confirm. */
+  priceBook?: PriceBookFill;
 }
 
 export function LineItemRow({
@@ -81,10 +84,9 @@ export function LineItemRow({
   approvedQuotesCount = 0,
   bulkOrdersCount = 0,
   isDrawdownMode = false,
+  priceBook,
 }: LineItemRowProps) {
   const { t } = useTranslation('purchaseOrders');
-  const rowBorder = isLast && !hasNotes ? '' : 'border-b';
-  const cellBorder = `border-r border-border ${rowBorder}`;
   const cell = 'px-1 py-1';
   const row: PoLineRow = { index, item, isFilled, approvedQuotesCount, bulkOrdersCount };
   // Cells render the shared line fields; phones stack the same inputs in a sheet (B10).
@@ -100,9 +102,19 @@ export function LineItemRow({
     isPhone: false,
     onApprRfqClick,
     onBulkOrderClick,
+    priceBook,
   });
   const field = (key: PoLineFieldKey) => fields.find((f) => f.key === key)?.input(row, index);
   const exceedsAvailable = exceedsAvailableQty(row, isDrawdownMode);
+  // FOR-422: a conversion to confirm, or why no price was filled, sits on its
+  // own row under the line: too long for the price cell.
+  const priceNote = fields.find((f) => f.key === 'priceBook');
+  const showPriceNote = Boolean(priceNote && !priceNote.hidden?.(row, index));
+  const colSpan = isDrawdownMode ? 11 : 12;
+  // The line's bottom border goes under whichever row comes last.
+  const rowBorder = isLast && !hasNotes && !showPriceNote ? '' : 'border-b';
+  const noteBorder = isLast && !hasNotes ? '' : 'border-b';
+  const cellBorder = `border-r border-border ${rowBorder}`;
 
   return (
     <React.Fragment>
@@ -172,12 +184,21 @@ export function LineItemRow({
         </td>
       </tr>
 
+      {/* Price Book note (FOR-422) */}
+      {showPriceNote && (
+        <tr>
+          <td colSpan={colSpan} className={`px-3 py-1.5 ${noteBorder} border-border`}>
+            {field('priceBook')}
+          </td>
+        </tr>
+      )}
+
       {/* Additional Notes row */}
       {hasNotes && (
         <tr>
           <td
-            colSpan={isDrawdownMode ? 11 : 12}
-            className={`px-3 py-3 ${isLast ? '' : 'border-b'} border-border`}
+            colSpan={colSpan}
+            className={`px-3 py-3 md:py-2 ${isLast ? '' : 'border-b'} border-border`}
           >
             <div className="flex flex-col gap-2">
               <span className="text-sm text-foreground">

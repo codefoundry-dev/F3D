@@ -15,10 +15,12 @@ export * from './dtos/email-log.types';
 export * from './dtos/inventory.types';
 export * from './dtos/delivery.types';
 export * from './dtos/invoice-intake.types';
+export * from './dtos/price-book.types';
 
 // Validation utils
 export * from './validation';
 export * from './sender-label';
+export * from './units';
 
 // Zod schemas (client-side validation)
 export * from './schemas/auth.schema';

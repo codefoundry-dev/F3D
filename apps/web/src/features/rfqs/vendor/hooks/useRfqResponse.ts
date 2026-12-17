@@ -34,6 +34,11 @@ export interface LineItemFormState {
   requestedQty: number;
   availQty: string;
   unitPrice: string;
+  /**
+   * FOR-423: the buying company's Price Book price per `unit`, which the unit
+   * price starts at. Shown beside the price; never sent with the quote.
+   */
+  priceBookPrice?: number | null;
   discount: string;
   discountType: 'PERCENT' | 'AMOUNT';
   gst: string;
@@ -59,6 +64,11 @@ export interface QuoteTotals {
   totalQuote: number;
 }
 
+/** The unit price a line starts at: the Price Book price, else empty (FOR-423). */
+export function priceBookStart(price: number | null | undefined): string {
+  return price !== null && price !== undefined ? String(price) : '';
+}
+
 function initLineItems(lineItems: RfqLineItem[]): LineItemFormState[] {
   return lineItems.map((item) => ({
     rfqLineItemId: item.id,
@@ -69,7 +79,9 @@ function initLineItems(lineItems: RfqLineItem[]): LineItemFormState[] {
     unit: item.unit,
     requestedQty: item.quantity,
     availQty: '',
-    unitPrice: '',
+    // FOR-423: start at the Price Book price; the rep confirms it or types another.
+    unitPrice: priceBookStart(item.priceBookPrice),
+    priceBookPrice: item.priceBookPrice ?? null,
     discount: '',
     discountType: 'PERCENT' as const,
     gst: '',
@@ -108,6 +120,7 @@ function initLineItemsFromQuote(
       requestedQty: item.quantity,
       availQty: isIncluded && qi ? String(qi.quotedQuantity) : '',
       unitPrice: isIncluded && qi ? String(qi.unitPrice) : '',
+      priceBookPrice: item.priceBookPrice ?? null,
       discount: qi?.discount !== null && qi?.discount !== undefined ? String(qi.discount) : '',
       discountType: qi?.discountType ?? ('PERCENT' as const),
       gst: qi?.tax !== null && qi?.tax !== undefined ? String(qi.tax) : '',

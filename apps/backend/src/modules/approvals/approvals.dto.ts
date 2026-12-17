@@ -21,3 +21,13 @@ export class NominateApproversDto {
   @IsUUID(undefined, { each: true })
   userIds!: string[];
 }
+
+/** Replace one nominee with another Approver Pool member (FOR-427). */
+export class ChangeNominationDto {
+  @ApiProperty({
+    description:
+      'Approver Pool member to ask instead. Must be in the pool and not already nominated.',
+  })
+  @IsUUID()
+  userId!: string;
+}

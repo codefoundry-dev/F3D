@@ -1,0 +1,90 @@
+/// A Price Book (FOR-420): one company's prices from one Vendor, and from one
+/// Vendor Branch where the vendor has them. Private to the importing company:
+/// two companies buying from the same branch each hold their own.
+///
+/// One book per company × vendor × branch. Postgres treats NULLs as distinct
+/// in a plain unique index, so the migration holds two partial unique indexes
+/// (with and without a branch) instead of an @@unique here.
+model PriceBook {
+  id        String   @id @default(uuid())
+  companyId String   @map("company_id")
+  // The vendor: a platform-wide VENDOR company. Its Supplier Listings carry the
+  // codes this book's rows are found by.
+  vendorId  String   @map("vendor_id")
+  // NULL for a vendor that has no branches.
+  branchId  String?  @map("branch_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  company Company       @relation("PriceBookCompany", fields: [companyId], references: [id], onDelete: Cascade)
+  vendor  Company       @relation("PriceBookVendor", fields: [vendorId], references: [id])
+  // A book priced for a branch goes with the branch: it cannot be used once
+  // the branch is gone, and the supplier's file can be imported again.
+  branch  VendorBranch? @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  rows    PriceBookRow[]
+  imports PriceBookImport[]
+
+  @@index([companyId], map: "idx_price_books_company")
+  @@index([branchId], map: "idx_price_books_branch")
+  @@map("price_books")
+}
+
+/// One price in a Price Book, keyed by the supplier's code. The row does not
+/// store its Catalogue Item: it is found at read time through the vendor's
+/// Supplier Listing with the same code. A row whose code has no listing, or
+/// whose listing is not yet attached to an item, is an Unmatched Price Row;
+/// it becomes matched by itself once the listing is loaded and matched.
+model PriceBookRow {
+  id           String   @id @default(uuid())
+  priceBookId  String   @map("price_book_id")
+  supplierCode String   @map("supplier_code") @db.VarChar(100)
+  price        Decimal  @db.Decimal(18, 4)
+  // A code from the fixed unit list, when the file has a unit column and the
+  // unit is recognised. NULL means the price is per the listing's selling unit.
+  unit         String?  @db.VarChar(50)
+  // The import that last wrote this row: its price or unit changed then.
+  lastImportId String?  @map("last_import_id")
+  // The import whose file last named this row's code, changed or not (FOR-421).
+  // A row whose value is not the book's latest import was missing from that file.
+  lastSeenImportId String? @map("last_seen_import_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  priceBook  PriceBook        @relation(fields: [priceBookId], references: [id], onDelete: Cascade)
+  lastImport PriceBookImport? @relation("PriceBookRowLastImport", fields: [lastImportId], references: [id], onDelete: SetNull)
+  lastSeenImport PriceBookImport? @relation("PriceBookRowLastSeenImport", fields: [lastSeenImportId], references: [id], onDelete: SetNull)
+
+  @@unique([priceBookId, supplierCode], map: "idx_price_book_rows_book_code")
+  @@index([lastImportId], map: "idx_price_book_rows_last_import")
+  @@index([lastSeenImportId], map: "idx_price_book_rows_last_seen_import")
+  @@map("price_book_rows")
+}
+
+/// One import of a supplier's price list into a Price Book, and its report.
+model PriceBookImport {
+  id                     String   @id @default(uuid())
+  priceBookId            String   @map("price_book_id")
+  fileName               String?  @map("file_name") @db.VarChar(255)
+  rowCount               Int      @map("row_count")
+  // Of the rows read: found a Catalogue Item through a Supplier Listing, or not.
+  matchedCount           Int      @map("matched_count")
+  unmatchedCount         Int      @map("unmatched_count")
+  createdCount           Int      @map("created_count")
+  updatedCount           Int      @map("updated_count")
+  unchangedCount         Int      @map("unchanged_count")
+  skippedCount           Int      @map("skipped_count")
+  // Rows stored without a unit because the file's unit is not in the list.
+  unitNotRecognisedCount Int      @map("unit_not_recognised_count")
+  // [{ row, supplierCode, reason }], capped; skippedCount is the full number.
+  skippedRows            Json     @map("skipped_rows")
+  createdById            String?  @map("created_by_id")
+  createdAt              DateTime @default(now()) @map("created_at")
+
+  priceBook PriceBook      @relation(fields: [priceBookId], references: [id], onDelete: Cascade)
+  createdBy User?          @relation("PriceBookImportCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  rows      PriceBookRow[] @relation("PriceBookRowLastImport")
+  seenRows  PriceBookRow[] @relation("PriceBookRowLastSeenImport")
+
+  @@index([priceBookId, createdAt], map: "idx_price_book_imports_book_created")
+  @@map("price_book_imports")
+}

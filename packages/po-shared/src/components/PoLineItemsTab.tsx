@@ -88,6 +88,7 @@ export function PoLineItemsTab({
           <thead>
             <tr className="bg-[hsl(var(--table-header))] text-[hsl(var(--table-header-foreground))]">
               <th className={TH}>{t('lineItemsTab.materialName')}</th>
+              {isPageLayout && <th className={TH}>{t('lineItemsTab.itemCode')}</th>}
               {isPageLayout && <th className={TH}>{t('lineItemsTab.materialCode')}</th>}
               {isPageLayout && <th className={TH}>{t('lineItemsTab.costCode')}</th>}
               {isPageLayout && <th className={TH}>{t('lineItemsTab.upc')}</th>}
@@ -123,6 +124,14 @@ export function PoLineItemsTab({
                       {item.materialName || item.description || '-'}
                     </span>
                   </td>
+                  {isPageLayout && (
+                    <td
+                      className={`px-3 py-2.5 text-foreground whitespace-nowrap ${cellBorder}`}
+                      data-testid={`po-line-internal-id-${item.id}`}
+                    >
+                      {item.internalId ?? item.companyCode ?? '-'}
+                    </td>
+                  )}
                   {isPageLayout && (
                     <td className={`px-3 py-2.5 text-foreground ${cellBorder}`}>
                       {item.materialCode ?? '-'}
@@ -191,7 +200,7 @@ export function PoLineItemsTab({
           {/* Footer totals */}
           <tfoot>
             <tr className="border-t border-border bg-[color:color-mix(in_srgb,hsl(var(--muted))_50%,hsl(var(--card)))]">
-              <td colSpan={columnCount} className="px-6 py-3">
+              <td colSpan={columnCount} className="px-6 py-3 md:py-2">
                 <div className="flex items-center gap-8 text-sm">
                   <span className="text-muted-foreground">
                     {t('lineItemsTab.totalItems')}:{' '}

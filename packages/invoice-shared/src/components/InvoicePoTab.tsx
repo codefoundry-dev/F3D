@@ -121,6 +121,36 @@ export function InvoicePoTab({ invoice, previewPoId }: InvoicePoTabProps) {
           </p>
         )}
 
+        {po?.vendorBranch && (
+          <dl
+            className="mb-3 grid grid-cols-2 gap-x-6 gap-y-2 rounded-lg border border-border p-4 text-sm md:grid-cols-4"
+            data-testid="invoice-po-tab-branch"
+          >
+            <div>
+              <dt className="text-muted-foreground">{t('poTab.branch')}</dt>
+              <dd className="font-medium text-foreground">
+                {po.vendorBranch.name} ({po.vendorBranch.code})
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t('poTab.bankAccountName')}</dt>
+              <dd className="font-medium text-foreground">
+                {po.vendorBranch.bankAccountName ?? '-'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t('poTab.bankBsb')}</dt>
+              <dd className="font-medium text-foreground">{po.vendorBranch.bankBsb ?? '-'}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t('poTab.bankAccountNumber')}</dt>
+              <dd className="font-medium text-foreground">
+                {po.vendorBranch.bankAccountNumber ?? '-'}
+              </dd>
+            </div>
+          </dl>
+        )}
+
         {po ? (
           <InvoicePoComparison match={data.match} />
         ) : (
@@ -198,23 +228,23 @@ function DeliveryReportRow({ report }: { report: InvoicePoDeliveryReport }) {
 
   return (
     <tr className="border-b border-border last:border-b-0">
-      <td className="px-4 py-3">
+      <td className="px-4 py-3 md:py-2">
         <Link to={deliveryRoute(report.id)} className="font-medium text-primary hover:underline">
           {report.reportNumber}
         </Link>
       </td>
-      <td className="px-4 py-3 text-muted-foreground">
+      <td className="px-4 py-3 md:py-2 text-muted-foreground">
         {report.deliveryDate ? formatDate(report.deliveryDate) : '—'}
       </td>
-      <td className="px-4 py-3 text-muted-foreground">{report.locationName ?? '—'}</td>
-      <td className="px-4 py-3 text-right text-muted-foreground">
+      <td className="px-4 py-3 md:py-2 text-muted-foreground">{report.locationName ?? '—'}</td>
+      <td className="px-4 py-3 md:py-2 text-right text-muted-foreground">
         {t('poTab.receivedUnits', {
           defaultValue: '{{quantity}} units ({{lines}} line(s))',
           quantity: report.quantityReceived,
           lines: report.lineCount,
         })}
       </td>
-      <td className="px-4 py-3">
+      <td className="px-4 py-3 md:py-2">
         <Badge className={getStatusColor(DELIVERY_STATUS_COLORS, report.status)}>
           {t(`poTab.reportStatus.${report.status}` as never, {
             defaultValue: { SUBMITTED: 'Submitted', APPROVED: 'Approved', REJECTED: 'Rejected' }[
@@ -223,7 +253,7 @@ function DeliveryReportRow({ report }: { report: InvoicePoDeliveryReport }) {
           })}
         </Badge>
       </td>
-      <td className="px-4 py-3 text-muted-foreground">{report.submitterName}</td>
+      <td className="px-4 py-3 md:py-2 text-muted-foreground">{report.submitterName}</td>
     </tr>
   );
 }

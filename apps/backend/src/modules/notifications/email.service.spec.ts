@@ -155,6 +155,10 @@ jest.mock(
       subject: 'Forethread — No One Can Approve Material Request {{mrNumber}}',
       greeting: 'Hi,',
     },
+    approvalNoLongerNeeded: {
+      subject: 'Forethread — Your Approval Is No Longer Needed for {{documentLabel}}',
+      greeting: 'Hi,',
+    },
     footer: { privacyPolicy: 'Privacy policy', and: 'and', termsOfService: 'Terms of service' },
   }),
   { virtual: true },
@@ -487,6 +491,37 @@ describe('EmailService', () => {
       );
     });
 
+    it('names the branch the RFQ is addressed to (FOR-418)', async () => {
+      const templateFn = require('handlebars').compile();
+
+      await service.sendRfqReceivedEmail('vendor@test.com', 'RFQ-001', 'https://reply.test', {
+        details: { branch: { name: 'Rexel Brisbane', code: 'BNE' } },
+      });
+
+      expect(templateFn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          details: expect.arrayContaining([
+            expect.objectContaining({ value: 'Rexel Brisbane (BNE)' }),
+          ]),
+        }),
+      );
+    });
+
+    it('has no branch row when the RFQ goes to the vendor as a whole', async () => {
+      const templateFn = require('handlebars').compile();
+      templateFn.mockClear();
+
+      await service.sendRfqReceivedEmail('vendor@test.com', 'RFQ-001', 'https://reply.test', {
+        details: { projectName: 'Harbour View' },
+      });
+
+      const withDetails = templateFn.mock.calls
+        .map((c: [{ details?: { value: string }[] }]) => c[0]?.details)
+        .find(Boolean);
+      expect(withDetails).toBeDefined();
+      expect(withDetails).toHaveLength(4);
+    });
+
     it('passes the issuing company brand to the email layout when provided (FOR-267)', async () => {
       const layoutFn = require('handlebars').compile();
 
@@ -582,6 +617,24 @@ describe('EmailService', () => {
           to: 'vendor@test.com',
           attachments: [],
         }),
+      );
+    });
+
+    it('names the branch the PO is addressed to (FOR-418)', async () => {
+      const templateFn = require('handlebars').compile();
+
+      await service.sendPoIssuedEmail(
+        'vendor@test.com',
+        'PO-001',
+        'https://view.test',
+        undefined,
+        undefined,
+        undefined,
+        { name: 'Rexel Brisbane', code: 'BNE' },
+      );
+
+      expect(templateFn).toHaveBeenCalledWith(
+        expect.objectContaining({ branchName: 'Rexel Brisbane (BNE)' }),
       );
     });
 
@@ -867,6 +920,30 @@ describe('EmailService', () => {
           'Downtown Reno',
           'https://view.test',
         ),
+      ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('sendApprovalNoLongerNeededEmail (FOR-427)', () => {
+    it('names the document the recipient need not act on', async () => {
+      await service.sendApprovalNoLongerNeededEmail(
+        'ama@test.com',
+        'purchase order PO-00012',
+        'https://view.test',
+        { companyId: 'comp-1' },
+      );
+      expect(mockSendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'ama@test.com',
+          subject: 'Forethread — Your Approval Is No Longer Needed for purchase order PO-00012',
+        }),
+      );
+    });
+
+    it('should not throw when sendMail fails', async () => {
+      mockSendMail.mockRejectedValue(new Error('SMTP error'));
+      await expect(
+        service.sendApprovalNoLongerNeededEmail('a@test.com', 'invoice INV-1', 'https://view.test'),
       ).resolves.toBeUndefined();
     });
   });

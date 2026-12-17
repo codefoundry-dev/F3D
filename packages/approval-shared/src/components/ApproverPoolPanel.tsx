@@ -79,6 +79,7 @@ export function ApproverPoolPanel({
   const roleLabel = useRoleLabel();
   const capBased = hasMonetaryCap(entityType);
   const [showNominate, setShowNominate] = useState(false);
+  const [replacing, setReplacing] = useState<{ userId: string; name: string } | null>(null);
   const { data: pool, isLoading, isError } = useApproverPool(entityType, entityId);
   const withdraw = useWithdrawNomination(entityType, entityId);
 
@@ -149,6 +150,8 @@ export function ApproverPoolPanel({
   }
 
   // ── Pending ────────────────────────────────────────────────────────────────
+  const nominatedIds = new Set(pool.nominations.map((n) => n.userId));
+  const canReplace = pool.members.some((m) => !nominatedIds.has(m.id));
   const roleSummary = pool.roleGroups.map((g) => roleLabel(g, g.count)).join(', ');
 
   return (
@@ -184,8 +187,11 @@ export function ApproverPoolPanel({
           ) : (
             <ul className="mt-1.5 flex flex-col gap-1.5" data-testid="approver-pool-nominees">
               {pool.nominations.map((n) => (
-                <li key={n.userId} className="flex items-center justify-between gap-3 text-sm">
-                  <span className={cn('min-w-0 truncate', !n.stillEligible && 'text-[#8A909C]')}>
+                <li
+                  key={n.userId}
+                  className="flex flex-col gap-1 text-sm md:flex-row md:items-center md:justify-between md:gap-3"
+                >
+                  <span className={cn('min-w-0 md:truncate', !n.stillEligible && 'text-[#8A909C]')}>
                     <span className="font-medium text-foreground">{n.name}</span>
                     <span className="text-muted-foreground"> · {roleLabel(n)}</span>
                     {/* A nominee who fell out of the Pool is greyed rather than
@@ -207,6 +213,16 @@ export function ApproverPoolPanel({
                     <span className="text-xs text-muted-foreground">
                       {t('nominees.nominatedAt', { date: formatDate(n.nominatedAt) })}
                     </span>
+                    {allowNomination && pool.canNominate && canReplace && (
+                      <button
+                        type="button"
+                        className="text-xs text-[#175CD3] underline-offset-4 hover:underline"
+                        aria-label={t('nominees.changeLabel', { name: n.name })}
+                        onClick={() => setReplacing({ userId: n.userId, name: n.name })}
+                      >
+                        {t('nominees.change')}
+                      </button>
+                    )}
                     {allowNomination && pool.canNominate && (
                       <button
                         type="button"
@@ -236,6 +252,15 @@ export function ApproverPoolPanel({
           entityId={entityId}
           mode="add"
           onClose={() => setShowNominate(false)}
+        />
+      )}
+      {replacing && (
+        <NominateApproversModal
+          entityType={entityType}
+          entityId={entityId}
+          mode="change"
+          replacing={replacing}
+          onClose={() => setReplacing(null)}
         />
       )}
     </>

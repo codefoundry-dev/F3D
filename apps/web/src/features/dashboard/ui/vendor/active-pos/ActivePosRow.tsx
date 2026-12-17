@@ -46,11 +46,11 @@ export function ActivePosRow({ row, columns }: ActivePosRowProps) {
   return (
     <tr className="border-b border-border last:border-b-0 hover:bg-muted/30 transition-colors">
       {columns.map((col) => (
-        <td key={col.key} className="px-4 py-3 text-foreground whitespace-nowrap">
+        <td key={col.key} className="px-4 py-3 md:py-2 text-foreground whitespace-nowrap">
           {col.cell ? col.cell(row) : String(row[col.field] ?? '-')}
         </td>
       ))}
-      <td className="px-4 py-3" style={{ width: 120, maxWidth: 120 }}>
+      <td className="px-4 py-3 md:py-2" style={{ width: 120, maxWidth: 120 }}>
         <div className="flex items-center gap-2 justify-center">
           <button
             type="button"

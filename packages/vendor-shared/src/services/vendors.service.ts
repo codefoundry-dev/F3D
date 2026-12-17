@@ -23,6 +23,11 @@ import {
   type CreateWarehouseInput,
   type CreateVendorRepresentativeInput,
   promoteOneOffVendor,
+  getVendorBranches,
+  createVendorBranch,
+  updateVendorBranch,
+  deleteVendorBranch,
+  type VendorBranchInput,
 } from '@forethread/api-client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
@@ -249,6 +254,57 @@ export function usePromoteOneOffVendor() {
     mutationFn: (vendorId: string) => promoteOneOffVendor(vendorId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: [VENDORS_KEY] });
+    },
+  });
+}
+
+// ── Vendor Branches (ADR-0022, FOR-417) ──────────────────────────────────────
+
+const BRANCHES_KEY = 'branches';
+
+/** The viewing contractor's own branches of a vendor. */
+export function useVendorBranches(vendorId: string, enabled = true) {
+  return useQuery({
+    queryKey: [VENDORS_KEY, BRANCHES_KEY, vendorId],
+    queryFn: () => getVendorBranches(vendorId),
+    enabled: enabled && !!vendorId,
+  });
+}
+
+/**
+ * Adds a branch, or edits one when `branchId` is given. Uses `skipErrorHandler`
+ * so the form can put a duplicate branch code (409) on the code field.
+ */
+export function useSaveVendorBranch() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      vendorId,
+      branchId,
+      input,
+    }: {
+      vendorId: string;
+      branchId?: string;
+      input: VendorBranchInput;
+    }) =>
+      branchId
+        ? updateVendorBranch(vendorId, branchId, input, { skipErrorHandler: true })
+        : createVendorBranch(vendorId, input, { skipErrorHandler: true }),
+    onSuccess: (_data, { vendorId }) => {
+      void queryClient.invalidateQueries({ queryKey: [VENDORS_KEY, BRANCHES_KEY, vendorId] });
+    },
+  });
+}
+
+export function useDeleteVendorBranch() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ vendorId, branchId }: { vendorId: string; branchId: string }) =>
+      deleteVendorBranch(vendorId, branchId),
+    onSuccess: (_data, { vendorId }) => {
+      void queryClient.invalidateQueries({ queryKey: [VENDORS_KEY, BRANCHES_KEY, vendorId] });
     },
   });
 }

@@ -31,6 +31,9 @@ const superAdmin = {
 const mockPrisma = {
   // One-off vendor guard (FOR-395): no assignment row → a full/unknown vendor.
   companyVendorAssignment: { findUnique: jest.fn().mockResolvedValue(null) },
+  // No RFQ invitation names a branch unless a test says so (FOR-418).
+  rfqVendor: { findUnique: jest.fn().mockResolvedValue(null) },
+  vendorBranch: { findFirst: jest.fn().mockResolvedValue(null) },
   purchaseOrder: {
     findMany: jest.fn(),
     findUnique: jest.fn(),
@@ -591,6 +594,20 @@ describe('PurchaseOrdersService', () => {
   });
 
   describe('getPurchaseOrder', () => {
+    it('reads the lines in line-number order (FOR-423)', async () => {
+      // The access check reads the PO first; the second read is the detail.
+      mockPrisma.purchaseOrder.findUnique
+        .mockResolvedValueOnce({ companyId: 'comp-1', vendorId: 'vendor-comp-1' })
+        .mockResolvedValueOnce(null);
+
+      await expect(service.getPurchaseOrder('po-1', companyAdmin as never)).rejects.toThrow(
+        NotFoundException,
+      );
+
+      const { include } = mockPrisma.purchaseOrder.findUnique.mock.calls.at(-1)[0];
+      expect(include.lineItems.orderBy).toEqual({ lineNumber: 'asc' });
+    });
+
     it('returns PO detail', async () => {
       mockPrisma.purchaseOrder.findUnique.mockResolvedValue({
         id: 'po-1',
@@ -927,6 +944,30 @@ describe('PurchaseOrdersService', () => {
       expect(result.lastModifiedBy).toEqual({ id: 'u-3', name: 'Editor' });
       expect(result.subtotal).toBe(100);
       expect(result.deadlineStart).toBe('2026-04-01T00:00:00.000Z');
+      // No source MR → nobody requested it; no shipping recorded.
+      expect(result.requestedBy).toEqual([]);
+      expect(result.shippingAmount).toBeNull();
+    });
+
+    it('lists each MR raiser once as requestedBy, direct MRs before RFQ ones (FOR-424)', async () => {
+      const fran = { requestedBy: { id: 'u-5', name: 'Fran Foreman' } };
+      const wes = { requestedBy: { id: 'u-6', name: 'Wes Warehouse' } };
+      mockPrisma.purchaseOrder.findUnique
+        .mockResolvedValueOnce({ companyId: 'comp-1', vendorId: 'v-1' })
+        .mockResolvedValueOnce({
+          ...fullPoDetail,
+          shippingAmount: '45.5',
+          sourceMaterialRequests: [fran],
+          rfq: { sourceMaterialRequests: [wes, fran] },
+        });
+
+      const result = await service.getPurchaseOrder('po-1', companyAdmin);
+
+      expect(result.requestedBy).toEqual([
+        { id: 'u-5', name: 'Fran Foreman' },
+        { id: 'u-6', name: 'Wes Warehouse' },
+      ]);
+      expect(result.shippingAmount).toBe(45.5);
     });
 
     it('throws NotFoundException for missing PO', async () => {
@@ -1168,6 +1209,45 @@ describe('PurchaseOrdersService', () => {
       );
     });
 
+    it('adds the shipping cost to the total (FOR-424)', async () => {
+      mockPrisma.project.findUnique.mockResolvedValue({ id: 'proj-1', companyId: 'comp-1' });
+      mockPrisma.company.findUnique.mockResolvedValue({ id: 'v-1' });
+      mockPrisma.projectLocation.findUnique.mockResolvedValue({ id: 'loc-1', projectId: 'proj-1' });
+      mockPrisma.purchaseOrder.create.mockResolvedValue({ id: 'po-new' });
+      mockGetPoAfterMutation();
+
+      await service.createPurchaseOrder(
+        { ...baseDto, shippingAmount: 35.5 } as never,
+        companyAdmin,
+      );
+
+      expect(mockPrisma.purchaseOrder.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            subtotal: 500,
+            shippingAmount: 35.5,
+            totalAmount: 535.5,
+          }),
+        }),
+      );
+    });
+
+    it('stores no shipping and a total equal to the subtotal when none is sent', async () => {
+      mockPrisma.project.findUnique.mockResolvedValue({ id: 'proj-1', companyId: 'comp-1' });
+      mockPrisma.company.findUnique.mockResolvedValue({ id: 'v-1' });
+      mockPrisma.projectLocation.findUnique.mockResolvedValue({ id: 'loc-1', projectId: 'proj-1' });
+      mockPrisma.purchaseOrder.create.mockResolvedValue({ id: 'po-new' });
+      mockGetPoAfterMutation();
+
+      await service.createPurchaseOrder(baseDto as never, companyAdmin);
+
+      expect(mockPrisma.purchaseOrder.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ subtotal: 500, shippingAmount: null, totalAmount: 500 }),
+        }),
+      );
+    });
+
     describe('terms & conditions (FOR-398)', () => {
       const primeCreate = () => {
         mockPrisma.project.findUnique.mockResolvedValue({ id: 'proj-1', companyId: 'comp-1' });
@@ -1207,6 +1287,82 @@ describe('PurchaseOrdersService', () => {
         const calls = mockPrisma.purchaseOrder.create.mock.calls;
         expect(calls[0][0].data.termsAndConditions).toBe('Edited terms');
         expect(calls[1][0].data.termsAndConditions).toBeNull();
+      });
+    });
+
+    describe('vendor branch (FOR-418)', () => {
+      beforeEach(() => {
+        mockPrisma.project.findUnique.mockResolvedValue({ id: 'proj-1', companyId: 'comp-1' });
+        mockPrisma.company.findUnique.mockResolvedValue({ id: 'v-1' });
+        mockPrisma.projectLocation.findUnique.mockResolvedValue({
+          id: 'loc-1',
+          projectId: 'proj-1',
+        });
+        mockPrisma.purchaseOrder.create.mockResolvedValue({ id: 'po-new' });
+        mockPrisma.quoteResponseLineItem.findMany.mockResolvedValue([]);
+        mockGetPoAfterMutation();
+      });
+      afterEach(() => {
+        mockPrisma.vendorBranch.findFirst.mockResolvedValue(null);
+        mockPrisma.rfqVendor.findUnique.mockResolvedValue(null);
+      });
+
+      const createdData = () => mockPrisma.purchaseOrder.create.mock.calls[0][0].data;
+
+      it('addresses the PO to a branch the company recorded for that vendor', async () => {
+        mockPrisma.vendorBranch.findFirst.mockResolvedValue({ id: 'br-1' });
+
+        await service.createPurchaseOrder(
+          { ...baseDto, vendorBranchId: 'br-1' } as never,
+          companyAdmin,
+        );
+
+        expect(mockPrisma.vendorBranch.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: 'br-1', assignment: { vendorId: 'v-1', contractorId: 'comp-1' } },
+          }),
+        );
+        expect(createdData().vendorBranchId).toBe('br-1');
+      });
+
+      it('refuses a branch that is not one of the company’s branches of the vendor', async () => {
+        mockPrisma.vendorBranch.findFirst.mockResolvedValue(null);
+
+        await expect(
+          service.createPurchaseOrder(
+            { ...baseDto, vendorBranchId: 'someone-elses' } as never,
+            companyAdmin,
+          ),
+        ).rejects.toThrow(BadRequestException);
+        expect(mockPrisma.purchaseOrder.create).not.toHaveBeenCalled();
+      });
+
+      it('refuses a branch on a PO with no vendor', async () => {
+        await expect(
+          service.createPurchaseOrder(
+            { ...baseDto, vendorId: undefined, vendorBranchId: 'br-1' } as never,
+            companyAdmin,
+          ),
+        ).rejects.toThrow(BadRequestException);
+      });
+
+      it('keeps the branch the vendor was asked at when the PO comes from an RFQ', async () => {
+        mockPrisma.rfqVendor.findUnique.mockResolvedValue({ branchId: 'br-rfq' });
+
+        await service.createPurchaseOrder({ ...baseDto, rfqId: 'rfq-1' } as never, companyAdmin);
+
+        expect(mockPrisma.rfqVendor.findUnique).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { rfqId_vendorId: { rfqId: 'rfq-1', vendorId: 'v-1' } },
+          }),
+        );
+        expect(createdData().vendorBranchId).toBe('br-rfq');
+      });
+
+      it('leaves the PO without a branch when none is chosen (as before)', async () => {
+        await service.createPurchaseOrder(baseDto as never, companyAdmin);
+        expect(createdData().vendorBranchId).toBeNull();
+        expect(mockPrisma.vendorBranch.findFirst).not.toHaveBeenCalled();
       });
     });
 
@@ -1614,6 +1770,63 @@ describe('PurchaseOrdersService', () => {
       await expect(service.updatePurchaseOrder('po-1', {} as never, companyAdmin)).rejects.toThrow(
         BadRequestException,
       );
+    });
+
+    describe('vendor branch (FOR-418)', () => {
+      const draft = { id: 'po-1', status: 'DRAFT', companyId: 'comp-1', projectId: 'proj-1' };
+      const update = async (existingVendorId: string | null, dto: Record<string, unknown>) => {
+        mockPrisma.purchaseOrder.findUnique
+          .mockResolvedValueOnce({ ...draft, vendorId: existingVendorId })
+          .mockResolvedValue(fullPoDetail);
+        mockPrisma.purchaseOrder.update.mockResolvedValue({});
+        await service.updatePurchaseOrder('po-1', dto as never, companyAdmin);
+        return mockPrisma.purchaseOrder.update.mock.calls[0][0].data;
+      };
+      afterEach(() => mockPrisma.vendorBranch.findFirst.mockResolvedValue(null));
+
+      it('sets a branch of the PO’s vendor', async () => {
+        mockPrisma.vendorBranch.findFirst.mockResolvedValue({ id: 'br-1' });
+        const data = await update('v-1', { vendorBranchId: 'br-1' });
+        expect(mockPrisma.vendorBranch.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: 'br-1', assignment: { vendorId: 'v-1', contractorId: 'comp-1' } },
+          }),
+        );
+        expect(data.vendorBranchId).toBe('br-1');
+      });
+
+      it('checks the branch against the new vendor when both change', async () => {
+        mockPrisma.vendorBranch.findFirst.mockResolvedValue({ id: 'br-2' });
+        await update('v-1', { vendorId: 'v-2', vendorBranchId: 'br-2' });
+        expect(mockPrisma.vendorBranch.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: 'br-2', assignment: { vendorId: 'v-2', contractorId: 'comp-1' } },
+          }),
+        );
+      });
+
+      it('refuses a branch of another vendor', async () => {
+        mockPrisma.vendorBranch.findFirst.mockResolvedValue(null);
+        await expect(update('v-1', { vendorBranchId: 'br-x' })).rejects.toThrow(
+          BadRequestException,
+        );
+        expect(mockPrisma.purchaseOrder.update).not.toHaveBeenCalled();
+      });
+
+      it('drops the old vendor’s branch when the vendor changes and no branch is sent', async () => {
+        const data = await update('v-1', { vendorId: 'v-2' });
+        expect(data.vendorBranchId).toBeNull();
+      });
+
+      it('clears the branch when null is sent', async () => {
+        const data = await update('v-1', { vendorBranchId: null });
+        expect(data.vendorBranchId).toBeNull();
+      });
+
+      it('leaves the branch alone when neither vendor nor branch is sent', async () => {
+        const data = await update('v-1', { documentName: 'Renamed' });
+        expect(data).not.toHaveProperty('vendorBranchId');
+      });
     });
 
     it('updates metadata without line items', async () => {
@@ -2209,6 +2422,62 @@ describe('PurchaseOrdersService', () => {
       expect(result.lineItems[0].imageUrl).toBe('https://signed.example/line-photos/u-1/a.jpg');
       expect(result.lineItems[1].imageUrl).toBe('https://cat/img.png');
     });
+
+    it('shows the Internal ID of the catalogue item on a line, and none for a free-text line (FOR-408)', async () => {
+      const base = nullMaterialPo;
+      mockPrisma.purchaseOrder.findUnique.mockResolvedValue({
+        ...base,
+        lineItems: [
+          {
+            ...base.lineItems[0],
+            id: 'li-catalogue',
+            material: { name: 'Bracket', imageUrl: null, internalId: 'FT-000123' },
+          },
+          { ...base.lineItems[0], id: 'li-free-text', material: null },
+        ],
+      });
+
+      const result = await service.getPurchaseOrder('po-nullmat', companyAdmin);
+
+      expect(result.lineItems.map((li) => li.internalId)).toEqual(['FT-000123', null]);
+    });
+
+    it("shows the Company Code of a company's private material on a line (FOR-409)", async () => {
+      const base = nullMaterialPo;
+      mockPrisma.purchaseOrder.findUnique.mockResolvedValue({
+        ...base,
+        lineItems: [
+          {
+            ...base.lineItems[0],
+            id: 'li-private',
+            material: {
+              name: 'Site bracket',
+              imageUrl: null,
+              internalId: null,
+              sku: 'MAT-000007',
+              companyId: 'comp-1',
+            },
+          },
+          {
+            // A Master Catalogue item's code is a supplier's, not a Company Code.
+            ...base.lineItems[0],
+            id: 'li-catalogue',
+            material: {
+              name: 'Bracket',
+              imageUrl: null,
+              internalId: 'FT-000123',
+              sku: 'SUP-1',
+              companyId: null,
+            },
+          },
+          { ...base.lineItems[0], id: 'li-free-text', material: null },
+        ],
+      });
+
+      const result = await service.getPurchaseOrder('po-nullmat', companyAdmin);
+
+      expect(result.lineItems.map((li) => li.companyCode)).toEqual(['MAT-000007', null, null]);
+    });
   });
 
   describe('createPurchaseOrder – optional fields and line item branches', () => {
@@ -2404,6 +2673,76 @@ describe('PurchaseOrdersService', () => {
           }),
         }),
       );
+      // No shipping sent → the total is left alone.
+      const { data } = mockPrisma.purchaseOrder.update.mock.calls[0][0];
+      expect(data).not.toHaveProperty('totalAmount');
+      expect(data).not.toHaveProperty('shippingAmount');
+    });
+  });
+
+  describe('updatePurchaseOrder – shipping cost (FOR-424)', () => {
+    const draft = {
+      id: 'po-1',
+      status: 'DRAFT',
+      companyId: 'comp-1',
+      projectId: 'proj-1',
+      subtotal: '200',
+      shippingAmount: '15',
+    };
+
+    it('recomputes the total from the stored subtotal when only shipping changes', async () => {
+      mockPrisma.purchaseOrder.findUnique
+        .mockResolvedValueOnce(draft)
+        .mockResolvedValue(fullPoDetail);
+      mockPrisma.purchaseOrder.update.mockResolvedValue({});
+
+      await service.updatePurchaseOrder('po-1', { shippingAmount: 40 } as never, companyAdmin);
+
+      expect(mockPrisma.purchaseOrder.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ shippingAmount: 40, totalAmount: 240 }),
+        }),
+      );
+    });
+
+    it('clears the shipping cost with null', async () => {
+      mockPrisma.purchaseOrder.findUnique
+        .mockResolvedValueOnce(draft)
+        .mockResolvedValue(fullPoDetail);
+      mockPrisma.purchaseOrder.update.mockResolvedValue({});
+
+      await service.updatePurchaseOrder('po-1', { shippingAmount: null } as never, companyAdmin);
+
+      expect(mockPrisma.purchaseOrder.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ shippingAmount: null, totalAmount: 200 }),
+        }),
+      );
+    });
+
+    it('keeps the stored shipping in the total when only the lines change', async () => {
+      mockPrisma.purchaseOrder.findUnique
+        .mockResolvedValueOnce(draft)
+        .mockResolvedValue(fullPoDetail);
+      mockPrisma.$transaction.mockResolvedValue([{}, {}]);
+
+      await service.updatePurchaseOrder(
+        'po-1',
+        {
+          lineItems: [
+            { description: 'Wire', quantityOrdered: 3, unitOfMeasure: 'm', unitPrice: 10 },
+          ],
+        } as never,
+        companyAdmin,
+      );
+
+      expect(mockPrisma.purchaseOrder.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ subtotal: 30, totalAmount: 45 }),
+        }),
+      );
+      const { data } = mockPrisma.purchaseOrder.update.mock.calls[0][0];
+      expect(data).not.toHaveProperty('shippingAmount');
     });
   });
 

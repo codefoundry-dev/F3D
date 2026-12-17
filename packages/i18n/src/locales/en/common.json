@@ -29,6 +29,9 @@
   "errorMessage": "An unexpected error occurred. Please try again.",
   "errorRetry": "Try again",
   "errorBack": "Go back",
+  "notFoundTitle": "Page not found",
+  "notFoundMessage": "This address does not match any page. Check it for typos, or the link may be out of date.",
+  "notFoundHome": "Go to home page",
   "search": "Search",
   "genericError": "An error occurred. Please try again.",
   "inlineEdit": {

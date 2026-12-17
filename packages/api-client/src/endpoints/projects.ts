@@ -216,3 +216,58 @@ export async function removeProjectMember(
   );
   return data.data;
 }
+
+// ── Material request QR code (FOR-426) ───────────────────────────────────────
+
+/** The project's QR link for material requests; both null while there is none. */
+export interface ProjectRequestCode {
+  url: string | null;
+  issuedAt: string | null;
+}
+
+export async function getProjectRequestCode(
+  projectId: string,
+  config?: AxiosRequestConfig,
+): Promise<ProjectRequestCode> {
+  const { data } = await getApiClient().get<{ data: ProjectRequestCode }>(
+    PROJECTS_PATHS.requestCode(projectId),
+    config,
+  );
+  return data.data;
+}
+
+/** Create the link. If the project already has one, that one is returned unchanged. */
+export async function createProjectRequestCode(projectId: string): Promise<ProjectRequestCode> {
+  const { data } = await getApiClient().post<{ data: ProjectRequestCode }>(
+    PROJECTS_PATHS.requestCode(projectId),
+  );
+  return data.data;
+}
+
+/** Replace the link; the previous one stops working. */
+export async function reissueProjectRequestCode(projectId: string): Promise<ProjectRequestCode> {
+  const { data } = await getApiClient().post<{ data: ProjectRequestCode }>(
+    PROJECTS_PATHS.reissueRequestCode(projectId),
+  );
+  return data.data;
+}
+
+/** Turn the link off without issuing another. */
+export async function revokeProjectRequestCode(projectId: string): Promise<ProjectRequestCode> {
+  const { data } = await getApiClient().delete<{ data: ProjectRequestCode }>(
+    PROJECTS_PATHS.requestCode(projectId),
+  );
+  return data.data;
+}
+
+/** The project a scanned code belongs to, for the signed-in user. */
+export async function resolveProjectRequestCode(
+  code: string,
+  config?: AxiosRequestConfig,
+): Promise<{ projectId: string }> {
+  const { data } = await getApiClient().get<{ data: { projectId: string } }>(
+    PROJECTS_PATHS.resolveRequestCode(code),
+    config,
+  );
+  return data.data;
+}
